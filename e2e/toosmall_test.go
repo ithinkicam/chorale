@@ -13,7 +13,7 @@ const tooSmallWords = "Chorale needs at least 60 by 20."
 func TestTooSmallMessageWithColourOff(t *testing.T) {
 	term := termtest.Start(t, chorale, termtest.Options{Width: 40, Height: 20, NoColor: true})
 	term.WaitForText(tooSmallWords)
-	term.WaitForText("q quit")
+	term.WaitForText("Ctrl-C quit")
 	term.WaitQuiet(200 * time.Millisecond)
 
 	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
