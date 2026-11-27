@@ -46,7 +46,7 @@ Every scenario has a test named after it, as `docs/testing.md` describes, and th
 - [x] 4.9 Write interface snapshot tests for "A long prompt scrolls at 60 by 20", "Scrolling follows the insertion point" and "Resize keeps the insertion point", with golden files at 60 by 20 for an empty box, a wrapped prompt, a selection and a scrolled prompt. In the same step, change the 4.7 tests that check a text row through the editor's rows, because the box showed only one row, so they read that row from the screen instead. Run them and confirm they fail
 - [x] 4.10 Implement growing, scrolling and the counts on the label row, and verify the tests from 4.9 pass
 - [x] 4.11 Write tests for the `app-shell` window-too-small scenarios as modified, which now say "Ctrl-C quit", and for "The prompt is kept while the window is too small". Run them and confirm they fail
-- [ ] 4.12 Update the window-too-small message, as `design.md` describes, and verify the tests from 4.11 pass
+- [x] 4.12 Update the window-too-small message, as `design.md` describes, and verify the tests from 4.11 pass
 
 ## 5. Terminal-level behaviour
 

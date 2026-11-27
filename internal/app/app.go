@@ -145,7 +145,7 @@ func (m Model) View() tea.View {
 
 	var screen screens.Screen
 	if m.tooSmall() {
-		screen = toosmall.Render(m.width, m.height, MinWidth, MinHeight)
+		screen = toosmall.Render(m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
 		screen = sessionlist.Render(m.height, m.promptBox())
 	}
@@ -154,6 +154,14 @@ func (m Model) View() tea.View {
 	cursor.Blink = false // nothing animates
 	view.Cursor = cursor
 	return view
+}
+
+func (m Model) tooSmallMessage() toosmall.Message {
+	message := toosmall.Message{PromptKept: m.prompt.Text() != ""}
+	if m.pendingQuit {
+		message.AskToQuit = askToQuit
+	}
+	return message
 }
 
 func (m Model) boxRows(total int) int {
