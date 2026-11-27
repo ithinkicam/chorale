@@ -32,23 +32,32 @@ func Render(width, height, minWidth, minHeight int, message Message) screens.Scr
 	copy(rows, size)
 	used := len(size)
 
-	if message.PromptKept {
-		kept := wrap(promptKept, width)
-		if used+len(kept) > len(rows) {
-			return screens.Screen{Content: strings.Join(rows, "\n")}
-		}
-		copy(rows[used:], kept)
-		used += len(kept)
-	}
-
 	key := wrap(quitKey, width)
 	for i, line := range key {
 		key[i] = strings.Replace(line, "Ctrl-C", keyStyle.Render("Ctrl-C"), 1)
 	}
-	if message.AskToQuit != "" {
+	pending := message.AskToQuit != ""
+	if pending {
 		key = wrap(message.AskToQuit, width)
 	}
-	if used+len(key) <= len(rows) {
+	keyFits := used+len(key) <= len(rows)
+
+	keptShown := true
+	if message.PromptKept {
+		kept := wrap(promptKept, width)
+		room := len(rows) - used
+		if pending && keyFits {
+			room -= len(key)
+		}
+		if len(kept) <= room {
+			copy(rows[used:], kept)
+			used += len(kept)
+		} else {
+			keptShown = false
+		}
+	}
+
+	if (keptShown || pending) && used+len(key) <= len(rows) {
 		copy(rows[len(rows)-len(key):], key)
 	}
 	return screens.Screen{Content: strings.Join(rows, "\n")}
