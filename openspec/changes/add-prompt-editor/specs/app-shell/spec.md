@@ -67,7 +67,7 @@ Ctrl-C with an empty prompt and nothing selected, on the session list, SHALL NOT
 
 ### Requirement: The prompt is kept while the window is too small
 
-While the window is too small and the prompt has anything in it, the window-too-small message SHALL say "Your prompt is kept." after the size it needs, and before "Ctrl-C quit" when there is room for both. The prompt SHALL be unchanged when the normal screen comes back.
+While the window is too small and the prompt has anything in it, the window-too-small message SHALL say "Your prompt is kept." after the size it needs, and before "Ctrl-C quit" when there is room for both. While a quit is pending, "Press Ctrl-C again to quit." SHALL take room before "Your prompt is kept." does. The prompt SHALL be unchanged when the normal screen comes back.
 
 #### Scenario: The prompt is kept while the window is too small
 
@@ -75,6 +75,15 @@ While the window is too small and the prompt has anything in it, the window-too-
 - **WHEN** the window is resized to 40 columns by 20 rows, then back to 60 columns by 20 rows
 - **THEN** while it is 40 columns wide, the screen shows "Your prompt is kept."
 - **AND** afterwards the prompt is "half a thought"
+
+#### Scenario: The quit warning takes room first in a short window
+
+- **GIVEN** a terminal 20 columns wide and 4 rows tall, in the default theme, with colour on, and the prompt is "half a thought"
+- **WHEN** Ctrl-C is pressed
+- **THEN** Chorale is still running
+- **AND** the screen's lines, joined with single spaces, contain "Chorale needs at least 60 by 20." and "Press Ctrl-C again to quit."
+- **AND** the screen does not show "Your prompt is kept."
+- **AND** no line is wider than 20 columns
 
 ## MODIFIED Requirements
 
