@@ -167,7 +167,7 @@ Chorale SHALL quit on a second Ctrl-C, as "Ctrl-C asks before quitting" describe
 
 ### Requirement: Window too small
 
-When the window is narrower than 60 columns or shorter than 20 rows, Chorale SHALL replace the screen with a short message saying the size it needs, wrapped to the window width, followed by "Ctrl-C quit" when there is room for it. The message comes first: when the window is too short for both, "Ctrl-C quit" is left out. Chorale SHALL switch between this message and the normal screen whenever a resize crosses that size.
+When the window is narrower than 60 columns or shorter than 20 rows, Chorale SHALL replace the screen with a short message saying the size it needs, wrapped to the window width, followed by "Ctrl-C quit" when there is room for it after the parts before it. The message comes first: when the window is too short for both, "Ctrl-C quit" is left out. Chorale SHALL switch between this message and the normal screen whenever a resize crosses that size.
 
 #### Scenario: Started at 40 columns
 
