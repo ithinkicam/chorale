@@ -67,7 +67,7 @@ Ctrl-C with an empty prompt and nothing selected, on the session list, SHALL NOT
 
 ### Requirement: The prompt is kept while the window is too small
 
-While the window is too small and the prompt has anything in it, the window-too-small message SHALL say "Your prompt is kept." after the size it needs, and before "Ctrl-C quit" when there is room for both. While a quit is pending, "Press Ctrl-C again to quit." SHALL take room before "Your prompt is kept." does, when there is room for it below the size it needs. The prompt SHALL be unchanged when the normal screen comes back.
+While the window is too small and the prompt has anything in it, the window-too-small message SHALL say "Your prompt is kept." after the size it needs, and before "Ctrl-C quit" when there is room for both. While a quit is pending, "Press Ctrl-C again to quit." SHALL take room before "Your prompt is kept." does, when there is room for it below the size Chorale needs. The prompt SHALL be unchanged when the normal screen comes back.
 
 #### Scenario: The prompt is kept while the window is too small
 

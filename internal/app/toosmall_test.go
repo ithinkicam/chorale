@@ -262,6 +262,9 @@ func TestTheQuitWarningIsLeftOutWhenTheSizeMessageFillsTheWindow(t *testing.T) {
 	requireRunning(t, s.mt)
 	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.")
 	s.wantViewFits(20, 2)
+
+	s.mt.Send(ctrlC())
+	s.mt.WaitFinished()
 }
 
 func TestCancellingTheQuitBringsTheKeptLineBack(t *testing.T) {
