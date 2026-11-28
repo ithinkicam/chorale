@@ -25,7 +25,8 @@ type Message struct {
 }
 
 // Render draws the message for a window of the given size, saying the size
-// Chorale needs. Parts that don't fit are left out, the later ones first.
+// Chorale needs. Parts that don't fit are left out, the later ones first,
+// except that a pending quit's warning takes room before the kept line.
 func Render(width, height, minWidth, minHeight int, message Message) screens.Screen {
 	size := wrap(fmt.Sprintf("Chorale needs at least %d by %d.", minWidth, minHeight), width)
 	rows := make([]string, max(height, 1))
