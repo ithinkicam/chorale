@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ithinkicam/chorale/internal/app"
 	"github.com/ithinkicam/chorale/internal/termtest"
@@ -207,21 +206,6 @@ func TestTheFirstCtrlCOnTheTooSmallScreenAsksInPlaceOfTheKeyLine(t *testing.T) {
 	}
 }
 
-// requireFits checks that no row of the model's latest view is wider than
-// the window, and that the view is no taller.
-func requireFits(t *testing.T, s *session, width, height int) {
-	t.Helper()
-	rows := strings.Split(s.view(), "\n")
-	if len(rows) > height {
-		t.Errorf("the view has %d rows, more than the window's %d", len(rows), height)
-	}
-	for i, row := range rows {
-		if w := ansi.StringWidth(row); w > width {
-			t.Errorf("view row %d is %d columns wide, wider than the window's %d: %q", i+1, w, width, row)
-		}
-	}
-}
-
 func TestTheQuitWarningTakesRoomFirstInAShortWindow(t *testing.T) {
 	s := startTooSmallWithPrompt(t, 20, 4, "half a thought")
 	s.frame()
@@ -239,7 +223,7 @@ func TestTheQuitWarningTakesRoomFirstInAShortWindow(t *testing.T) {
 	if strings.Contains(joined, keptWords) {
 		t.Errorf("the screen shows %q:\n%s", keptWords, strings.Join(screen, "\n"))
 	}
-	requireFits(t, s, 20, 4)
+	s.wantViewFits(20, 4)
 	requireScreen(t, screen, "Chorale needs at", "least 60 by 20.", "Press Ctrl-C again", "to quit.")
 }
 
@@ -251,7 +235,19 @@ func TestTheQuitWarningInPlaceOfTheKeptLineWithoutWrapping(t *testing.T) {
 
 	requireRunning(t, s.mt)
 	requireScreen(t, s.frame(), tooSmallWords, askWords)
-	requireFits(t, s, 40, 2)
+	s.wantViewFits(40, 2)
+	s.wantText("half a thought")
+}
+
+func TestTheQuitWarningIsLeftOutWhenItDoesNotFitBelowTheSizeMessage(t *testing.T) {
+	s := startTooSmallWithPrompt(t, 20, 3, "half a thought")
+	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.", keptWords)
+
+	s.press(ctrlC())
+
+	requireRunning(t, s.mt)
+	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.", keptWords)
+	s.wantViewFits(20, 3)
 	s.wantText("half a thought")
 }
 
@@ -262,7 +258,7 @@ func TestTheQuitWarningIsLeftOutWhenTheSizeMessageFillsTheWindow(t *testing.T) {
 
 	requireRunning(t, s.mt)
 	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.")
-	requireFits(t, s, 20, 2)
+	s.wantViewFits(20, 2)
 }
 
 func TestCancellingTheQuitBringsTheKeptLineBack(t *testing.T) {
@@ -286,7 +282,7 @@ func TestCancellingTheQuitBringsTheKeptLineBack(t *testing.T) {
 			tt.cancel(s)
 
 			requireScreen(t, s.frame(), tt.want...)
-			requireFits(t, s, tt.width, tt.height)
+			s.wantViewFits(tt.width, tt.height)
 			s.wantText("half a thought")
 		})
 	}
@@ -306,7 +302,7 @@ func TestTheKeptLineWrapsInANarrowWindow(t *testing.T) {
 			s := startTooSmallWithPrompt(t, tt.width, tt.height, "half a thought")
 
 			requireScreen(t, s.frame(), tt.want...)
-			requireFits(t, s, tt.width, tt.height)
+			s.wantViewFits(tt.width, tt.height)
 		})
 	}
 }
@@ -317,12 +313,12 @@ func TestTheQuitWarningWrapsInANarrowWindow(t *testing.T) {
 	s.press(ctrlC())
 
 	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.", keptWords, "Press Ctrl-C again", "to quit.")
-	requireFits(t, s, 20, 5)
+	s.wantViewFits(20, 5)
 }
 
 func TestTheKeyLineIsLeftOutWhenTheKeptLineDoesNotFit(t *testing.T) {
 	s := startTooSmallWithPrompt(t, 19, 3, "half a thought")
 
 	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.")
-	requireFits(t, s, 19, 3)
+	s.wantViewFits(19, 3)
 }
