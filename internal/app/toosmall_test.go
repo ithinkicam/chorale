@@ -249,6 +249,9 @@ func TestTheQuitWarningIsLeftOutWhenItDoesNotFitBelowTheSizeMessage(t *testing.T
 	requireScreen(t, s.frame(), "Chorale needs at", "least 60 by 20.", keptWords)
 	s.wantViewFits(20, 3)
 	s.wantText("half a thought")
+
+	s.mt.Send(ctrlC())
+	s.mt.WaitFinished()
 }
 
 func TestTheQuitWarningIsLeftOutWhenTheSizeMessageFillsTheWindow(t *testing.T) {
