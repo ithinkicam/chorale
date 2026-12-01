@@ -147,7 +147,7 @@ The key line reads "Enter send · Ctrl-C copy" while text is selected, "Enter se
 
 The box shows one text row when empty and grows to at most the window height minus 12 text rows, and never more than 12. That is 8 rows at 20 rows tall, and 12 from 24 rows up. When the text is taller, the box scrolls by the least amount that keeps the insertion point's row in view.
 
-The selection is drawn with inverse video alone, with no colour of its own, whether colour is on or off. Inverse video is not a colour code, so the colour-off tests still pass.
+The selection is drawn with inverse video alone, with no colour of its own, whether colour is on or off. Inverse video is not a colour code, so the selection draws the same with colour off.
 
 Inverse video swaps the theme's own text and background colours, so selected text has the same contrast as normal text in every terminal. The status row's character count says in words that text is selected.
 

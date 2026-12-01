@@ -145,7 +145,7 @@ func TestSelectionWithColourOnUsesOnlyInverseVideoOnExactlyTheSelectedCells(t *t
 			t.Errorf("column %d shows %q, want %q", x+1, text, string(row[x]))
 		}
 		if cell.Fg != nil || cell.Bg != nil {
-			t.Errorf("column %d, %q has foreground %v and background %v, want neither", x+1, cell.Text, cell.Fg, cell.Bg)
+			t.Errorf("column %d, %q has foreground %v and background %v, want neither", x+1, text, cell.Fg, cell.Bg)
 		}
 	}
 }
