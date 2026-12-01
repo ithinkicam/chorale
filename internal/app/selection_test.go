@@ -130,15 +130,22 @@ func TestSelectionWithColourOnUsesOnlyInverseVideoOnExactlyTheSelectedCells(t *t
 	s := startPromptSession(t)
 	s.givenSelected("run the tests", 5)
 
+	s.wantInverseColumns(1, 11, 15)
 	lines := s.frame()
 	y := labelRow(t, lines) + 1
-	for col := range 13 {
-		cell := s.mt.Screen().Cell(2+col, y)
-		if selected := col >= 8; cell.Inverse != selected {
-			t.Errorf("column %d, %q: inverse %v, want %v", 3+col, cell.Text, cell.Inverse, selected)
+	width, _ := s.mt.Screen().Size()
+	row := []rune("  run the tests" + strings.Repeat(" ", width-len("  run the tests")))
+	for x := range width {
+		cell := s.mt.Screen().Cell(x, y)
+		text := cell.Text
+		if text == "" {
+			text = " "
+		}
+		if text != string(row[x]) {
+			t.Errorf("column %d shows %q, want %q", x+1, text, string(row[x]))
 		}
 		if cell.Fg != nil || cell.Bg != nil {
-			t.Errorf("column %d, %q has foreground %v and background %v, want neither", 3+col, cell.Text, cell.Fg, cell.Bg)
+			t.Errorf("column %d, %q has foreground %v and background %v, want neither", x+1, cell.Text, cell.Fg, cell.Bg)
 		}
 	}
 }
