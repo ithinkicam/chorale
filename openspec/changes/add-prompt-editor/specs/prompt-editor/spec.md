@@ -171,13 +171,13 @@ Holding Shift with any movement key SHALL extend a selection from where the inse
 
 ### Requirement: The selection is shown without relying on colour
 
-Selected text SHALL be drawn in inverse video. With colour on, it SHALL also use the theme's accent colour. With colour off, the inverse video alone SHALL mark it. While text is selected, the status row SHALL say in words how many characters are selected, counting a new line as one character, such as "5 characters selected" or "1 character selected".
+Selected text SHALL be drawn in inverse video, with no foreground or background colour of its own, whether colour is on or off. While text is selected, the status row SHALL say in words how many characters are selected, counting a new line as one character, such as "5 characters selected" or "1 character selected".
 
 #### Scenario: Selection with colour on
 
 - **GIVEN** a terminal 60 columns wide and 20 rows tall, in the default theme, with colour on, and the prompt is "run the tests" with "tests" selected
 - **WHEN** the screen is drawn
-- **THEN** the cells showing "tests" are in inverse video and in the accent colour
+- **THEN** the cells showing "tests" are in inverse video, with no foreground or background colour of their own
 - **AND** the cells showing "run the " are not in inverse video
 - **AND** the screen shows "5 characters selected"
 

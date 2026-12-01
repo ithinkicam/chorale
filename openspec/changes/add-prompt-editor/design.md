@@ -147,7 +147,9 @@ The key line reads "Enter send · Ctrl-C copy" while text is selected, "Enter se
 
 The box shows one text row when empty and grows to at most the window height minus 12 text rows, and never more than 12. That is 8 rows at 20 rows tall, and 12 from 24 rows up. When the text is taller, the box scrolls by the least amount that keeps the insertion point's row in view.
 
-The selection is drawn with inverse video, plus the accent colour of the default theme, which is the terminal palette's blue. With `NO_COLOR` set, only the inverse video is written. Inverse video is not a colour code, so the colour-off tests still pass.
+The selection is drawn with inverse video alone, with no colour of its own, whether colour is on or off. Inverse video is not a colour code, so the colour-off tests still pass.
+
+An accent colour was tried first, with selected text drawn in the terminal's background colour on palette blue. That fell short of 7 to 1 contrast in some of Cami's themes, and in Terminal.app's default dark profile it was far below. Inverse video alone swaps the theme's own text and background colours, so selected text has the same contrast as normal text in every terminal. The status row's character count already says in words that text is selected.
 
 The "▸" triangle and the "♪" in the title are both characters whose width Unicode leaves to the terminal. Ghostty and Terminal.app both draw them one column wide, and `x/ansi` measures them that way.
 
@@ -173,7 +175,7 @@ The rule is narrow, so it can't hide a real gap:
 
 ### The harness reads cell attributes
 
-The selection scenarios check inverse video and colour on particular cells. `termtest.Screen` gains a `Cell(x, y)` method that returns the cell's text, whether it is inverse, and its foreground and background colour, read from `x/vt`. It is tested against a known escape sequence before any editor test uses it.
+The selection scenarios check inverse video, and the absence of colour, on particular cells. `termtest.Screen` gains a `Cell(x, y)` method that returns the cell's text, whether it is inverse, and its foreground and background colour, read from `x/vt`. It is tested against a known escape sequence before any editor test uses it.
 
 ## Risks / Trade-offs
 
