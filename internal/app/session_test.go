@@ -284,12 +284,13 @@ func sameCell(a, b termtest.Cell) bool {
 		return sameColour(a.Bg, b.Bg)
 	}
 	return blankIfEmpty(a.Text) == blankIfEmpty(b.Text) && a.Inverse == b.Inverse && a.Bold == b.Bold &&
-		sameColour(a.Fg, b.Fg) && sameColour(a.Bg, b.Bg)
+		a.Underline == b.Underline && a.Strikethrough == b.Strikethrough && sameColour(a.Fg, b.Fg) && sameColour(a.Bg, b.Bg)
 }
 
-// isBlank reports whether c is a blank cell outside inverse video.
+// isBlank reports whether c is a blank cell that shows no foreground colour:
+// inverse video, underline and strikethrough all draw in it.
 func isBlank(c termtest.Cell) bool {
-	return blankIfEmpty(c.Text) == " " && !c.Inverse
+	return blankIfEmpty(c.Text) == " " && !c.Inverse && !c.Underline && !c.Strikethrough
 }
 
 func blankIfEmpty(text string) string {
@@ -309,8 +310,8 @@ func sameColour(a, b color.Color) bool {
 }
 
 func describeCell(c termtest.Cell) string {
-	return fmt.Sprintf("%q, inverse %v, bold %v, foreground %s, background %s",
-		blankIfEmpty(c.Text), c.Inverse, c.Bold, describeColour(c.Fg), describeColour(c.Bg))
+	return fmt.Sprintf("%q, inverse %v, bold %v, underline %v, strikethrough %v, foreground %s, background %s",
+		blankIfEmpty(c.Text), c.Inverse, c.Bold, c.Underline, c.Strikethrough, describeColour(c.Fg), describeColour(c.Bg))
 }
 
 func describeColour(c color.Color) string {

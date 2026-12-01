@@ -32,6 +32,28 @@ func TestScreenCellReadsTextAndStyle(t *testing.T) {
 	}
 }
 
+func TestScreenCellReadsUnderlineAndStrikethrough(t *testing.T) {
+	s := NewScreen(20, 3)
+	write(t, s, "a\x1b[4mb\x1b[m\x1b[4:3mc\x1b[m\x1b[9md\x1b[m")
+
+	cases := []struct {
+		x                        int
+		underline, strikethrough bool
+	}{
+		{0, false, false},
+		{1, true, false},
+		{2, true, false},
+		{3, false, true},
+	}
+	for _, c := range cases {
+		got := s.Cell(c.x, 0)
+		if got.Underline != c.underline || got.Strikethrough != c.strikethrough {
+			t.Errorf("Cell(%d, 0) underline %v, strikethrough %v, want %v and %v",
+				c.x, got.Underline, got.Strikethrough, c.underline, c.strikethrough)
+		}
+	}
+}
+
 func TestScreenCellOutsideTheScreenIsBlank(t *testing.T) {
 	s := NewScreen(4, 2)
 	if got := s.Cell(10, 10); got != (Cell{}) {
