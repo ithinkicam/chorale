@@ -18,7 +18,7 @@ func TestReferenceDrawsStyledContentAtTheScreensSize(t *testing.T) {
 	mt := StartModel(t, staticModel{}, Options{Width: 12, Height: 3})
 
 	ref := mt.Reference("\x1b[1mhi\x1b[m\n\x1b[7mx\x1b[m")
-	defer func() { _ = ref.Close() }()
+	defer func() { _ = ref.Close() }() // closing a reference screen can't fail in a way that matters here
 
 	if got := ref.Cell(0, 0); got.Text != "h" || !got.Bold {
 		t.Errorf("Cell(0, 0) = %+v, want a bold h", got)
@@ -38,7 +38,7 @@ func TestReferenceReducesColoursLikeTheProgram(t *testing.T) {
 	mt := StartModel(t, staticModel{}, Options{Width: 12, Height: 3})
 
 	ref := mt.Reference("\x1b[38;2;18;52;86mm\x1b[m")
-	defer func() { _ = ref.Close() }()
+	defer func() { _ = ref.Close() }() // closing a reference screen can't fail in a way that matters here
 	got := ref.Cell(0, 0).Fg
 
 	original := color.RGBA{R: 0x12, G: 0x34, B: 0x56, A: 0xff}
@@ -52,7 +52,7 @@ func TestReferenceLeavesNoColourWhenColourIsOff(t *testing.T) {
 	mt := StartModel(t, staticModel{}, Options{Width: 12, Height: 3, NoColor: true})
 
 	ref := mt.Reference("\x1b[1;38;2;255;0;255mm\x1b[m")
-	defer func() { _ = ref.Close() }()
+	defer func() { _ = ref.Close() }() // closing a reference screen can't fail in a way that matters here
 	got := ref.Cell(0, 0)
 
 	if got.Fg != nil || !got.Bold {

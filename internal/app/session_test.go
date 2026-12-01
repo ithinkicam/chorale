@@ -235,7 +235,7 @@ func (s *session) frame() []string {
 	wantX, wantY, wantSet := s.seen.cursorX, s.seen.cursorY, s.seen.cursorSet
 	ref := s.mt.Reference(s.seen.styled)
 	s.seen.mu.Unlock()
-	defer func() { _ = ref.Close() }()
+	defer func() { _ = ref.Close() }() // closing a reference screen can't fail in a way that matters here
 	deadline := time.Now().Add(termtest.DefaultTimeout)
 	for {
 		screen := s.mt.Screen()

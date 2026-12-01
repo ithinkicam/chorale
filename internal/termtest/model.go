@@ -14,7 +14,7 @@ import (
 )
 
 // ModelTerm runs a Bubble Tea model through teatest and reads back its
-// screen as plain text.
+// screen, as text or cell by cell.
 type ModelTerm struct {
 	t      testing.TB
 	tm     *teatest.TestModel
@@ -76,10 +76,13 @@ func (mt *ModelTerm) Screen() *Screen {
 // Reference returns a fresh screen of the same size with content drawn on
 // it, its colours reduced as the program's are. The caller closes it.
 func (mt *ModelTerm) Reference(content string) *Screen {
+	mt.t.Helper()
 	width, height := mt.screen.Size()
 	ref := NewScreen(width, height)
 	w := &colorprofile.Writer{Forward: ref, Profile: mt.profile}
-	_, _ = w.Write(onlcr([]byte(content)))
+	if _, err := w.Write(onlcr([]byte(content))); err != nil {
+		mt.t.Fatalf("drawing the reference screen: %v", err)
+	}
 	return ref
 }
 
