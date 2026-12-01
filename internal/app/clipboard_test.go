@@ -127,3 +127,38 @@ func TestCmdXCuts(t *testing.T) {
 		t.Errorf("after one Ctrl-Z, the prompt is %q, want %q", got, "run the tests")
 	}
 }
+
+func typeInto(m tea.Model, text string) tea.Model {
+	for _, r := range text {
+		m, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	return m
+}
+
+func TestCtrlXWithNothingSelectedKeepsTheUndoGroup(t *testing.T) {
+	m := modelWithText(t, "run the te")
+
+	m, _ = m.Update(ctrlX)
+	m = typeInto(m, "sts")
+	m, _ = m.Update(undo)
+
+	if got := app.StateOf(m).Text; got != "run the " {
+		t.Errorf("after one Ctrl-Z, the prompt is %q, want %q", got, "run the ")
+	}
+}
+
+func TestCtrlXWithNothingSelectedKeepsTheRememberedColumn(t *testing.T) {
+	m := modelWithText(t, "abcdef")
+	m, _ = m.Update(newLine)
+	m = typeInto(m, "ab")
+	m, _ = m.Update(newLine)
+	m = typeInto(m, "abcdef")
+	m, _ = m.Update(up)
+
+	m, _ = m.Update(ctrlX)
+	m, _ = m.Update(up)
+
+	if got := app.StateOf(m).Caret; got != len("abcdef") {
+		t.Errorf("after Up, Ctrl-X and Up, the insertion point is at %d, want %d, the end of the first row", got, len("abcdef"))
+	}
+}
