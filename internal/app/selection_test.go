@@ -156,3 +156,76 @@ func TestSelectionWithColourOffUsesOnlyInverseVideo(t *testing.T) {
 		}
 	}
 }
+
+func (s *session) wantNoInverseCells(row int) {
+	s.t.Helper()
+	if got := s.inverseColumns(row); len(got) != 0 {
+		s.t.Errorf("text row %d has inverse cells in columns %v, want none", row, got)
+	}
+}
+
+func TestASelectionThatStartsWhereARowWrapsIsDrawnOnTheLaterRowOnly(t *testing.T) {
+	s := startPromptSession(t)
+	s.givenSelected(words(15), 19)
+
+	s.wantBoxRows(words(11), words(4))
+	s.wantStatusRow("  19 characters selected")
+	s.wantNoInverseCells(1)
+	s.wantInverseColumns(2, 3, 3+18)
+}
+
+func TestASelectionThatEndsWhereARowWrapsKeepsTheTrailingSpaceInverse(t *testing.T) {
+	s := startPromptSession(t)
+	s.given(words(15), 55)
+	for range 5 {
+		s.press(shiftLeft)
+	}
+
+	s.wantBoxRows(words(11), words(4))
+	s.wantStatusRow("  5 characters selected")
+	s.wantInverseColumns(1, 3+50, 3+54)
+	s.wantNoInverseCells(2)
+}
+
+func TestASelectedLineBreakAloneDrawsNoCell(t *testing.T) {
+	s := startPromptSession(t)
+	s.given("one\ntwo", 3)
+
+	s.press(named(tea.KeyRight, tea.ModShift))
+
+	s.wantStatusRow("  1 character selected")
+	s.wantNoInverseCells(1)
+	s.wantNoInverseCells(2)
+}
+
+func TestASelectionPartlyScrolledOutOfViewDrawsOnlyTheRowsInView(t *testing.T) {
+	s := startPromptSession(t)
+	s.givenAtEnd(numberedLines(20))
+	s.press(optionUp)
+	for range 13 {
+		s.press(named(tea.KeyDown, tea.ModShift))
+	}
+
+	s.wantBoxRows("line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 14")
+	s.wantLabel("▸ Prompt · 6 lines above · 6 lines below")
+	s.wantStatusRow("  95 characters selected")
+	for row := 1; row <= 3; row++ {
+		s.wantInverseColumns(row, 3, 3+5)
+	}
+	for row := 4; row <= 7; row++ {
+		s.wantInverseColumns(row, 3, 3+6)
+	}
+	s.wantNoInverseCells(8)
+}
+
+func TestAnAccentedLetterIsOneSelectedCharacter(t *testing.T) {
+	s := startPromptSession(t)
+	s.typeText("cafe")
+	s.typeText("́")
+
+	s.press(shiftLeft)
+
+	s.wantBoxRows("café")
+	s.wantStatusRow("  1 character selected")
+	s.wantInverseColumns(1, 3+3, 3+3)
+}
