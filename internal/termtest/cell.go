@@ -11,6 +11,7 @@ import (
 type Cell struct {
 	Text    string
 	Inverse bool
+	Bold    bool
 	Fg, Bg  color.Color
 }
 
@@ -26,6 +27,7 @@ func (s *Screen) Cell(x, y int) Cell {
 	return Cell{
 		Text:    c.Content,
 		Inverse: c.Style.Attrs&uv.AttrReverse != 0,
+		Bold:    c.Style.Attrs&uv.AttrBold != 0,
 		Fg:      c.Style.Fg,
 		Bg:      c.Style.Bg,
 	}

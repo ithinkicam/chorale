@@ -20,6 +20,8 @@ type ModelTerm struct {
 	tm     *teatest.TestModel
 	screen *Screen
 
+	profile colorprofile.Profile
+
 	finished bool
 }
 
@@ -34,8 +36,9 @@ func StartModel(t testing.TB, m tea.Model, opts Options) *ModelTerm {
 		env = append(env, "NO_COLOR=1")
 	}
 	mt := &ModelTerm{
-		t:      t,
-		screen: NewScreen(opts.Width, opts.Height),
+		t:       t,
+		screen:  NewScreen(opts.Width, opts.Height),
+		profile: profile,
 		tm: teatest.NewTestModel(t, m,
 			teatest.WithInitialTermSize(opts.Width, opts.Height),
 			teatest.WithProgramOptions(
@@ -68,6 +71,16 @@ func onlcr(data []byte) []byte {
 func (mt *ModelTerm) Screen() *Screen {
 	mt.pump()
 	return mt.screen
+}
+
+// Reference returns a fresh screen of the same size with content drawn on
+// it, its colours reduced as the program's are. The caller closes it.
+func (mt *ModelTerm) Reference(content string) *Screen {
+	width, height := mt.screen.Size()
+	ref := NewScreen(width, height)
+	w := &colorprofile.Writer{Forward: ref, Profile: mt.profile}
+	_, _ = w.Write(onlcr([]byte(content)))
+	return ref
 }
 
 // Lines returns the screen's rows as plain text.
