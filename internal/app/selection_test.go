@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -127,7 +126,7 @@ func TestASelectionAcrossASoftWrapIsDrawnOnBothRows(t *testing.T) {
 	s.wantInverseColumns(2, 3, 3+18)
 }
 
-func TestSelectionWithColourOnUsesTheAccentOnExactlyTheSelectedCells(t *testing.T) {
+func TestSelectionWithColourOnUsesOnlyInverseVideoOnExactlyTheSelectedCells(t *testing.T) {
 	s := startPromptSession(t)
 	s.givenSelected("run the tests", 5)
 
@@ -135,9 +134,11 @@ func TestSelectionWithColourOnUsesTheAccentOnExactlyTheSelectedCells(t *testing.
 	y := labelRow(t, lines) + 1
 	for col := range 13 {
 		cell := s.mt.Screen().Cell(2+col, y)
-		accent := cell.Fg != nil && sameColour(cell.Fg, ansi.Blue)
-		if selected := col >= 8; cell.Inverse != selected || accent != selected {
-			t.Errorf("column %d, %q: inverse %v, accent %v, want both %v", 3+col, cell.Text, cell.Inverse, accent, selected)
+		if selected := col >= 8; cell.Inverse != selected {
+			t.Errorf("column %d, %q: inverse %v, want %v", 3+col, cell.Text, cell.Inverse, selected)
+		}
+		if cell.Fg != nil || cell.Bg != nil {
+			t.Errorf("column %d, %q has foreground %v and background %v, want neither", 3+col, cell.Text, cell.Fg, cell.Bg)
 		}
 	}
 }

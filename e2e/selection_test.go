@@ -1,13 +1,10 @@
 package e2e
 
 import (
-	"image/color"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -20,19 +17,23 @@ const (
 )
 
 // selectTests types the prompt and selects its last word, "tests", with
-// Shift-Left, as a person would.
-func selectTests(t *testing.T, opts termtest.Options) *termtest.Term {
+// Shift-Left, as a person would. It returns the bytes written from the first
+// Shift-Left on.
+func selectTests(t *testing.T, opts termtest.Options) (*termtest.Term, []byte) {
 	t.Helper()
 	term := startSessionList(t, opts)
 	term.Send(selectedPrompt)
 	term.WaitForText(selectedPrompt)
+	term.WaitQuiet(200 * time.Millisecond)
+	before := len(term.Raw())
 	term.Send(strings.Repeat(shiftLeftKey, 5))
 	term.WaitForText("5 characters selected")
-	return term
+	term.WaitQuiet(200 * time.Millisecond)
+	return term, term.Raw()[before:]
 }
 
 func TestSelectionWithColourOn(t *testing.T) {
-	term := selectTests(t, termtest.Options{Width: 60, Height: 20})
+	term, selecting := selectTests(t, termtest.Options{Width: 60, Height: 20})
 	screen := term.Screen()
 
 	x, y := find(t, screen.Lines(), selectedPrompt)
@@ -45,18 +46,37 @@ func TestSelectionWithColourOn(t *testing.T) {
 		if cell.Inverse != selected {
 			t.Errorf("%q at column %d has inverse video %v, want %v", cell.Text, x+i+1, cell.Inverse, selected)
 		}
-		accent := cell.Fg != nil && sameColour(cell.Fg, ansi.Blue)
-		if accent != selected {
-			t.Errorf("%q at column %d has the accent colour %v, want %v", cell.Text, x+i+1, accent, selected)
+		if cell.Fg != nil || cell.Bg != nil {
+			t.Errorf("%q at column %d has foreground %v and background %v, want neither", cell.Text, x+i+1, cell.Fg, cell.Bg)
 		}
 	}
 	if !strings.Contains(screen.Text(), "5 characters selected") {
 		t.Errorf("the screen doesn't show %q:\n%s", "5 characters selected", screen.Text())
 	}
+	if len(selecting) == 0 {
+		t.Fatal("chorale wrote nothing while the selection was made")
+	}
+	for _, c := range termtest.ColourCodes(selecting) {
+		if !setsOnlyTheTitleColour(c.Sequence) {
+			t.Errorf("chorale sent colour code %q while the selection was made, want none but the title's", c.Sequence)
+		}
+	}
+}
+
+// setsOnlyTheTitleColour reports whether every colour a Select Graphic
+// Rendition sequence sets is the title's palette magenta.
+func setsOnlyTheTitleColour(sequence string) bool {
+	params := strings.TrimSuffix(strings.TrimPrefix(sequence, "\x1b["), "m")
+	for _, field := range strings.Split(params, ";") {
+		if termtest.ColourCodes([]byte("\x1b["+field+"m")) != nil && field != "35" {
+			return false
+		}
+	}
+	return true
 }
 
 func TestSelectionWithColourOff(t *testing.T) {
-	term := selectTests(t, termtest.Options{Width: 60, Height: 20, NoColor: true})
+	term, _ := selectTests(t, termtest.Options{Width: 60, Height: 20, NoColor: true})
 	screen := term.Screen()
 
 	x, y := find(t, screen.Lines(), selectedPrompt)
@@ -95,10 +115,4 @@ func TestLongPromptWithColourOff(t *testing.T) {
 	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
 		t.Errorf("chorale sent %d colour codes with NO_COLOR=1, want 0; the first is %q", len(codes), codes[0].Sequence)
 	}
-}
-
-func sameColour(a, b color.Color) bool {
-	ar, ag, ab, aa := a.RGBA()
-	br, bg, bb, ba := b.RGBA()
-	return ar == br && ag == bg && ab == bb && aa == ba
 }
