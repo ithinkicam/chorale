@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ type observed struct {
 	mu        sync.Mutex
 	state     app.PromptState
 	view      string
+	styled    string
 	cursorX   int
 	cursorY   int
 	cursorSet bool
@@ -44,6 +46,7 @@ func (p probe) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	p.seen.state = app.StateOf(next)
 	view := next.View()
 	p.seen.view = ansi.Strip(view.Content)
+	p.seen.styled = view.Content
 	p.seen.cursorSet = view.Cursor != nil
 	if view.Cursor != nil {
 		p.seen.cursorX, p.seen.cursorY = view.Cursor.X, view.Cursor.Y
@@ -222,45 +225,89 @@ func (s *session) wantRowsNoWiderThan(width int) {
 	}
 }
 
-// frame waits until the terminal's screen and cursor match the model's latest
-// view, and returns the screen's rows.
+// frame waits until every cell of the terminal's screen, and its cursor,
+// match the model's latest view, and returns the screen's rows.
 func (s *session) frame() []string {
 	s.t.Helper()
 	s.settle()
 	s.seen.mu.Lock()
-	wantRows := strings.Split(s.seen.view, "\n")
+	wantView := s.seen.view
 	wantX, wantY, wantSet := s.seen.cursorX, s.seen.cursorY, s.seen.cursorSet
+	ref := s.mt.Reference(s.seen.styled)
 	s.seen.mu.Unlock()
+	defer func() { _ = ref.Close() }()
 	deadline := time.Now().Add(termtest.DefaultTimeout)
 	for {
-		rows := s.mt.Lines()
-		x, y, visible := s.mt.Screen().Cursor()
-		if sameRows(rows, wantRows) && visible == wantSet && (!wantSet || x == wantX && y == wantY) {
-			return rows
+		screen := s.mt.Screen()
+		x, y, visible := screen.Cursor()
+		diff := firstDifference(screen, ref)
+		if diff == "" && visible == wantSet && (!wantSet || x == wantX && y == wantY) {
+			return screen.Lines()
 		}
 		if time.Now().After(deadline) {
 			wantCursor := "with the cursor hidden"
 			if wantSet {
 				wantCursor = fmt.Sprintf("with the cursor at column %d, row %d", wantX+1, wantY+1)
 			}
-			s.t.Fatalf("the screen shows the cursor at column %d, row %d, visible %v:\n%s\nwant the model's latest frame, %s:\n%s",
-				x+1, y+1, visible, strings.Join(rows, "\n"), wantCursor, strings.Join(wantRows, "\n"))
+			if diff == "" {
+				diff = "every cell matches"
+			}
+			s.t.Fatalf("the screen shows the cursor at column %d, row %d, visible %v:\n%s\nwant the model's latest frame, %s:\n%s\n%s",
+				x+1, y+1, visible, screen.Text(), wantCursor, wantView, diff)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 }
 
-func sameRows(screen, view []string) bool {
-	for i, row := range screen {
-		want := ""
-		if i < len(view) {
-			want = strings.TrimRight(view[i], " ")
-		}
-		if row != want {
-			return false
+// firstDifference describes the first cell, reading across each row from the
+// top, where screen differs from want in text or style, or returns "" if
+// none does.
+func firstDifference(screen, want *termtest.Screen) string {
+	width, height := want.Size()
+	for y := range height {
+		for x := range width {
+			got, wanted := screen.Cell(x, y), want.Cell(x, y)
+			if !sameCell(got, wanted) {
+				return fmt.Sprintf("the first cell that differs is column %d, row %d: the screen has %s, want %s",
+					x+1, y+1, describeCell(got), describeCell(wanted))
+			}
 		}
 	}
-	return len(view) <= len(screen)
+	return ""
+}
+
+func sameCell(a, b termtest.Cell) bool {
+	return blankIfEmpty(a.Text) == blankIfEmpty(b.Text) && a.Inverse == b.Inverse && a.Bold == b.Bold &&
+		sameColour(a.Fg, b.Fg) && sameColour(a.Bg, b.Bg)
+}
+
+func blankIfEmpty(text string) string {
+	if text == "" {
+		return " "
+	}
+	return text
+}
+
+func sameColour(a, b color.Color) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	ar, ag, ab, aa := a.RGBA()
+	br, bg, bb, ba := b.RGBA()
+	return ar == br && ag == bg && ab == bb && aa == ba
+}
+
+func describeCell(c termtest.Cell) string {
+	return fmt.Sprintf("%q, inverse %v, bold %v, foreground %s, background %s",
+		blankIfEmpty(c.Text), c.Inverse, c.Bold, describeColour(c.Fg), describeColour(c.Bg))
+}
+
+func describeColour(c color.Color) string {
+	if c == nil {
+		return "none"
+	}
+	r, g, b, a := c.RGBA()
+	return fmt.Sprintf("#%02x%02x%02x (alpha %d)", r>>8, g>>8, b>>8, a>>8)
 }
 
 // boxRows returns the prompt box's text rows as the terminal's screen shows
@@ -323,13 +370,21 @@ func (s *session) wantBoxRows(want ...string) {
 }
 
 // wantBoxRowsNoWiderThan checks no text row of the prompt box, with its
-// indent, is wider than width columns on the terminal's screen.
+// indent, is wider than width columns, both on the terminal's screen and in
+// the model's view, where a space at the end of a row still counts.
 func (s *session) wantBoxRowsNoWiderThan(width int) {
 	s.t.Helper()
 	lines := s.frame()
-	for i, row := range lines[labelRow(s.t, lines)+1 : len(lines)-2] {
+	first, last := labelRow(s.t, lines)+1, len(lines)-2
+	for i, row := range lines[first:last] {
 		if w := ansi.StringWidth(row); w > width {
-			s.t.Errorf("the prompt box's text row %d is %d columns wide, wider than %d: %q", i+1, w, width, row)
+			s.t.Errorf("the prompt box's text row %d is %d columns wide on the screen, wider than %d: %q", i+1, w, width, row)
+		}
+	}
+	viewRows := strings.Split(s.view(), "\n")
+	for i, row := range viewRows[min(first, len(viewRows)):min(last, len(viewRows))] {
+		if w := ansi.StringWidth(row); w > width {
+			s.t.Errorf("the prompt box's text row %d is %d columns wide in the view, wider than %d: %q", i+1, w, width, row)
 		}
 	}
 }
