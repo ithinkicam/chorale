@@ -27,8 +27,7 @@ func selectTests(t *testing.T, opts termtest.Options) *termtest.Term {
 	term.Send(selectedPrompt)
 	term.WaitForText(selectedPrompt)
 	term.Send(strings.Repeat(shiftLeftKey, 5))
-	term.WaitForText("Enter send · Ctrl-C copy")
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitForText("5 characters selected")
 	return term
 }
 
