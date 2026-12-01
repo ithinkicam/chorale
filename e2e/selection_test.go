@@ -99,3 +99,45 @@ func setsColour(params string) bool {
 	}
 	return false
 }
+
+func TestSelectionWithColourOff(t *testing.T) {
+	term, _ := selectTests(t, termtest.Options{Width: 60, Height: 20, NoColor: true})
+	screen := term.Screen()
+
+	x, y := find(t, screen.Lines(), selectedPrompt)
+	for i, r := range selectedPrompt {
+		cell := screen.Cell(x+i, y)
+		selected := i >= len("run the ")
+		if cell.Text != string(r) {
+			t.Fatalf("column %d shows %q, want %q", x+i+1, cell.Text, string(r))
+		}
+		if cell.Inverse != selected {
+			t.Errorf("%q at column %d has inverse video %v, want %v", cell.Text, x+i+1, cell.Inverse, selected)
+		}
+	}
+	if !strings.Contains(screen.Text(), "5 characters selected") {
+		t.Errorf("the screen doesn't show %q:\n%s", "5 characters selected", screen.Text())
+	}
+	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
+		t.Errorf("chorale sent %d colour codes with NO_COLOR=1, want 0; the first is %q", len(codes), codes[0].Sequence)
+	}
+}
+
+func TestLongPromptWithColourOff(t *testing.T) {
+	term := startSessionList(t, termtest.Options{Width: 60, Height: 20, NoColor: true})
+	var lines []string
+	for i := 1; i <= 20; i++ {
+		lines = append(lines, "line "+strconv.Itoa(i))
+	}
+
+	term.Send(pasteStart + strings.Join(lines, "\n") + pasteEnd)
+	term.WaitForText("line 20")
+	term.WaitQuiet(200 * time.Millisecond)
+
+	if !strings.Contains(term.Screen().Text(), "12 lines above") {
+		t.Errorf("the screen doesn't show %q:\n%s", "12 lines above", term.Screen().Text())
+	}
+	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
+		t.Errorf("chorale sent %d colour codes with NO_COLOR=1, want 0; the first is %q", len(codes), codes[0].Sequence)
+	}
+}
