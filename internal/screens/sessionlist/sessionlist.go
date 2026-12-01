@@ -20,6 +20,7 @@ var (
 	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Magenta)
 	keyStyle   = lipgloss.NewStyle().Bold(true)
 	labelStyle = lipgloss.NewStyle().Bold(true)
+	markStyle  = lipgloss.NewStyle().Reverse(true).Foreground(lipgloss.Blue)
 )
 
 const (
@@ -29,11 +30,16 @@ const (
 	label       = "▸ Prompt"
 )
 
+// Row is one text row of the prompt box, split around the part that is selected.
+type Row struct {
+	Before, Selected, After string
+}
+
 // Prompt is what the prompt box shows: the text rows in view, which row and
 // column the cursor is in, how many rows are out of sight above and below,
 // the message on the status row, and what Ctrl-C does next.
 type Prompt struct {
-	Rows      []string
+	Rows      []Row
 	CursorRow int
 	CursorCol int
 	Above     int
@@ -51,8 +57,8 @@ func Render(height int, prompt Prompt) screens.Screen {
 	rows[0] = titleStyle.Render(Title)
 	rows[emptyRow] = strings.Repeat(" ", emptyColumn) + Empty
 	rows[textTop-1] = labelStyle.Render(label) + counts(prompt.Above, prompt.Below)
-	for i, text := range prompt.Rows {
-		rows[textTop+i] = strings.Repeat(" ", indent) + text
+	for i, row := range prompt.Rows {
+		rows[textTop+i] = strings.Repeat(" ", indent) + row.Before + marked(row.Selected) + row.After
 	}
 	if prompt.Status != "" {
 		rows[statusRow] = strings.Repeat(" ", indent) + prompt.Status
@@ -63,6 +69,13 @@ func Render(height int, prompt Prompt) screens.Screen {
 		CursorX: indent + prompt.CursorCol,
 		CursorY: textTop + prompt.CursorRow,
 	}
+}
+
+func marked(text string) string {
+	if text == "" {
+		return ""
+	}
+	return markStyle.Render(text)
 }
 
 func counts(above, below int) string {

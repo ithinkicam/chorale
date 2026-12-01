@@ -2,6 +2,7 @@
 package app
 
 import (
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -195,8 +196,15 @@ func (m Model) promptBox() sessionlist.Prompt {
 		Above:     m.top,
 		Below:     len(all) - m.top - shown,
 	}
+	start, end := m.prompt.Selection()
+	chars := m.prompt.Chars()
 	for _, r := range all[m.top : m.top+shown] {
-		prompt.Rows = append(prompt.Rows, strings.Join(m.prompt.Chars()[r.Start:r.End], ""))
+		from, to := min(max(start, r.Start), r.End), min(max(end, r.Start), r.End)
+		prompt.Rows = append(prompt.Rows, sessionlist.Row{
+			Before:   strings.Join(chars[r.Start:from], ""),
+			Selected: strings.Join(chars[from:to], ""),
+			After:    strings.Join(chars[to:r.End], ""),
+		})
 	}
 	switch {
 	case m.prompt.HasSelection():
@@ -210,5 +218,18 @@ func (m Model) promptBox() sessionlist.Prompt {
 	if m.pendingQuit {
 		prompt.Status = askToQuit
 	}
+	if prompt.Status == "" {
+		prompt.Status = selectedCount(m.prompt.SelectedCount())
+	}
 	return prompt
+}
+
+func selectedCount(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "1 character selected"
+	}
+	return strconv.Itoa(n) + " characters selected"
 }
