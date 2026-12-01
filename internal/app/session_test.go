@@ -261,9 +261,12 @@ func (s *session) frame() []string {
 
 // firstDifference describes the first cell, reading across each row from the
 // top, where screen differs from want in text or style, or returns "" if
-// none does.
+// none does. Screens of different sizes differ.
 func firstDifference(screen, want *termtest.Screen) string {
 	width, height := want.Size()
+	if screenWidth, screenHeight := screen.Size(); screenWidth != width || screenHeight != height {
+		return fmt.Sprintf("the screen is %d by %d, want %d by %d", screenWidth, screenHeight, width, height)
+	}
 	for y := range height {
 		for x := range width {
 			got, wanted := screen.Cell(x, y), want.Cell(x, y)

@@ -25,7 +25,7 @@ func TestReferenceDrawsStyledContentAtTheScreensSize(t *testing.T) {
 	if got := ref.Cell(0, 1); got.Text != "x" || !got.Inverse {
 		t.Errorf("Cell(0, 1) = %+v, want an inverse x", got)
 	}
-	if got := ref.Cell(11, 2); got.Text != " " && got.Text != "" {
+	if got := ref.Cell(11, 2); got.Text != " " {
 		t.Errorf("Cell(11, 2) = %+v, want a blank cell", got)
 	}
 	if got := ref.Cell(12, 3); got != (Cell{}) {

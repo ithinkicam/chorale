@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"image/color"
+	"strings"
 	"testing"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
@@ -32,5 +33,20 @@ func TestSameCellIgnoresInvisibleStyleOnBlankCells(t *testing.T) {
 				t.Errorf("sameCell(%+v, %+v) = %v, want %v", tt.a, tt.b, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFirstDifferenceNamesBothSizesWhenTheyDiffer(t *testing.T) {
+	screen := termtest.NewScreen(10, 3)
+	defer func() { _ = screen.Close() }()
+	want := termtest.NewScreen(9, 2)
+	defer func() { _ = want.Close() }()
+
+	got := firstDifference(screen, want)
+
+	for _, part := range []string{"10 by 3", "9 by 2"} {
+		if !strings.Contains(got, part) {
+			t.Errorf("firstDifference = %q, want it to name the size %s", got, part)
+		}
 	}
 }
