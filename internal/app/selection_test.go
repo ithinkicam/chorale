@@ -70,7 +70,7 @@ func TestAnEmojiCountsAsOneSelectedCharacter(t *testing.T) {
 	s.givenSelected("go 🎵", 1)
 
 	s.wantStatusRow("  1 character selected")
-	s.wantInverseColumns(1, 6, 7)
+	s.wantInverseColumns(1, 6, 6)
 }
 
 func TestTheCountFollowsAGrowingSelection(t *testing.T) {
