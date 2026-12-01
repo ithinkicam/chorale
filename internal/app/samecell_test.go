@@ -41,9 +41,9 @@ func TestSameCellIgnoresInvisibleStyleOnBlankCells(t *testing.T) {
 
 func TestFirstDifferenceNamesBothSizesWhenTheyDiffer(t *testing.T) {
 	screen := termtest.NewScreen(10, 3)
-	defer func() { _ = screen.Close() }()
+	defer func() { _ = screen.Close() }() // closing a screen can't fail in a way that matters here
 	want := termtest.NewScreen(9, 2)
-	defer func() { _ = want.Close() }()
+	defer func() { _ = want.Close() }() // closing a screen can't fail in a way that matters here
 
 	got := firstDifference(screen, want)
 

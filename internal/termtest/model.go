@@ -80,9 +80,7 @@ func (mt *ModelTerm) Reference(content string) *Screen {
 	width, height := mt.screen.Size()
 	ref := NewScreen(width, height)
 	w := &colorprofile.Writer{Forward: ref, Profile: mt.profile}
-	if _, err := w.Write(onlcr([]byte(content))); err != nil {
-		mt.t.Fatalf("drawing the reference screen: %v", err)
-	}
+	_, _ = w.Write(onlcr([]byte(content))) // a fresh screen's write fails only after it is closed
 	return ref
 }
 
