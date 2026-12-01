@@ -54,7 +54,8 @@ func promptText(screen *termtest.Screen) (string, bool) {
 	return "", false
 }
 
-func waitForPrompt(term *termtest.Term, want string) {
+func waitForPrompt(t *testing.T, term *termtest.Term, want string) {
+	t.Helper()
 	term.WaitForCondition("the prompt to be "+strconv.Quote(want), func() bool {
 		got, ok := promptText(term.Screen())
 		return ok && got == want
@@ -63,7 +64,8 @@ func waitForPrompt(term *termtest.Term, want string) {
 
 // sendAndRecord sends keys and returns the bytes written from then on, once
 // text shows and the program has gone quiet.
-func sendAndRecord(term *termtest.Term, keys, text string) []byte {
+func sendAndRecord(t *testing.T, term *termtest.Term, keys, text string) []byte {
+	t.Helper()
 	before := len(term.Raw())
 	term.Send(keys)
 	term.WaitForText(text)
@@ -94,8 +96,10 @@ func requireRunning(t *testing.T, term *termtest.Term) {
 }
 
 // pressClipboardKey sends key and returns the bytes written from then on,
-// once a clipboard write and status show and the program has gone quiet.
-func pressClipboardKey(term *termtest.Term, key, status string) []byte {
+// once a clipboard write and status show and the program has gone quiet. It
+// fails the test if status is gone once the program is quiet.
+func pressClipboardKey(t *testing.T, term *termtest.Term, key, status string) []byte {
+	t.Helper()
 	before := len(term.Raw())
 	term.Send(key)
 	term.WaitForCondition("an OSC 52 clipboard write", func() bool {
@@ -103,6 +107,9 @@ func pressClipboardKey(term *termtest.Term, key, status string) []byte {
 	})
 	term.WaitForText(status)
 	term.WaitQuiet(termtest.IdleSettle)
+	if !strings.Contains(term.Screen().Text(), status) {
+		t.Errorf("the screen no longer shows %q once chorale is quiet:\n%s", status, term.Screen().Text())
+	}
 	return term.Raw()[before:]
 }
 
@@ -117,10 +124,10 @@ func wantClipboard(t *testing.T, written []byte, want string) {
 func TestCopyingASelection(t *testing.T) {
 	term, _ := selectTests(t, termtest.Options{Width: 60, Height: 20})
 
-	written := pressClipboardKey(term, ctrlCKey, "Copied.")
+	written := pressClipboardKey(t, term, ctrlCKey, "Copied.")
 
 	wantClipboard(t, written, "tests")
-	waitForPrompt(term, selectedPrompt)
+	waitForPrompt(t, term, selectedPrompt)
 	wantTestsSelected(t, term)
 	requireRunning(t, term)
 }
@@ -128,48 +135,45 @@ func TestCopyingASelection(t *testing.T) {
 func TestCuttingASelection(t *testing.T) {
 	term, _ := selectTests(t, termtest.Options{Width: 60, Height: 20})
 
-	written := pressClipboardKey(term, ctrlXKey, "Cut.")
+	written := pressClipboardKey(t, term, ctrlXKey, "Cut.")
 
 	wantClipboard(t, written, "tests")
-	waitForPrompt(term, "run the")
+	waitForPrompt(t, term, "run the")
 	labelX, labelY := find(t, term.Screen().Lines(), labelWords)
 	if x, y, _ := term.Screen().Cursor(); x != labelX+2+len("run the ") || y != labelY+1 {
 		t.Errorf("cursor at column %d, row %d; want column %d, row %d, after %q",
 			x+1, y+1, labelX+3+len("run the "), labelY+2, "run the ")
 	}
 	term.Send(ctrlZKey)
-	waitForPrompt(term, selectedPrompt)
+	waitForPrompt(t, term, selectedPrompt)
 }
 
 func TestPastingSeveralLines(t *testing.T) {
 	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
+	before := len(term.Raw())
 
 	term.Send(pasteStart + "first\r\nsecond\nthird" + pasteEnd)
 
-	waitForPrompt(term, "first\nsecond\nthird")
+	waitForPrompt(t, term, "first\nsecond\nthird")
 	term.WaitQuiet(termtest.IdleSettle)
-	if strings.Contains(term.Screen().Text(), noAgentWords) {
-		t.Errorf("the paste sent the prompt; the screen shows:\n%s", term.Screen().Text())
+	if written := term.Raw()[before:]; strings.Contains(string(written), noAgentWords) {
+		t.Errorf("the paste sent the prompt; chorale wrote %q", written)
 	}
 	term.Send(ctrlZKey)
-	waitForPrompt(term, "")
+	waitForPrompt(t, term, "")
 }
 
 func TestEscapeSequencesInAPasteAreRemoved(t *testing.T) {
 	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
 
-	written := sendAndRecord(term, pasteStart+"safe\x1b[31mtext"+pasteEnd, "safetext")
+	written := sendAndRecord(t, term, pasteStart+"safe\x1b[31mtext"+pasteEnd, "safetext")
 
-	waitForPrompt(term, "safetext")
+	waitForPrompt(t, term, "safetext")
 	if strings.Contains(string(written), "31m") {
 		t.Errorf("chorale wrote %q, which holds part of the pasted escape sequence", written)
 	}
-	for _, m := range sgrSequence.FindAllSubmatch(written, -1) {
-		for _, field := range strings.FieldsFunc(string(m[1]), func(r rune) bool { return r == ';' || r == ':' }) {
-			if strings.TrimLeft(field, "0") == "31" {
-				t.Errorf("chorale wrote %q, which sets the foreground red", m[0])
-			}
-		}
+	for _, sequence := range colourSetters(written) {
+		t.Errorf("chorale wrote %q after the paste, which sets a colour", sequence)
 	}
 }
 
@@ -177,10 +181,11 @@ func TestPastingOverASelection(t *testing.T) {
 	term, _ := selectTests(t, termtest.Options{Width: 60, Height: 20})
 
 	term.Send(pasteStart + "build" + pasteEnd)
-	waitForPrompt(term, "run the build")
+	waitForPrompt(t, term, "run the build")
 
 	term.Send(ctrlZKey)
-	waitForPrompt(term, selectedPrompt)
+	waitForPrompt(t, term, selectedPrompt)
 	term.WaitForText("5 characters selected")
+	term.WaitQuiet(termtest.IdleSettle)
 	wantTestsSelected(t, term)
 }
