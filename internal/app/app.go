@@ -141,19 +141,19 @@ func (m Model) interrupt() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) copySelection() (tea.Model, tea.Cmd) {
-	m.prompt.EndGroup()
 	if !m.prompt.HasSelection() {
 		return m, nil
 	}
+	m.prompt.EndGroup()
 	m.status = copied
 	return m, tea.SetClipboard(m.prompt.SelectedText())
 }
 
 func (m Model) cutSelection() (tea.Model, tea.Cmd) {
-	m.prompt.EndGroup()
 	if !m.prompt.HasSelection() {
 		return m, nil
 	}
+	m.prompt.EndGroup()
 	text := m.prompt.SelectedText()
 	m.prompt.Delete()
 	m.status = cut
