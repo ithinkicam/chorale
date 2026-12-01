@@ -149,7 +149,7 @@ The box shows one text row when empty and grows to at most the window height min
 
 The selection is drawn with inverse video alone, with no colour of its own, whether colour is on or off. Inverse video is not a colour code, so the colour-off tests still pass.
 
-An accent colour was tried first, with selected text drawn in the terminal's background colour on palette blue. That fell short of 7 to 1 contrast in some of Cami's themes, and in Terminal.app's default dark profile it was far below. Inverse video alone swaps the theme's own text and background colours, so selected text has the same contrast as normal text in every terminal. The status row's character count already says in words that text is selected.
+Inverse video swaps the theme's own text and background colours, so selected text has the same contrast as normal text in every terminal. The status row's character count says in words that text is selected.
 
 The "▸" triangle and the "♪" in the title are both characters whose width Unicode leaves to the terminal. Ghostty and Terminal.app both draw them one column wide, and `x/ansi` measures them that way.
 
