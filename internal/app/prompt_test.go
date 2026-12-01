@@ -533,3 +533,9 @@ func TestShiftCmdLeftSelectsToTheStartOfTheRow(t *testing.T) {
 	s.wantSelected("run the tests")
 	s.wantCursorColumn(3)
 }
+
+func TestTheEmptyPromptBoxMatchesTheScreenWithColourOff(t *testing.T) {
+	s := startSession(t, termtest.Options{Width: 60, Height: 20, NoColor: true})
+
+	s.wantCursorColumn(3)
+}

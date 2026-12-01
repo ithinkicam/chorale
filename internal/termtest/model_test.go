@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 type staticModel struct{ content string }
@@ -40,8 +41,10 @@ func TestReferenceReducesColoursLikeTheProgram(t *testing.T) {
 	defer func() { _ = ref.Close() }()
 	got := ref.Cell(0, 0).Fg
 
-	if got == nil || sameColour(got, color.RGBA{R: 0x12, G: 0x34, B: 0x56, A: 0xff}) {
-		t.Errorf("Cell(0, 0).Fg = %v, want a colour reduced to the 16-colour palette", got)
+	original := color.RGBA{R: 0x12, G: 0x34, B: 0x56, A: 0xff}
+	want := colorprofile.ANSI.Convert(original)
+	if got == nil || !sameColour(got, want) {
+		t.Errorf("Cell(0, 0).Fg = %v, want %v, the colour reduced to the 16-colour palette", got, want)
 	}
 }
 
