@@ -20,7 +20,7 @@ var (
 	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Magenta)
 	keyStyle   = lipgloss.NewStyle().Bold(true)
 	labelStyle = lipgloss.NewStyle().Bold(true)
-	markStyle  = lipgloss.NewStyle().Reverse(true).Foreground(lipgloss.Blue)
+	markStyle  = lipgloss.NewStyle().Reverse(true)
 )
 
 const (
