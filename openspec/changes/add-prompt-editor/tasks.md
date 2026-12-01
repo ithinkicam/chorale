@@ -50,7 +50,7 @@ Every scenario has a test named after it, as `docs/testing.md` describes, and th
 
 ## 5. Terminal-level behaviour
 
-- [ ] 5.1 Write terminal-level tests for the scenarios "Selection with colour on", "Selection with colour off" and "Long prompt with colour off", reading cells with `Screen.Cell` and checking the raw bytes for colour codes. Run them and confirm they fail
+- [x] 5.1 Write terminal-level tests for the scenarios "Selection with colour on", "Selection with colour off" and "Long prompt with colour off", reading cells with `Screen.Cell` and checking the raw bytes for colour codes. Run them and confirm they fail
 - [ ] 5.2 Draw the selection in inverse video and the accent colour, with only inverse video when `NO_COLOR` is set. Show the count of selected characters on the status row, as `design.md` describes. Verify the tests from 5.1 pass
 - [ ] 5.3 Write terminal-level tests for "Copying a selection" and "Cutting a selection", decoding the OSC 52 payload from the raw bytes, and for "Pasting several lines", "Escape sequences in a paste are removed" and "Pasting over a selection", sending real bracketed paste bytes. Run them and confirm they fail
 - [ ] 5.4 Wire copy and cut to `tea.SetClipboard`, and fix whatever the paste tests show. Verify the tests from 5.3 pass
