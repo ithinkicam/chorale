@@ -65,8 +65,9 @@ func TestSelectionWithColourOn(t *testing.T) {
 var sgrSequence = regexp.MustCompile(`\x1b\[([0-9;:]*)m`)
 
 // colourSetters returns every Select Graphic Rendition sequence in raw that
-// sets a foreground, background or underline colour. Sequences that only
-// reset a colour to the default are left out.
+// sets a foreground, background or underline colour, counting any number
+// above 107 as one. Sequences that only reset a colour to the default are
+// left out.
 func colourSetters(raw []byte) []string {
 	var out []string
 	for _, m := range sgrSequence.FindAllSubmatch(raw, -1) {
@@ -78,14 +79,14 @@ func colourSetters(raw []byte) []string {
 }
 
 func setsColour(params string) bool {
-	for _, field := range strings.Split(params, ";") {
-		head, _, _ := strings.Cut(field, ":")
-		n, err := strconv.Atoi(head)
+	separator := func(r rune) bool { return r == ';' || r == ':' }
+	for _, field := range strings.FieldsFunc(params, separator) {
+		n, err := strconv.Atoi(field)
 		if err != nil {
-			continue
+			return true // the pattern allows only digits here, so this is an overflow
 		}
 		switch {
-		case n == 38, n == 48, n == 58,
+		case n > 107, n == 38, n == 48, n == 58,
 			n >= 30 && n <= 37, n >= 40 && n <= 47, n >= 90 && n <= 97, n >= 100 && n <= 107:
 			return true
 		}
