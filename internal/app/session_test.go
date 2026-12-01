@@ -277,8 +277,16 @@ func firstDifference(screen, want *termtest.Screen) string {
 }
 
 func sameCell(a, b termtest.Cell) bool {
+	if isBlank(a) && isBlank(b) {
+		return sameColour(a.Bg, b.Bg)
+	}
 	return blankIfEmpty(a.Text) == blankIfEmpty(b.Text) && a.Inverse == b.Inverse && a.Bold == b.Bold &&
 		sameColour(a.Fg, b.Fg) && sameColour(a.Bg, b.Bg)
+}
+
+// isBlank reports whether c is a blank cell outside inverse video.
+func isBlank(c termtest.Cell) bool {
+	return blankIfEmpty(c.Text) == " " && !c.Inverse
 }
 
 func blankIfEmpty(text string) string {
