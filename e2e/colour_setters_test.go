@@ -33,6 +33,20 @@ func TestSetsColour(t *testing.T) {
 		{"58;1", true},
 		{"38", true},
 		{"7;38;5;1", true},
+		{"039", false},
+		{"0:0", false},
+		{"39:35", true},
+		{"049:31", true},
+		{"39:58:5:1", true},
+		{"1:35", true},
+		{"7:35", true},
+		{"4:35", true},
+		{"4:3:31", true},
+		{":35", true},
+		{"0:38:5:196", true},
+		{"035", true},
+		{"038;5;1", true},
+		{"2147483683", true},
 	}
 	for _, tt := range tests {
 		if got := setsColour(tt.params); got != tt.want {
