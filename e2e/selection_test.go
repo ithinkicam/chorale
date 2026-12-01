@@ -25,7 +25,7 @@ func selectTests(t *testing.T, opts termtest.Options) (*termtest.Term, []byte) {
 	term := startSessionList(t, opts)
 	term.Send(selectedPrompt)
 	term.WaitForText(selectedPrompt)
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 	before := len(term.Raw())
 	term.Send(strings.Repeat(shiftLeftKey, 5))
 	term.WaitForText("5 characters selected")
