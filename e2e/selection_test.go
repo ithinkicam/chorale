@@ -78,22 +78,15 @@ func colourSetters(raw []byte) []string {
 }
 
 func setsColour(params string) bool {
-	fields := strings.Split(params, ";")
-	for i := 0; i < len(fields); i++ {
-		head, _, hasSub := strings.Cut(fields[i], ":")
+	for _, field := range strings.Split(params, ";") {
+		head, _, _ := strings.Cut(field, ":")
 		n, err := strconv.Atoi(head)
 		if err != nil {
 			continue
 		}
 		switch {
-		case n == 38 || n == 48 || n == 58:
-			if hasSub {
-				return true
-			}
-			if i+1 < len(fields) && (fields[i+1] == "5" || fields[i+1] == "2") {
-				return true
-			}
-		case n >= 30 && n <= 37, n >= 40 && n <= 47, n >= 90 && n <= 97, n >= 100 && n <= 107:
+		case n == 38, n == 48, n == 58,
+			n >= 30 && n <= 37, n >= 40 && n <= 47, n >= 90 && n <= 97, n >= 100 && n <= 107:
 			return true
 		}
 	}
