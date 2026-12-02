@@ -96,7 +96,7 @@ Option-Enter needs your terminal to send Option as Alt, unless the terminal tran
 
 Every Option and Alt key needs your terminal to send Option as Alt, unless the terminal translates the key itself. Most macOS terminals have a setting to send Option as Alt. In Terminal.app, the setting is labelled "Use Option as Meta key".
 
-In `cmux`, Option with an arrow, with Enter or with Backspace reaches Chorale as an Alt key without any setting, as checked in `cmux`. Ghostty, which `cmux` is built on, says in its documentation that it sends Option with a key that types no character as Alt by default.
+In `cmux`, Option with an arrow, with Enter or with Backspace reaches Chorale as an Alt key without any setting. That was checked on a Mac.
 
 ### Ctrl-Shift keys
 
