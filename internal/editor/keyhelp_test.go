@@ -3,6 +3,7 @@ package editor
 import (
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -10,32 +11,56 @@ import (
 const keyHelpPath = "../../docs/keys.md"
 
 var (
-	backticked = regexp.MustCompile("`([^`\n]+)`")
-	keyShaped  = regexp.MustCompile(`^[a-z]+([+-][a-z]+)+$`)
-	bareKeys   = map[string]bool{
-		"left": true, "right": true, "up": true, "down": true, "home": true, "end": true,
-		"enter": true, "backspace": true, "delete": true, "tab": true, "esc": true,
-	}
+	backticked   = regexp.MustCompile("`([^`\n]+)`")
+	hyphenated   = regexp.MustCompile(`(?i)^[a-z0-9]+(-[a-z0-9]+)+$`)
+	blankLine    = regexp.MustCompile(`\n[ \t]*\n`)
+	modifierKeys = map[string]bool{"ctrl": true, "alt": true, "shift": true, "super": true, "meta": true}
+	bareKeys     = func() map[string]bool {
+		keys := map[string]bool{}
+		for _, k := range []string{
+			"left", "right", "up", "down", "home", "end", "pgup", "pgdown",
+			"enter", "backspace", "delete", "insert", "tab", "esc", "escape", "space",
+		} {
+			keys[k] = true
+		}
+		for n := 1; n <= 12; n++ {
+			keys["f"+strconv.Itoa(n)] = true
+		}
+		return keys
+	}()
 )
 
-// keyNames returns every key name in doc given in backticks: anything joined
-// with "+", anything shaped like a key, such as `ctrl-j`, so a misspelling
-// is checked rather than skipped, or a bare key such as `enter`.
+// keyNames returns every key name in doc given in backticks, in any case:
+// anything joined with "+", words joined with "-" when one of them is a
+// modifier or a key, such as `ctrl-j`, so a misspelling is checked rather
+// than skipped, or a bare key such as `enter`.
 func keyNames(doc string) []string {
 	var names []string
 	for _, m := range backticked.FindAllStringSubmatch(doc, -1) {
-		name := m[1]
-		if strings.Contains(name, "+") || keyShaped.MatchString(name) || bareKeys[name] {
+		if name := m[1]; strings.Contains(name, "+") || hyphenatedKey(name) || bareKeys[strings.ToLower(name)] {
 			names = append(names, name)
 		}
 	}
 	return names
 }
 
+func hyphenatedKey(span string) bool {
+	if !hyphenated.MatchString(span) {
+		return false
+	}
+	for _, word := range strings.Split(strings.ToLower(span), "-") {
+		if modifierKeys[word] || bareKeys[word] {
+			return true
+		}
+	}
+	return false
+}
+
 // unclosedBacktick returns the first paragraph of doc with an odd number of
 // backticks.
 func unclosedBacktick(doc string) (string, bool) {
-	for _, paragraph := range strings.Split(doc, "\n\n") {
+	doc = strings.ReplaceAll(doc, "\r\n", "\n")
+	for _, paragraph := range blankLine.Split(doc, -1) {
 		if strings.Count(paragraph, "`")%2 != 0 {
 			return paragraph, true
 		}
