@@ -19,6 +19,8 @@ Tests come from OpenSpec scenarios. Every `#### Scenario:` in a spec under `open
 
 `scripts/check-scenarios` checks this. It reads the `go test -json` results that `make test` and `make e2e` write to `bin/`. A name matches a scenario when the two are equal after removing a leading `Test`, keeping only letters and digits, and ignoring case. A scenario counts as covered only when a matching test passed. A skipped test, a failed test, or a golden file on its own doesn't count. Archived changes under `openspec/changes/archive/` are skipped, because their scenarios already live in `openspec/specs/`.
 
+While a change is open, it can remove or rewrite a requirement in `openspec/specs/`, and the old requirement's scenarios may stop passing before the change is archived. So the scenario check skips a main-spec requirement that an open change's delta spec removes, modifies, or renames and modifies, and checks the change's own version instead. It names the requirement exactly, only within the same capability, and prints every skip with the change that causes it. A rename on its own skips nothing, because the scenarios keep their names. A delta that names a requirement the main spec doesn't have is an error, so a stale name can't hide a scenario.
+
 A scenario that can only be checked by hand carries this line in its spec, with the reason after it:
 
 ```

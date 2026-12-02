@@ -6,6 +6,7 @@ Milestone 0, the project skeleton, is built: the test harness, `make check`, con
 
 - `STATE.md` says where things stand and what's next.
 - `docs/plan.md` is the roadmap.
+- `docs/keys.md` lists every key the prompt box understands, and which keys depend on your terminal.
 - `docs/testing.md` is the test standard. All development is test first, including the interface.
 - `AGENTS.md` holds the working rules for every agent.
 - `docs/repository.md` describes how the repo is set up on GitHub: the required checks, security scanning and Dependabot.

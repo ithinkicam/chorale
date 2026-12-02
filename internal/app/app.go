@@ -2,8 +2,13 @@
 package app
 
 import (
-	tea "charm.land/bubbletea/v2"
+	"strconv"
+	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ithinkicam/chorale/internal/editor"
 	"github.com/ithinkicam/chorale/internal/screens"
 	"github.com/ithinkicam/chorale/internal/screens/sessionlist"
 	"github.com/ithinkicam/chorale/internal/screens/toosmall"
@@ -18,25 +23,145 @@ const (
 // Model is Chorale's top-level Bubble Tea model.
 type Model struct {
 	width, height int
+	prompt        *editor.Editor
+	method        ansi.Method
+	pendingQuit   bool
+	status        string
+	top           int
+	send          func(prompt string) (status string)
 }
 
+const (
+	askToQuit      = "Press Ctrl-C again to quit."
+	promptCleared  = "Prompt cleared. Ctrl-Z brings it back."
+	copied         = "Copied."
+	cut            = "Cut."
+	noAgentMessage = "No agent is connected yet. Your prompt is kept."
+)
+
+const (
+	textInset  = 3
+	boxChrome  = 12
+	maxBoxRows = 12
+)
+
 // New returns the model Chorale starts with.
-func New() Model { return Model{} }
+func New() Model {
+	return Model{prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
+}
+
+func noAgent(string) string { return noAgentMessage }
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd { return nil }
 
 // Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.handle(msg)
+	model := next.(Model)
+	model.top = model.scrolledTop()
+	return model, cmd
+}
+
+func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyPressMsg:
-		if msg.String() == "q" {
-			return m, tea.Quit
+		m.pendingQuit = false
+		m.layOutPrompt()
+	case tea.ModeReportMsg:
+		if msg.Mode == ansi.ModeUnicodeCore && supportsGraphemes(msg.Value) {
+			m.method = ansi.GraphemeWidth
+			m.layOutPrompt()
 		}
+	case tea.PasteMsg:
+		m.pendingQuit = false
+		m.status = ""
+		if !m.tooSmall() {
+			m.prompt.Paste(msg.Content)
+		}
+	case tea.KeyPressMsg:
+		return m.press(msg)
 	}
 	return m, nil
+}
+
+func supportsGraphemes(setting ansi.ModeSetting) bool {
+	return setting == ansi.ModeSet || setting == ansi.ModeReset || setting == ansi.ModePermanentlySet
+}
+
+func (m Model) layOutPrompt() {
+	if !m.tooSmall() {
+		m.prompt.SetWidth(m.width-textInset, m.method)
+	}
+}
+
+func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	action, bound := editor.Lookup(msg.String())
+	m.status = ""
+	if bound && action.Kind == editor.ActionInterrupt {
+		if !m.tooSmall() {
+			m.prompt.EndGroup()
+		}
+		return m.interrupt()
+	}
+	m.pendingQuit = false
+	switch {
+	case m.tooSmall():
+	case bound && action.Kind == editor.ActionCopy:
+		return m.copySelection()
+	case bound && action.Kind == editor.ActionCut:
+		return m.cutSelection()
+	case bound:
+		m.prompt.Apply(action)
+		if action.Kind == editor.ActionSend && strings.Trim(m.prompt.Text(), " \n") != "" {
+			m.status = m.send(m.prompt.Text())
+		}
+	case msg.Text != "":
+		m.prompt.Insert(msg.Text)
+	default:
+		m.prompt.EndGroup()
+	}
+	return m, nil
+}
+
+func (m Model) interrupt() (tea.Model, tea.Cmd) {
+	switch {
+	case m.pendingQuit:
+		return m, tea.Quit
+	case m.tooSmall() || m.prompt.Text() == "":
+		m.pendingQuit = true
+	case m.prompt.HasSelection():
+		return m.copySelection()
+	default:
+		m.prompt.Clear()
+		m.status = promptCleared
+	}
+	return m, nil
+}
+
+func (m Model) copySelection() (tea.Model, tea.Cmd) {
+	if !m.prompt.HasSelection() {
+		return m, nil
+	}
+	m.prompt.EndGroup()
+	m.status = copied
+	return m, tea.SetClipboard(m.prompt.SelectedText())
+}
+
+func (m Model) cutSelection() (tea.Model, tea.Cmd) {
+	if !m.prompt.HasSelection() {
+		return m, nil
+	}
+	m.prompt.EndGroup()
+	text := m.prompt.SelectedText()
+	m.prompt.Delete()
+	m.status = cut
+	return m, tea.SetClipboard(text)
+}
+
+func (m Model) tooSmall() bool {
+	return m.width < MinWidth || m.height < MinHeight
 }
 
 // View implements tea.Model.
@@ -48,14 +173,91 @@ func (m Model) View() tea.View {
 	}
 
 	var screen screens.Screen
-	if m.width < MinWidth || m.height < MinHeight {
-		screen = toosmall.Render(m.width, m.height, MinWidth, MinHeight)
+	if m.tooSmall() {
+		screen = toosmall.Render(m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
-		screen = sessionlist.Render(m.height)
+		screen = sessionlist.Render(m.height, m.promptBox())
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)
 	cursor.Blink = false // nothing animates
 	view.Cursor = cursor
 	return view
+}
+
+func (m Model) tooSmallMessage() toosmall.Message {
+	message := toosmall.Message{PromptKept: m.prompt.Text() != ""}
+	if m.pendingQuit {
+		message.AskToQuit = askToQuit
+	}
+	return message
+}
+
+func (m Model) boxRows(total int) int {
+	return max(1, min(total, maxBoxRows, m.height-boxChrome))
+}
+
+func (m Model) scrolledTop() int {
+	if m.tooSmall() {
+		return m.top
+	}
+	total := len(m.prompt.Rows())
+	shown := m.boxRows(total)
+	caretRow, _ := m.prompt.CursorPos()
+	top := m.top
+	if caretRow < top {
+		top = caretRow
+	}
+	if caretRow >= top+shown {
+		top = caretRow - shown + 1
+	}
+	return max(0, min(top, total-shown))
+}
+
+func (m Model) promptBox() sessionlist.Prompt {
+	caretRow, col := m.prompt.CursorPos()
+	all := m.prompt.Rows()
+	shown := m.boxRows(len(all))
+	prompt := sessionlist.Prompt{
+		CursorRow: caretRow - m.top,
+		CursorCol: col,
+		Above:     m.top,
+		Below:     len(all) - m.top - shown,
+	}
+	start, end := m.prompt.Selection()
+	chars := m.prompt.Chars()
+	for _, r := range all[m.top : m.top+shown] {
+		from, to := min(max(start, r.Start), r.End), min(max(end, r.Start), r.End)
+		prompt.Rows = append(prompt.Rows, sessionlist.Row{
+			Before:   strings.Join(chars[r.Start:from], ""),
+			Selected: strings.Join(chars[from:to], ""),
+			After:    strings.Join(chars[to:r.End], ""),
+		})
+	}
+	switch {
+	case m.prompt.HasSelection():
+		prompt.CtrlC = "copy"
+	case m.prompt.Text() != "":
+		prompt.CtrlC = "clear"
+	default:
+		prompt.CtrlC = "quit"
+	}
+	prompt.Status = m.status
+	if m.pendingQuit {
+		prompt.Status = askToQuit
+	}
+	if prompt.Status == "" {
+		prompt.Status = selectedCount(m.prompt.SelectedCount())
+	}
+	return prompt
+}
+
+func selectedCount(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "1 character selected"
+	}
+	return strconv.Itoa(n) + " characters selected"
 }

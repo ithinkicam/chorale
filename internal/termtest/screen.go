@@ -121,6 +121,13 @@ func (s *Screen) Resize(width, height int) {
 	s.emu.Resize(width, height)
 }
 
+// Size returns the screen's width and height in cells.
+func (s *Screen) Size() (width, height int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.emu.Width(), s.emu.Height()
+}
+
 // Close stops the screen. Further writes fail, and closing again does nothing.
 func (s *Screen) Close() error {
 	var err error
