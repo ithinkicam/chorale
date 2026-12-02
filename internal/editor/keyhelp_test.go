@@ -31,7 +31,8 @@ func keyNames(doc string) []string {
 	return names
 }
 
-func TestEveryKeyInTheKeyHelpIsBound(t *testing.T) {
+func keyHelpNames(t *testing.T) []string {
+	t.Helper()
 	doc, err := os.ReadFile(keyHelpPath)
 	if err != nil {
 		t.Fatalf("reading the key help: %v", err)
@@ -40,6 +41,25 @@ func TestEveryKeyInTheKeyHelpIsBound(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatalf("%s names no keys in the key table's spelling", keyHelpPath)
 	}
+	return names
+}
+
+func TestEveryBoundKeyIsInTheKeyHelp(t *testing.T) {
+	named := map[string]bool{}
+	for _, name := range keyHelpNames(t) {
+		named[name] = true
+	}
+	for _, b := range Bindings() {
+		for _, key := range b.Keys {
+			if !named[key] {
+				t.Errorf("the key table binds %q, which %s doesn't name", key, keyHelpPath)
+			}
+		}
+	}
+}
+
+func TestEveryKeyInTheKeyHelpIsBound(t *testing.T) {
+	names := keyHelpNames(t)
 	for _, name := range names {
 		if _, ok := Lookup(name); !ok {
 			t.Errorf("%s names %q, which the key table doesn't bind", keyHelpPath, name)

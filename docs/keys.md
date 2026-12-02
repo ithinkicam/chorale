@@ -1,6 +1,6 @@
 # Keys in the prompt box
 
-This page lists every key the prompt box understands. Each key is named twice: first as you would say it on a Mac, then in backticks as Chorale's key table spells it. A test reads those backticked names and checks each one against the key table, so this page can't drift from what Chorale does.
+This page lists every key the prompt box understands. Each key is named twice: first as you would say it on a Mac, then in backticks as Chorale's key table spells it. Tests read those backticked names and check them against the key table. Every key named in backticks must be bound, and every bound key must be named, so this page can't drift from what Chorale does.
 
 Some keys depend on your terminal. The last part of this page says which ones, and what to press instead.
 
