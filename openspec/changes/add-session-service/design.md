@@ -286,7 +286,7 @@ The specs follow the recommendation in each question. A different answer changes
 **6. The mode a session starts in.** With no mode named, the adapter starts in the `defaultMode` from Claude Code's settings, which a project's own settings can set, and otherwise in "auto" where that mode is available. The Claude review reports that Claude Code in her terminal, from version 2.1.283, also starts in "auto" when nothing is set, which is unconfirmed. ACP version 1 can name a starting mode only through one `session/set_mode` after the session is created.
 
 1. The first option sends nothing and lets the settings decide. A project could then start sessions in a mode that asks for less.
-2. The second sets "default" at the start of every session, so Claude Code asks before every tool that changes anything, and every such request reaches her through Chorale. This is recommended for milestone 1, and what the specs say. It asks more often than her terminal does.
+2. The second sets "default" at the start of every session, so Claude Code asks before every tool that changes anything, and every such request reaches her through Chorale. This is recommended for milestone 1, and what the specs say. It is the one mode change the service ever sends, made before the session is ready. It asks more often than her terminal does.
 3. The third sets "auto" at the start, to match her terminal, so Claude Code's own classifier approves what it judges safe.
 
 **7. Folders Claude Code hasn't trusted.** A session started through the Agent SDK skips Claude Code's trust dialog, so in an untrusted folder the project's hooks, `env` block, `apiKeyHelper` and MCP servers would run at once.
