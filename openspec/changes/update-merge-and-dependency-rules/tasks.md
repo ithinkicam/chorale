@@ -17,7 +17,7 @@ This change has no specs, so no task maps to a scenario. The workflow change is 
 
 ## 3. The cross-spawn override
 
-- [ ] 3.1 Add the `cross-spawn` override to `package.json` and regenerate `package-lock.json` with `npm install --ignore-scripts`. Verify `npm ls cross-spawn` shows a 7.1 version of at least 7.1.2, `npm audit` reports no vulnerability of any severity, `npm audit signatures` passes, and `make specs` and `openspec validate --strict --all` pass
+- [ ] 3.1 Add the `cross-spawn` override to `package.json` and regenerate `package-lock.json` with `npm install --ignore-scripts`. Verify `npm ls cross-spawn` shows a 7.1 version of at least 7.1.2, `npm audit` reports no critical vulnerability, `npm audit signatures` passes, the only advisories left are the three known high ones in `tar` under OpenSpec's `skills` package, which `docs/repository.md` records with why they stay,, and `make specs` and `openspec validate --strict --all` pass
 - [ ] 3.2 The lead reads the code diff of `cross-spawn` from 7.0.6 to the installed version, and records in the commit message that it changes only how commands start on Windows, or stops and reports what else it changes
 
 ## 4. Finish
