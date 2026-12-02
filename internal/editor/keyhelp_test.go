@@ -32,16 +32,25 @@ func keyNames(doc string) []string {
 	return names
 }
 
+// unclosedBacktick returns the first paragraph of doc with an odd number of
+// backticks.
+func unclosedBacktick(doc string) (string, bool) {
+	for _, paragraph := range strings.Split(doc, "\n\n") {
+		if strings.Count(paragraph, "`")%2 != 0 {
+			return paragraph, true
+		}
+	}
+	return "", false
+}
+
 func keyHelpNames(t *testing.T) []string {
 	t.Helper()
 	doc, err := os.ReadFile(keyHelpPath)
 	if err != nil {
 		t.Fatalf("reading the key help: %v", err)
 	}
-	for i, paragraph := range strings.Split(string(doc), "\n\n") {
-		if strings.Count(paragraph, "`")%2 != 0 {
-			t.Fatalf("paragraph %d of %s has an odd number of backticks:\n%s", i+1, keyHelpPath, paragraph)
-		}
+	if paragraph, found := unclosedBacktick(string(doc)); found {
+		t.Fatalf("a paragraph of %s has an odd number of backticks:\n%s", keyHelpPath, paragraph)
 	}
 	names := keyNames(string(doc))
 	if len(names) == 0 {
@@ -70,5 +79,37 @@ func TestEveryKeyInTheKeyHelpIsBound(t *testing.T) {
 		if _, ok := Lookup(name); !ok {
 			t.Errorf("%s names %q, which the key table doesn't bind", keyHelpPath, name)
 		}
+	}
+}
+
+func TestKeyNamesCatchesKeysInAnySpelling(t *testing.T) {
+	for _, span := range []string{
+		"Ctrl-J", "ctrl-1", "shift-f5", "Alt+X", "Enter", "pgup", "pgdown",
+		"space", "escape", "insert", "f1", "F12",
+	} {
+		if got := keyNames("press `" + span + "` here"); len(got) != 1 || got[0] != span {
+			t.Errorf("keyNames found %q in `%s`, want it taken as a key name", got, span)
+		}
+	}
+	for _, span := range []string{"make e2e", "md-check", "docs/keys.md", "cmux", "team/key-help", "go-test"} {
+		if got := keyNames("run `" + span + "` here"); len(got) != 0 {
+			t.Errorf("keyNames took `%s` as the key names %q, want none", span, got)
+		}
+	}
+}
+
+func TestUnclosedBacktickIsFoundAcrossAnyBlankLine(t *testing.T) {
+	for _, doc := range []string{
+		"one `ctrl+j` here\n\ntwo `ctrl+k here\n\nthree `ctrl+u` here\n",
+		"one `ctrl+j` here\r\n\r\ntwo `ctrl+k here\r\n\r\nthree `ctrl+u` here\r\n",
+		"one `ctrl+j` here\n \t\ntwo `ctrl+k here\n  \nthree `ctrl+u` here\n",
+	} {
+		paragraph, found := unclosedBacktick(doc)
+		if !found || !strings.Contains(paragraph, "two") || strings.Contains(paragraph, "one") || strings.Contains(paragraph, "three") {
+			t.Errorf("unclosedBacktick(%q) = %q, %v, want the paragraph starting \"two\"", doc, paragraph, found)
+		}
+	}
+	if paragraph, found := unclosedBacktick("one `ctrl+j`\n\ntwo `ctrl+k`\n"); found {
+		t.Errorf("unclosedBacktick found %q in a page with every backtick closed", paragraph)
 	}
 }
