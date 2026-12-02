@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -111,7 +110,7 @@ func TestLongPromptWithColourOff(t *testing.T) {
 
 	term.Send(pasteStart + strings.Join(lines, "\n") + pasteEnd)
 	term.WaitForText("line 20")
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 
 	if !strings.Contains(term.Screen().Text(), "12 lines above") {
 		t.Errorf("the screen doesn't show %q:\n%s", "12 lines above", term.Screen().Text())

@@ -3,7 +3,6 @@ package e2e
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -16,7 +15,7 @@ func startSessionList(t *testing.T, opts termtest.Options) *termtest.Term {
 	for _, words := range sessionListWords {
 		term.WaitForText(words)
 	}
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 	return term
 }
 
