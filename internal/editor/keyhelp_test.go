@@ -14,8 +14,11 @@ var (
 	backticked   = regexp.MustCompile("`([^`\n]+)`")
 	hyphenated   = regexp.MustCompile(`(?i)^[a-z0-9]+(-[a-z0-9]+)+$`)
 	blankLine    = regexp.MustCompile(`\n[ \t]*\n`)
-	modifierKeys = map[string]bool{"ctrl": true, "alt": true, "shift": true, "super": true, "meta": true}
-	bareKeys     = func() map[string]bool {
+	modifierKeys = map[string]bool{
+		"ctrl": true, "control": true, "alt": true, "opt": true, "option": true,
+		"shift": true, "super": true, "meta": true, "cmd": true, "command": true, "fn": true,
+	}
+	bareKeys = func() map[string]bool {
 		keys := map[string]bool{}
 		for _, k := range []string{
 			"left", "right", "up", "down", "home", "end", "pgup", "pgdown",
