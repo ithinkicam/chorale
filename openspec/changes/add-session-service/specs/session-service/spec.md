@@ -4,9 +4,9 @@
 
 The session service is `chorale serve`, the background process that holds Chorale's agent sessions so they keep running when the terminal app is closed. It starts and supervises a Claude Code session through its ACP adapter, keeps each session's transcript, and offers the sessions to clients over a local socket.
 
-The service's folder is `~/Library/Application Support/Chorale`, under the `HOME` the service runs with. Its socket is `serve.sock` in that folder, its lock file is `serve.lock`, and each session's transcript is `sessions/<session id>/transcript.jsonl` there. The service log is `~/Library/Logs/Chorale/serve.log`.
+The service's folder is `~/Library/Application Support/Chorale`, under the `HOME` the service runs with. Its socket is `serve.sock` in that folder, its lock file is `serve.lock`, and each session's transcript is `sessions/<session id>/transcript.jsonl` there. The service log is `~/Library/Logs/Chorale/serve.log`, also under `HOME`.
 
-In these scenarios, "the fake agent" is the scripted test agent, which speaks ACP version 1 and follows a script. It records what it was given, such as its environment, its working folder, its process identifiers and every ACP message it received, so a test can read them back. "The fake `claude`" is a test script that answers `--version` and `auth status --json` with values the test chooses, and records its environment. "A client" is a test program that talks to the service through the API in the `service-api` spec.
+In these scenarios, "the fake agent" is the scripted test agent, which speaks ACP version 1 and follows a script. It records what it was given, such as its environment, its working folder, its process identifiers and every ACP message it received, so a test can read them back. "The fake `claude`" is a test script that answers `--version` and `auth status --json` with values the test chooses, exits with status 1 when `auth status` reports `loggedIn` false, and records its environment. "A client" is a test program that talks to the service through the API in the `service-api` spec.
 
 The adapter command, the `claude` command and the folder `HOME` points to are given to `chorale serve` when it starts. Tests point the adapter at the fake agent and `claude` at the fake `claude`, and use a temporary `HOME` whose `.claude.json` trusts the project folders the test uses, unless the scenario says otherwise. Unless a scenario says otherwise, the fake `claude` reports version 2.1.334 and a claude.ai subscription login.
 
@@ -14,7 +14,7 @@ The adapter command, the `claude` command and the folder `HOME` points to are gi
 
 ### Requirement: Starting the service
 
-`chorale serve` SHALL run the service in the foreground until it is stopped. It SHALL create the service's folder if it is missing, set it to permissions 0700 whether or not it existed, and listen on the socket there with permissions 0600. When the socket path is longer than 103 bytes, the service SHALL exit with status 1 and say so, naming the path, on every platform.
+`chorale serve` SHALL run in the foreground until stopped. It SHALL ensure the service folder and `~/Library/Logs/Chorale` exist with permissions 0700, `serve.log` exists with 0600, and `serve.sock` listens with 0600. It SHALL write its log and the adapter's standard error to `serve.log`. If the socket path exceeds 103 bytes, it SHALL exit with status 1 naming the path on every platform.
 
 #### Scenario: The service listens on its socket
 
@@ -22,13 +22,14 @@ The adapter command, the `claude` command and the folder `HOME` points to are gi
 - **WHEN** `chorale serve` starts
 - **THEN** the folder `Library/Application Support/Chorale` exists under `HOME`, with permissions 0700
 - **AND** `serve.sock` in that folder is a socket with permissions 0600
+- **AND** the folder `Library/Logs/Chorale` exists under `HOME` with permissions 0700, and `serve.log` in it has permissions 0600
 - **AND** a client connecting to it gets the service's version back from `service.status`
 
 #### Scenario: An existing folder is made private
 
-- **GIVEN** a temporary `HOME` whose `Library/Application Support/Chorale` folder already exists with permissions 0755
+- **GIVEN** a temporary `HOME` whose `Library/Application Support/Chorale` and `Library/Logs/Chorale` folders already exist with permissions 0755, and `Library/Logs/Chorale/serve.log` exists with permissions 0644
 - **WHEN** `chorale serve` starts
-- **THEN** the folder has permissions 0700 once a client can reach the service
+- **THEN** both folders have permissions 0700 and `serve.log` has permissions 0600 once a client can reach the service
 
 #### Scenario: A socket path that is too long
 
@@ -134,7 +135,7 @@ The project folder SHALL be an absolute path to a folder that exists. Otherwise 
 
 ### Requirement: The project folder must be trusted
 
-The service SHALL start a session only in a folder Claude Code trusts, read from `projects` in `~/.claude.json`: the folder, or a parent up to the folder's git repository root, with `hasTrustDialogAccepted` true. Otherwise `session.start` SHALL fail with an error that names the folder and tells Cami to open Claude Code there once and trust it.
+The service SHALL start a session only where `projects` in `~/.claude.json` trusts the resolved folder or an ancestor up to its `.git` root (directory, regular file or symbolic link), with `hasTrustDialogAccepted` true. Otherwise `session.start` SHALL fail, naming the folder and telling Cami to open Claude Code there once and trust it.
 
 #### Scenario: An untrusted folder is refused
 
@@ -153,6 +154,18 @@ The service SHALL start a session only in a folder Claude Code trusts, read from
 
 - **GIVEN** a running service, a folder that `.claude.json` trusts, and a git repository inside it that `.claude.json` doesn't list
 - **WHEN** a client starts a session in the repository
+- **THEN** the request fails with an error that says Claude Code hasn't trusted the folder
+
+#### Scenario: Trust stops at a git worktree
+
+- **GIVEN** a running service, a folder that `.claude.json` trusts, and a worktree folder inside it with a regular `.git` file that `.claude.json` doesn't list
+- **WHEN** a client starts a session in the worktree folder
+- **THEN** the request fails with an error that says Claude Code hasn't trusted the folder
+
+#### Scenario: A symlink outside a trusted folder is refused
+
+- **GIVEN** a running service, a folder that `.claude.json` trusts, an untrusted folder outside it, and a symbolic link inside the trusted folder pointing to the untrusted folder
+- **WHEN** a client starts a session in the symbolic link's path
 - **THEN** the request fails with an error that says Claude Code hasn't trusted the folder
 
 ### Requirement: One session at a time
@@ -199,7 +212,7 @@ The service SHALL give the adapter the `claude` command's absolute path in `CLAU
 
 ### Requirement: The session must use Cami's subscription
 
-Before starting the adapter, the service SHALL run `claude auth status --json` in the project folder, in the adapter's environment. Unless it reports `loggedIn` true, `authMethod` "claude.ai" and `apiProvider` "firstParty", the session SHALL fail with a message naming the login it found, and no adapter SHALL be started.
+Before starting the adapter, the service SHALL run `claude auth status --json` in the project folder and adapter environment, decoding JSON even on exit status 1. Unless `loggedIn` is true, `authMethod` is "claude.ai" and `apiProvider` is "firstParty", the session SHALL fail naming what it found, and start no adapter.
 
 #### Scenario: An API key helper is refused
 
@@ -210,7 +223,7 @@ Before starting the adapter, the service SHALL run `claude auth status --json` i
 
 #### Scenario: No login is refused
 
-- **GIVEN** a running service given a fake `claude` whose `auth status` reports `loggedIn` false
+- **GIVEN** a running service given a fake `claude` whose `auth status` writes JSON with `loggedIn` false to standard output and exits with status 1
 - **WHEN** a client starts a session
 - **THEN** the client receives a state event "failed" saying Claude Code is not logged in
 - **AND** no fake agent was started
@@ -313,7 +326,7 @@ When the adapter reports a plan, the client SHALL receive a plan event listing e
 
 ### Requirement: Permission requests wait for an answer
 
-When the adapter asks permission for a tool call, the service SHALL keep the request until a client answers it, with no time limit, and SHALL NOT answer it by itself. The state SHALL be "waiting for approval" while any request waits, and "working" again once none does. The request SHALL reach the client as an event with its identifier, title and options, and SHALL be listed by `approvals.list`.
+When the adapter asks permission for a tool call, the service SHALL keep the request until a client answers it, with no time limit, and SHALL NOT answer it by itself. The state SHALL be "waiting for approval" while any request waits, and "working" again once none does, unless the turn is being cancelled or the session is stopping. The request SHALL reach the client as an event with its identifier, title and options, and SHALL be listed by `approvals.list`.
 
 #### Scenario: A permission request waits and is answered
 
@@ -350,7 +363,7 @@ When a client answers a waiting request with one of its options, the service SHA
 
 ### Requirement: Cancelling a turn
 
-A client SHALL be able to cancel a turn while the session is working or waiting for approval. The service SHALL send `session/cancel` and answer every waiting request, and any that arrives before the turn ends, with ACP's cancelled outcome, telling every client. The turn SHALL end with the reason "cancelled". Cancelling in any other state SHALL fail with an error naming it.
+A client SHALL be able to cancel a working or waiting-for-approval turn. The service SHALL send `session/cancel`, answer waiting and arriving requests with ACP's cancelled outcome, keep "waiting for approval" without a transient "working" state, and end the turn as "cancelled". Cancelling in other states SHALL fail naming the state.
 
 #### Scenario: Cancelling a turn with a request waiting
 
@@ -408,6 +421,13 @@ When a client stops a session, the service SHALL send SIGTERM to the adapter's p
 - **THEN** within 10 seconds neither the fake agent nor its child process is still running
 - **AND** the client receives a state event "stopped"
 
+#### Scenario: Stopping a session withdraws waiting requests
+
+- **GIVEN** a session waiting for approval of a permission request
+- **WHEN** a client stops the session
+- **THEN** the client receives a permission withdrawn event for the request and a state event "stopped"
+- **AND** `approvals.list` is empty
+
 #### Scenario: Stopping a stopped session is refused
 
 - **GIVEN** a session whose state is "stopped"
@@ -453,7 +473,7 @@ When the service starts, it SHALL list every session in its transcripts with the
 
 ### Requirement: Starting the service at login
 
-`chorale service install` SHALL copy the `chorale` binary and the adapter into the service's folder, write a launch agent that runs that copy with `serve` at login, and load it, unloading any loaded copy first. It SHALL refuse to run when `HOME` isn't the account's own home folder. `chorale service uninstall` SHALL unload the launch agent and remove its file.
+`chorale service install` SHALL copy `chorale` and the adapter into the service folder, ensure `~/Library/Logs/Chorale` is 0700 and `serve.log` is 0600, and write and load the launch agent, unloading any loaded copy first. `chorale service uninstall` SHALL unload it and remove its file. Both (without `--print`) SHALL exit 1 when `HOME` isn't the account's home.
 
 #### Scenario: Installing with a home that isn't the account's is refused
 
@@ -461,6 +481,13 @@ When the service starts, it SHALL list every session in its transcripts with the
 - **WHEN** `chorale service install` runs with absolute `--adapter` and `--claude` paths
 - **THEN** it exits with status 1, saying it installs only for the account's own home folder
 - **AND** nothing was written under `HOME`
+
+#### Scenario: Uninstalling with a home that isn't the account's is refused
+
+- **GIVEN** a temporary `HOME`
+- **WHEN** `chorale service uninstall` runs
+- **THEN** it exits with status 1, saying it uninstalls only for the account's own home folder
+- **AND** nothing under `HOME` was changed
 
 #### Scenario: Installing and removing the launch agent
 
@@ -479,7 +506,7 @@ When the service starts, it SHALL list every session in its transcripts with the
 - **GIVEN** a temporary `HOME`
 - **WHEN** `chorale service install --print --adapter /opt/a/claude-agent-acp --claude /opt/c/claude` runs
 - **THEN** it exits with status 0
-- **AND** its standard output is a property list with the label `com.github.ithinkicam.chorale`, program arguments starting with the copied `chorale` binary under `HOME`'s service folder followed by `serve`, `RunAtLoad` true, `KeepAlive` set to restart only after a failed exit, and `LANG` and `PATH` in its environment
+- **AND** its standard output is a property list with the label `com.github.ithinkicam.chorale`, program arguments starting with the copied `chorale` binary under `HOME`'s service folder followed by `serve`, `--adapter` with the copied adapter path under `HOME`'s service folder and `--claude` `/opt/c/claude`, `RunAtLoad` true, `KeepAlive` set to restart only after a failed exit, `StandardOutPath` and `StandardErrorPath` set to the service log under `HOME`, and `LANG` and `PATH` in its environment with no literal tilde (`~`)
 - **AND** nothing was written under `HOME`
 
 #### Scenario: A missing flag

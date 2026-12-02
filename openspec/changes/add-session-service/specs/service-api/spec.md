@@ -10,20 +10,20 @@ The methods take these parameters and return these results:
 
 1. `service.status` takes none. It returns `version`, the version alone, such as "0.4.0", without the word "chorale" that `chorale --version` prints before it, and `api`, which is 1.
 2. `session.start` takes `folder`, an absolute path. It returns `session`, the new session's identifier.
-3. `session.list` takes none. It returns `sessions`, each with `session`, `folder`, `state` and `lastSeq`.
+3. `session.list` takes none. It returns `sessions`, ordered newest first by creation time (with ties broken by session identifier), each with `session`, `folder`, `state` and `lastSeq`, or an empty array when there are none.
 4. `session.prompt` takes `session` and `text`.
 5. `session.cancel`, `session.stop` and `session.unsubscribe` each take `session`.
-6. `session.subscribe` takes `session` and `after`, the sequence number to start after.
-7. `approvals.list` takes none. It returns `approvals`, each with `session`, `request`, `title` and `options`, and each option has `id`, `name` and `kind`.
+6. `session.subscribe` takes `session` and `after`, a required non-negative integer sequence number to start after.
+7. `approvals.list` takes none. It returns `approvals`, ordered oldest first, each with `session`, `request`, `title` and `options`, where each option has `id`, `name` and `kind`, or an empty array when none are waiting. Each option's `kind` is the ACP permission option kind, typically "allow_once", "allow_always", "reject_once" or "reject_always".
 8. `approvals.answer` takes `request` and `option`.
 
 Every event has `seq`, `session`, `time` and `kind`, and these fields for its kind:
 
 1. A `state` event has `state`, which is "starting", "ready", "working", "waiting for approval", "stopped" or "failed", and `message` when there is one to give. A "ready" event that follows "starting" also has `acpSession` and `adapterVersion`.
 2. A `prompt`, `reply` or `thought` event has `text`.
-3. A `tool_call` event has `toolCall`, `title`, `toolKind` and `status`, which is "pending", "in progress", "completed" or "failed".
+3. A `tool_call` event has `toolCall`, `title`, `toolKind` and `status`, which is "pending", "in progress", "completed" or "failed". The `toolKind` is the ACP tool kind, such as "read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode" or "other", and defaults to "other" when none was given.
 4. A `plan` event has `entries`, each with `text` and `status`, which is "pending", "in progress" or "completed".
-5. A `permission_request` event has `request`, `toolCall`, `title` and `options`.
+5. A `permission_request` event has `request`, `toolCall`, `title` and `options`, where each option has `id`, `name` and `kind` as in `approvals.list`.
 6. A `permission_answered` event has `request` and `option`. A `permission_cancelled` or `permission_withdrawn` event has `request`.
 7. A `turn_end` event has `reason`, which is "finished", "cancelled", "hit the token limit", "hit the turn limit", "refused" or "error", and `message` when the reason is "error".
 
@@ -70,7 +70,7 @@ The API SHALL offer exactly the methods listed in this spec's Purpose, with the 
 
 ### Requirement: Unknown methods and bad parameters
 
-A request for any method not listed in this spec's Purpose SHALL fail with the JSON-RPC error code -32601. A request with missing or wrongly typed parameters SHALL fail with -32602, and a message naming the parameter.
+A request for any method not listed in this spec's Purpose SHALL fail with the JSON-RPC error code -32601. A request with missing, out-of-range or wrongly typed parameters SHALL fail with -32602, and a message naming the parameter.
 
 #### Scenario: An unknown method
 
@@ -84,6 +84,18 @@ A request for any method not listed in this spec's Purpose SHALL fail with the J
 - **WHEN** it calls `session.prompt` without a session identifier
 - **THEN** the response is an error with code -32602 whose message names the `session` parameter
 
+#### Scenario: Subscribing without a sequence number
+
+- **GIVEN** a client connected to a running service
+- **WHEN** it calls `session.subscribe` with no `after` parameter
+- **THEN** the response is an error with code -32602 whose message names the `after` parameter
+
+#### Scenario: A negative sequence number
+
+- **GIVEN** a client connected to a running service
+- **WHEN** it calls `session.subscribe` with `after` equal to -1
+- **THEN** the response is an error with code -32602 whose message names the `after` parameter
+
 ### Requirement: Errors say what went wrong
 
 An error the service returns for a reason of its own SHALL carry the code this spec's Purpose gives for that reason, and a message in plain words that a client can show as it is.
@@ -94,6 +106,49 @@ An error the service returns for a reason of its own SHALL carry the code this s
 - **WHEN** it calls `session.prompt` with a session identifier the service doesn't know
 - **THEN** the response is an error with code -32001
 - **AND** its message says no session has that identifier, and names it
+
+#### Scenario: Wrong state error code
+
+- **GIVEN** a running service with a working session
+- **WHEN** a client calls `session.prompt` on that session
+- **THEN** the response is an error with code -32002
+- **AND** its message names the state "working"
+
+#### Scenario: Second session error code
+
+- **GIVEN** a running service with a ready session
+- **WHEN** a client calls `session.start` for another session
+- **THEN** the response is an error with code -32003 and a message in plain words
+
+#### Scenario: Unknown permission request error code
+
+- **GIVEN** a running service with a ready session
+- **WHEN** a client calls `approvals.answer` with a request identifier the service does not know
+- **THEN** the response is an error with code -32004 and a message in plain words
+
+#### Scenario: Unknown permission option error code
+
+- **GIVEN** a running service with a session waiting for approval
+- **WHEN** a client calls `approvals.answer` with an option identifier the request does not have
+- **THEN** the response is an error with code -32005 and a message in plain words
+
+#### Scenario: Missing project folder error code
+
+- **GIVEN** a client connected to a running service
+- **WHEN** it calls `session.start` with a folder that does not exist
+- **THEN** the response is an error with code -32007 and a message in plain words
+
+#### Scenario: Untrusted project folder error code
+
+- **GIVEN** a client connected to a running service and an existing folder that `.claude.json` does not trust
+- **WHEN** it calls `session.start` with that folder
+- **THEN** the response is an error with code -32008 and a message in plain words
+
+#### Scenario: Prompt too long error code
+
+- **GIVEN** a running service with a ready session
+- **WHEN** a client sends a prompt of 1 MiB and one byte
+- **THEN** the response is an error with code -32009 and a message in plain words
 
 ### Requirement: Replay and live events
 

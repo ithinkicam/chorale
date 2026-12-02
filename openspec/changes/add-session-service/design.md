@@ -50,6 +50,8 @@ The flags are required rather than guessed, because the right answers differ bet
 
 The client sends `initialize` with client capabilities that are exactly empty, `{}`, with no `_meta`. It offers no file system, terminal or login capability. Claude Code then reads and writes files and runs commands with its own tools, under its own permission rules and Cami's settings, as it does in a terminal. The adapter offers an "Anthropic Console (API usage billing)" login method when a client offers terminal login, including through `_meta`, which is one more reason to offer nothing. The client answers the file, terminal and elicitation methods with "method not found", as the library describes for a client without those capabilities.
 
+When calling `session/new`, `internal/acpclient` passes a non-nil empty slice for `McpServers` so JSON encoding emits `[]` rather than `null`. When reading the `initialize` response, it guards against a nil `AgentInfo` and records `adapterVersion` as an empty string if `AgentInfo` is absent.
+
 The service never sends `authenticate`, `logout`, `providers/set`, or any configuration change. The one exception is the starting mode, below. When `session/new` fails with ACP's "authentication required" error, the session fails and tells Cami to log in to Claude Code in a terminal.
 
 ### The adapter
@@ -98,9 +100,13 @@ This is the one exception to "the service sends no mode change". It changes noth
 
 The plan names two variables to remove, `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Claude Code's authentication documentation lists more ways off the subscription, in this order of precedence: the cloud provider switches such as `CLAUDE_CODE_USE_BEDROCK`, then `ANTHROPIC_AUTH_TOKEN`, then `ANTHROPIC_API_KEY`, then an `apiKeyHelper` script, then `CLAUDE_CODE_OAUTH_TOKEN`, then an Anthropic profile, all above the subscription login. Some of these come from settings files, which no environment list can reach.
 
-So before each session the service runs `claude auth status --json` in the project folder, with the adapter's environment, and requires three fields: `loggedIn` true, `authMethod` "claude.ai" and `apiProvider` "firstParty". On Cami's Mac, it reports a dummy `ANTHROPIC_API_KEY` as "api_key", `ANTHROPIC_AUTH_TOKEN` as "oauth_token", `CLAUDE_CODE_USE_BEDROCK` as "third_party" with the provider "bedrock", and an `apiKeyHelper` in the project's settings as "api_key_helper". Each of those would be refused. The field names and values are unconfirmed as a stable format: they are what Claude Code 2.1.334 prints, not a documented interface. So the check is a small parser with its own unit tests, and the smoke test checks it against the real CLI.
+So before each session the service runs `claude auth status --json` in the project folder, with the adapter's environment, and requires three fields: `loggedIn` true, `authMethod` "claude.ai" and `apiProvider` "firstParty". According to Claude Code's documentation, `claude auth status --json` exits with status 0 when logged in and exits with status 1 while still printing JSON (`loggedIn` false) when signed out. The service therefore checks for `exec.ExitError` and decodes standard output whenever valid JSON is present, rather than failing on exit status 1 alone.
 
-The check has a known gap. A key set in a project's `env` block, in `.claude/settings.json`, didn't change what `auth status` reported. Whether a session in that folder would use the key is unconfirmed. The trusted-folder check below is what covers it: a folder's settings run only if Cami has trusted it.
+If `loggedIn` is false, the service refuses the session as not logged in rather than returning a raw exit status 1 error. On Cami's Mac, `auth status` reports a dummy `ANTHROPIC_API_KEY` as "api_key", `ANTHROPIC_AUTH_TOKEN` as "oauth_token", `CLAUDE_CODE_USE_BEDROCK` as "third_party" with the provider "bedrock", and an `apiKeyHelper` in the project's settings as "api_key_helper". Each of those is refused. The field names and values are unconfirmed as a stable format, and the exact exit code when signed out on 2.1.334 is unconfirmed against Cami's binary. So the check is a small parser with its own unit tests, and the smoke test checks it against the real CLI.
+
+The check has a known gap. A key set in a project's `.claude/settings.json` `env` block didn't change what `auth status` reported, and any `env` block in a trusted project's `.claude/settings.local.json` or in user-level `~/.claude/settings.json` has the same blind spot. Whether a session in that folder would use the key is unconfirmed.
+
+The design covers project settings through the trusted-folder check below, so untrusted repositories' `.claude/settings.json` and `.claude/settings.local.json` never run. User-level `~/.claude/settings.json` and settings in folders Cami has already trusted are her own files under her account, so keeping billing overrides out of them rests with her rather than untrusted repositories.
 
 ### The adapter's environment
 
@@ -114,7 +120,9 @@ The service never logs an environment, its own or the adapter's.
 
 A session started through the Agent SDK never shows Claude Code's trust dialog. Claude Code's documentation, under "What runs before you trust a folder", says that in an untrusted folder an SDK session still uses the project's hooks, its `env` block and `apiKeyHelper`, and connects its `.mcp.json` servers without asking. A cloned repository could then run its own commands, or move the session onto someone else's API key, the moment the session starts.
 
-So, following question 7's recommendation, the service refuses a session in a folder Claude Code hasn't trusted. It reads `projects` in `~/.claude.json`, under the service's `HOME`, and looks for the folder, then each parent in turn, with `hasTrustDialogAccepted` true. Trust passes down from a parent, but stops at a git repository's root: a repository needs its own entry. That rule was read from Claude Code 2.1.321's code and is unconfirmed for later versions, so its unit tests name it, and the smoke test checks one folder. The check reads the file and never writes it. Cami trusts a folder by opening Claude Code there once.
+So, following question 7's recommendation, the service refuses a session in a folder Claude Code hasn't trusted. It first resolves symbolic links on the project folder with `filepath.EvalSymlinks`, so a symbolic link inside a trusted parent pointing outside cannot inherit trust from that parent. It reads `projects` in `~/.claude.json` under the service's `HOME` without writing the file, and normalizes each existing project key with `filepath.EvalSymlinks` (falling back to `filepath.Clean` when a stored path no longer exists) so paths through symbolic links such as `/tmp` and `/private/tmp` match.
+
+The service then walks upward from the resolved project folder. At each folder, if `projects` lists it with `hasTrustDialogAccepted` true, the session is allowed. Otherwise, if `.git` exists in that folder via `os.Lstat`, whether as a directory, a regular file in a git worktree or submodule, or a symbolic link, trust stops at that repository root and the session is refused. That git-root rule was read from Claude Code 2.1.321's code and is unconfirmed for later versions and for symlinked worktrees, so its unit tests name it, and the smoke test checks one folder. Cami trusts a folder by opening Claude Code there once.
 
 ### The socket and who can reach it
 
@@ -138,35 +146,49 @@ The alternative, JSON-RPC written straight onto the socket one line per message,
 
 Each message is one JSON-RPC 2.0 object in one WebSocket text message. The methods, their parameters and results, the events and their fields, and the error codes are in the `service-api` spec's Purpose, so they stay in `openspec/specs/` after this change is archived.
 
+JSON-RPC dispatch validates parameter presence, types and ranges before running method-specific lookups. `session.subscribe` decodes `after` as `*int64` so missing `after` is distinguished from `after: 0` and fails with -32602, and negative `after` fails with -32602 as well. `session.list` returns `sessions` ordered newest first by creation time (with ties broken by session identifier), serialized as `[]` rather than `null` when empty. `approvals.list` returns `approvals` ordered oldest first, serialized as `[]` rather than `null` when empty.
+
 The library's read limit defaults to 32,768 bytes on both sides, so both are set. The service reads up to 4 MiB. A prompt's text may be up to 1 MiB, and a longer one is refused with -32009. That covers a 10,000-line prompt, about 500 KB, with room to spare. The Go client reads up to 8 MiB, because the prompt event it receives carries the whole prompt, and JSON escaping can make that several times longer than the text.
 
 ### Events and their numbers
 
 Each session numbers its own events from 1. Appending an event, writing it to the transcript, and handing it to subscribers all happen under the session's lock, in that order, so the numbers are the order.
 
-A `tool_call` update in ACP may leave out the title or the kind, such as an update that only changes the status. The service keeps the last title and kind it saw for each tool call and fills them in, so every event can be read on its own.
+A `tool_call` update in ACP may leave out the title or the kind, such as an update that only changes the status. The service keeps the last title and kind it saw for each tool call and fills them in, defaulting `toolKind` to `"other"` if no kind was ever given, so every event can be read on its own.
 
 ACP session updates that no event kind covers, such as the list of slash commands or the current mode, are left out of the events in this change, and counted in the service log. The session screen change adds any it needs.
 
 ### The state of a session
 
-A session is "starting" until the adapter is ready, then "ready". A prompt makes it "working". While any permission request waits, it is "waiting for approval", and when the last one is answered it is "working" again, with a state event each time. The end of a turn makes it "ready". A failure makes it "failed", and a stop makes it "stopped". Both are final.
+A session is "starting" until the adapter is ready, then "ready". A prompt makes it "working". While any permission request waits, it is "waiting for approval", and when the last one is answered it is "working" again, with a state event each time, unless the turn is being cancelled or the session is stopping. The end of a turn makes it "ready". A failure makes it "failed", and a stop makes it "stopped". Both are final, so no late startup step, prompt completion or transport error can overwrite them or emit `turn_end` after them.
 
 A prompt is accepted only when the session is ready. A cancel is accepted when it is working or waiting for approval. A stop is accepted in any state except stopped and failed. Each refusal is error -32002, naming the state.
 
 ### Replay with no gap and no repeat
 
-`session.subscribe` takes the session's lock, queues every event after the given number for that client, registers the client as a subscriber, and releases the lock. An event appended after that goes to the client's queue in the normal way. Because the copy and the registration happen under the same lock as appending, no event can fall between them, and none can be queued twice. Subscribing again replaces the earlier subscription and starts from the new number.
+Every frame sent to a client, both JSON-RPC responses and `session.event` notifications, passes through that client's single outgoing queue, drained by a single writer goroutine, so `github.com/coder/websocket` never sees concurrent writes.
 
-Each client has one outgoing queue, drained by its own writer. A session never waits for a client: handing an event to a subscriber only adds it to the queue. If a client's queue passes 10,000 events, because the client has stopped reading, the service closes that connection. The client reconnects and replays from its last number, so it loses nothing.
+`session.subscribe` takes the session's lock, replaces any earlier subscription for that client, queues its `{}` response onto the client's queue, then queues every event after `after` onto that queue, and releases the lock. An event appended after that goes to the client's queue in the normal way. Because queuing the response, queuing the replay events and registering the subscriber happen under the same lock as appending, no event can fall between them, and none can be queued twice. Subscribing again starts from the new number after the `{}` response.
+
+`session.unsubscribe` takes the session's lock, removes the client from the session's subscribers so no further events for that session can be queued, releases the lock, and queues its `{}` response onto the same FIFO outgoing queue. Any event queued before the lock was taken is sent before that response, and zero events for that session can follow it.
+
+A session never waits for a client: adding a frame to a subscriber's queue never blocks on the socket. If a client's queue passes 10,000 events, because the client has stopped reading, the service closes that connection. The client reconnects and replays from its last number, so it loses nothing.
 
 A live session keeps its events in memory. A session from an earlier run is listed from its transcript's header and last state, and its events are read from the file only when a client subscribes to it, so the service's memory doesn't grow with every transcript ever kept.
 
-### Prompts, errors and cancelling
+### Prompts, errors, cancelling and stopping
 
-A prompt goes to the adapter with `session/prompt`. When that call ends normally, its stop reason becomes the turn-end reason in words: "end_turn" becomes "finished", "max_tokens" becomes "hit the token limit", "max_turn_requests" becomes "hit the turn limit", "refusal" becomes "refused", and "cancelled" stays "cancelled". When it ends with a JSON-RPC error, such as a usage limit or an expired login, the turn ends with the reason "error" and the adapter's message, and the session returns to ready. It doesn't fail, because the next prompt may work.
+A prompt goes to the adapter with `session/prompt`. When that call ends normally while the session is active, its stop reason becomes the turn-end reason in words: "end_turn" becomes "finished", "max_tokens" becomes "hit the token limit", "max_turn_requests" becomes "hit the turn limit", "refusal" becomes "refused", and "cancelled" stays "cancelled". When it ends with a JSON-RPC error returned by a live adapter while the session is active, such as a usage limit or an expired login, the turn ends with the reason "error" and the adapter's message, and the session returns to ready. It doesn't fail, because the next prompt may work.
 
-Cancelling sends `session/cancel`, and answers each waiting permission request with ACP's cancelled outcome, as the protocol requires of a client. Until the turn ends, the session is marked as cancelling, and a permission request that arrives in that window is answered with the cancelled outcome at once, so the turn can't hang waiting for an answer nobody will give. Each one is recorded as `permission_cancelled`.
+If the adapter crashes or `session.stop` runs while `session/prompt` is in flight, `conn.Prompt()` can return a transport error such as `io.EOF`, a closed pipe or context cancellation concurrently with `cmd.Wait()`. Transport errors from `conn.Prompt()` and any completion arriving after stopping has begun or after a final state never emit `turn_end` with reason `"error"` or transition to `"ready"`. Instead, the exit watcher (for an unexpected exit) or `session.stop` withdraws any waiting permission requests (`permission_withdrawn`) and writes the single final `"failed"` or `"stopped"` state.
+
+`session.cancel`, `approvals.answer` and incoming permission requests coordinate under the session's lock. If `session.cancel` arrives while already cancelling, it returns `{}` without sending another `session/cancel`. Otherwise it sets the cancelling flag, resolves every waiting request with ACP's cancelled outcome (`permission_cancelled`), keeps the session's state as "waiting for approval" (without emitting a transient "working" state), releases the lock and sends `session/cancel`.
+
+Any concurrent `approvals.answer` arriving after that finds the request gone and fails with -32006. A permission request arriving before `session/prompt` returns sees the cancelling flag and is answered with the cancelled outcome at once (`permission_cancelled`), so the turn can't hang waiting for an answer nobody will give. When `session/prompt` returns, the cancelling flag clears, `turn_end` is appended and the session becomes "ready".
+
+When `session.stop` arrives in an active state (including "starting"), it takes the session's lock. If another `session.stop` has already set the internal stopping flag, it waits for that stop to finish and then fails with -32002 naming "stopped". Otherwise it sets the stopping flag, cancels the session's context (aborting any in-progress startup checks or ACP startup calls so they can never overwrite "stopped" with "ready" or "failed"), resolves any waiting permission requests (`permission_withdrawn`) and releases the lock.
+
+Outside the lock, `session.stop` stops the adapter's process group if started (`SIGTERM`, up to 5 seconds, then `SIGKILL`), then takes the lock again to append the `"stopped"` state event and returns `{}`. While the stopping flag is set, `session.prompt` and `session.cancel` fail with -32002 naming the session's current state.
 
 ### Permission requests
 
@@ -196,25 +218,33 @@ Transcripts are never deleted by Chorale in this change. See question 5.
 
 ### The launch agent
 
-`chorale service install` installs for the account it runs as. It refuses to run when `HOME` isn't that account's home folder, read from the user database. That means a test, which always uses a temporary `HOME`, can't reach the steps that write the launch agent or run `launchctl`. `launchctl` is also run through a small runner that unit tests replace, so the commands it would run are checked without running them.
+Both `chorale service install` (without `--print`) and `chorale service uninstall` act on the account they run as, and both refuse to run with status 1 when `HOME` isn't that account's home folder read from the user database. That means a test, which always uses a temporary `HOME`, can't reach the steps that write or remove the launch agent or run `launchctl`. `launchctl` is also run through a small runner that unit tests replace, so the commands it would run are checked without running them.
 
-Following question 8's recommendation, `install` first copies what the service runs into the service's folder: the `chorale` binary to `bin/chorale`, and the adapter's folder, with its `node_modules`, to `adapters/claude-agent-acp/`. The launch agent runs those copies. Cami's repo is on an external drive, which may not be mounted when she logs in, and a launch agent reading a removable volume may need a privacy permission, which is unconfirmed. Running copies also means a `git checkout` in the repo can't change what the service runs. Running `install` again replaces the copies.
+Following question 8's recommendation, `install` first copies what the service runs into the service's folder: the `chorale` binary (resolved from `os.Executable()` and written via a temporary file in `bin/`) to `bin/chorale`, and the adapter into `adapters/claude-agent-acp/`. The launch agent runs those copies. Cami's repo is on an external drive, which may not be mounted when she logs in, and a launch agent reading a removable volume may need a privacy permission, which is unconfirmed. Running copies also means a `git checkout` in the repo can't change what the service runs.
+
+When `--adapter` ends with `node_modules/.bin/<name>`, its adapter root folder is the parent of `node_modules` three levels up, and the copied adapter path is `~/Library/Application Support/Chorale/adapters/claude-agent-acp/node_modules/.bin/<name>`.
+
+`install` walks that root folder with `filepath.WalkDir` without following symbolic links and stages the copy into a temporary sibling directory under `adapters/`. It creates directories with permissions 0700, copies regular files with their mode bits, and recreates relative symbolic links whose resolved target stays inside the adapter root using `os.Symlink` with the original relative link target (so `node_modules/.bin/claude-agent-acp`'s link into `node_modules` stays intact). It refuses any absolute symbolic link or symbolic link pointing outside the adapter root.
+
+Once the staging copy succeeds, `install` replaces `adapters/claude-agent-acp/`, so running `install` again removes stale files without breaking an earlier copy on failure. When `--adapter` does not end with `node_modules/.bin/<name>` (such as a standalone executable like `/opt/a/claude-agent-acp`), `install` copies that single executable (following a symlink if `--adapter` itself is one) via a temporary file into `adapters/claude-agent-acp/<basename>`, and the copied adapter path is `~/Library/Application Support/Chorale/adapters/claude-agent-acp/<basename>`. Because both path forms follow this rule from the `--adapter` string alone, `--print` computes the exact copied path without reading disk.
 
 The launch agent's label is `com.github.ithinkicam.chorale`, after the repository, because Chorale has no domain of its own. Its property list has:
 
-1. `ProgramArguments`, which is the copied binary, then `serve`, then `--adapter` with the copied adapter's path and `--claude` with the absolute path given.
-2. `EnvironmentVariables`, with `PATH` and `LANG`. `PATH` is built, not copied from the shell, so `cmux`'s wrapper folder never ends up in it. It holds the folder of the `node` that `install` finds, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. `LANG` is the shell's, or "en_US.UTF-8" if it has none, so Claude's commands don't run in the C locale.
+1. `ProgramArguments`, which is the copied binary `bin/chorale`, then `serve`, then `--adapter` with the copied adapter's path and `--claude` with the absolute path given.
+2. `EnvironmentVariables`, with `PATH` and `LANG`. `PATH` is built, not copied from the shell, so `cmux`'s wrapper folder never ends up in it, and uses real absolute paths rather than `~`, because `launchd` does not expand `~`. `install` looks up `node` with `exec.LookPath("node")`; without `--print`, a missing `node` fails with status 1, while `--print` omits the `node` folder when `node` isn't on `PATH` so `--print` stays pure and exits 0. When found, `filepath.Dir(nodePath)` comes first in `PATH`, followed by `filepath.Join(home, ".local", "bin")`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`, with duplicate entries removed. `LANG` is the shell's, or "en_US.UTF-8" if it has none, so Claude's commands don't run in the C locale.
 3. `RunAtLoad` set to true, and `KeepAlive` with `SuccessfulExit` false, so `launchd` restarts the service only when it fails. A service stopped cleanly stays stopped.
-4. `StandardOutPath` and `StandardErrorPath`, both set to the service log.
+4. `StandardOutPath` and `StandardErrorPath`, both set to `~/Library/Logs/Chorale/serve.log` under `home`.
 5. `ProcessType` set to `Standard`. The `Background` class suits a service that mostly waits, but macOS can throttle it, and the adapter and the commands Claude runs do real work.
 
-`install` writes the file, runs `launchctl bootout` for the label if it is already loaded, then `launchctl bootstrap gui/<uid>` with the file. `uninstall` runs `launchctl bootout gui/<uid>/com.github.ithinkicam.chorale` and removes the file, and leaves the copies and transcripts in place. `--print` builds the property list for the paths `install` would use and prints it, and copies, writes and runs nothing. The property list is built by a pure function and checked by a golden file.
+`install` ensures `~/Library/Logs/Chorale` exists with permissions 0700 and pre-creates `serve.log` with permissions 0600, writes the property list file, runs `launchctl bootout` for the label if it is already loaded, then `launchctl bootstrap gui/<uid>` with the file. `uninstall` runs `launchctl bootout gui/<uid>/com.github.ithinkicam.chorale` and removes the property list file, and leaves the copies and transcripts in place. `--print` builds the property list for the paths `install` would use under `HOME` and prints it, and copies, writes and runs nothing. The property list is built by a pure function and checked by a golden file.
 
 The plan lists the launch agent as a step that needs Cami's go-ahead, so the code ships with this change, and installing it is hers. The service runs as a launch agent in her login session, never from ssh, which matters on plex-server later, for the reasons the plan gives.
 
 ### The service log
 
-The service writes its own log lines, and the adapter's standard error, to standard error. Under `launchd` that goes to `~/Library/Logs/Chorale/serve.log`. `install` creates the folder with permissions 0700, and the log is created with 0600. The service's own lines never hold prompt text, reply text or an environment. They hold start and stop, each connection's peer process, each state change, adapter exits, ACP errors, and the count of updates left out of the events. The adapter's standard error is copied as it is, so the log can hold whatever the adapter writes there, and the transcript is the record of what was said.
+The service writes its own log lines, and the adapter's standard error, to `~/Library/Logs/Chorale/serve.log` under `HOME`. After checking the socket path length and taking `serve.lock`, `chorale serve` creates `~/Library/Logs/Chorale` if missing, sets its permissions to 0700 whether or not it existed, and opens `serve.log` for append with permissions 0600 (also setting its permissions to 0600 if it already existed). `install` creates that folder with 0700 and pre-creates `serve.log` with 0600 before loading the launch agent, so `launchd` opening `StandardOutPath` and `StandardErrorPath` on `serve.log` never creates it with wider permissions.
+
+Routine log lines go only to `serve.log`, not to standard error, so lines are never written twice under `launchd`, while pre-lock startup errors and Go runtime panics still reach standard error. The service's own lines never hold prompt text, reply text or an environment. They hold start and stop, each connection's peer process, refused adapter-tree connections, each state change, adapter exits, ACP errors, and the count of updates left out of the events. The adapter's standard error is copied as it is, so the log can hold whatever the adapter writes there, and the transcript is the record of what was said.
 
 ### The fake agent and the fake `claude`
 
@@ -234,7 +264,7 @@ Petal is MIT licensed. This change adapts its process group handling, and follow
 
 **The login check reads a format that isn't documented.** If a Claude Code release renames `authMethod` or its values, every session would fail until the parser is updated. That fails safe, and the message names what was found.
 
-**A project's `env` block isn't caught by the login check.** The trusted-folder check covers it, as long as Cami only trusts folders she means to.
+**`env` blocks in settings aren't caught by the login check.** Neither a project's `.claude/settings.json` or `.claude/settings.local.json` `env` block nor Cami's `~/.claude/settings.json` `env` block changed what `auth status` reported in testing. The trusted-folder check covers untrusted projects so their settings never run, while `~/.claude/settings.json` and trusted project settings are under Cami's own control.
 
 **A process can detach itself out of the adapter's tree** and then answer a permission request through the socket. Whether Claude's commands can reach the socket at all depends on her sandbox settings, which is unconfirmed.
 
@@ -262,7 +292,7 @@ The specs follow the recommendation in each question. A different answer changes
 2. The second removes a longer named list, kept up to date by hand.
 3. The third passes only a short allowed list and drops everything else. This is recommended, and what the specs say. Its cost is that Claude's own commands lose what the list drops: `SSH_AUTH_SOCK`, so `git` over SSH can't reach her key agent; `GH_TOKEN` and `GITHUB_TOKEN`; `TERM` and `EDITOR`; `CLAUDE_CONFIG_DIR`; `NODE_EXTRA_CA_CERTS`; proxy settings; and tool settings such as `GOPATH`. A variable she needs can be added to the list later.
 
-**2. Checking the login before each session.** Settings files can move Claude Code off her subscription through an `apiKeyHelper` or an `env` block, which no environment list can reach.
+**2. Checking the login before each session.** Settings files can move Claude Code off her subscription through an `apiKeyHelper` (which `auth status` reports) or an `env` block (which `auth status` didn't report in testing, and which the trusted-folder check covers for untrusted projects), neither of which an environment list can reach.
 
 1. The first option relies on the allow-list and the smoke test alone.
 2. The second runs `claude auth status` before each session, in the project folder and with the adapter's environment, and refuses anything that isn't a claude.ai subscription. This is recommended, and what the specs say. Its output format isn't documented, so a Claude Code release could break it, though it would break by refusing sessions, not by letting one through.
@@ -309,7 +339,18 @@ The specs follow the recommendation in each question. A different answer changes
 
 The service is tested at two layers from `docs/testing.md`, with no real Claude session.
 
-Unit tests, layer 1, cover the pure parts: the environment allow-list; parsing `claude --version` and comparing versions; parsing `claude auth status` and deciding on it; the trusted-folder rule, with parents and nested repositories, against `.claude.json` files in a temporary folder; the state machine; the mapping from ACP updates and stop reasons to events; the event log's numbering and replay under concurrent appends, with the race detector; a client queue that overflows; the transcript writer, a failed write, and reading back and cutting a partial last line; the socket path length; the peer checks, on each platform with its own build tag; the `flock` lock held twice; and the launch agent's property list against a golden file, with the `launchctl` runner replaced. `internal/acpclient` is tested against the fake agent over in-memory pipes, so the ACP mapping is checked against the real library's framing.
+Unit tests, layer 1, cover the pure parts and isolated components:
+
+1. The environment allow-list, checking allowed variables, dropped variables and service-added variables.
+2. Parsing `claude --version` and comparing versions, and parsing `claude auth status --json`, including non-zero exit codes when JSON is printed.
+3. The trusted-folder rule against `.claude.json` files in a temporary folder, covering parent inheritance, `.git` folders and `.git` worktree files, and symbolic links.
+4. The session state machine and race rules for overlapping `session/prompt`, `session.cancel`, `session.stop` and unexpected adapter exits.
+5. Mapping ACP updates and stop reasons to events, and `internal/acpclient` tested against the fake agent over in-memory pipes with real library framing.
+6. The event log's numbering, replay under concurrent appends, single-queue FIFO ordering for `session.subscribe` and `session.unsubscribe` with the race detector, and closing an overflowing client queue.
+7. The transcript writer, a failed write failing the session, and reading back and cutting a partial last line.
+8. JSON-RPC parameter validation and empty-array serialization in `internal/api`.
+9. The socket path length, platform peer checks behind build tags, descent checks with fake process tables, and `flock` lock contention.
+10. Copying the adapter folder with relative symbolic links, expanding `PATH` without `~`, building the launch agent property list against a golden file, and checking `launchctl` calls through a replaced runner.
 
 End-to-end tests, layer 5, live in `e2e/` and run with `make e2e`. Each builds `chorale` and the fake agent fresh, makes a short temporary `HOME` under `/tmp` with a `.claude.json` that trusts its project folders, starts `chorale serve` with the fake agent and the fake `claude`, and talks to it through `internal/api`'s client. They read the fake agent's record folder, the fake `claude`'s recorded environment, the transcript files, the service log, the folder's and the socket's permissions, exit codes and standard error.
 
@@ -328,21 +369,22 @@ Checked against the sources:
 1. `@agentclientprotocol/claude-agent-acp` 0.114.0 is on npm, Apache-2.0, needs Node 22 or later, and has no install script. Its README says `CLAUDE_CODE_EXECUTABLE` names the CLI to use, that it must be 2.1.328 or later, and that `CLAUDE_AGENT_ACP_PROTOCOL=v1` limits it to protocol version 1.
 2. In the adapter's code, a version 1 session loads the user, project and local settings. Its starting mode comes from an explicit mode, then a resumed session's mode, then the settings' `defaultMode`, then "auto" where available. `session/new` passes no explicit mode, and `session/set_mode` changes the mode.
 3. `github.com/coder/acp-go-sdk` is at v0.20.0, released on 2026-11-18, and implements both the client and the agent side.
-4. ACP version 1's methods, from the protocol's schema, include `initialize`, `authenticate`, `session/new`, `session/set_mode`, `session/prompt` and `session/cancel` from the client, and `session/update` and `session/request_permission` from the agent.
+4. ACP version 1's schema defines `initialize`, `authenticate`, `session/new`, `session/set_mode`, `session/prompt` and `session/cancel` from the client, `session/update` and `session/request_permission` from the agent, `ToolKind` values (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode` and `other`) and `PermissionOptionKind` values (`allow_once`, `allow_always`, `reject_once` and `reject_always`).
 5. `github.com/coder/websocket` is at v1.8.15, and its read limit defaults to 32,768 bytes.
-6. Claude Code's documentation gives the order of credentials quoted above, and says `ANTHROPIC_API_KEY` is used instead of a subscription "even if you are logged in".
+6. Claude Code's documentation gives the order of credentials quoted above, says `ANTHROPIC_API_KEY` is used instead of a subscription "even if you are logged in", and documents that `claude auth status` exits with code 0 when logged in and code 1 when logged out.
 7. `golang.org/x/sys` v0.50.0, already in `go.mod`, has `LOCAL_PEERCRED`, `LOCAL_PEERPID` and `GetsockoptXucred` for macOS, and `SO_PEERCRED` and `GetsockoptUcred` for Linux, whose `Ucred` holds the process identifier.
-8. On Cami's Mac, `claude` is 2.1.334 at `~/.local/bin/claude`, `claude` on the `PATH` in `cmux` is a wrapper script, and Node is 26.13.1. `claude auth status --json` reports `loggedIn`, `authMethod` and `apiProvider`, and reports the dummy credentials as described under "The login check". `~/.claude.json` records trust under `projects`, keyed by absolute path, as `hasTrustDialogAccepted`.
+8. On Cami's Mac, `claude` is 2.1.334 at `~/.local/bin/claude`, `claude` on the `PATH` in `cmux` is a wrapper script, and Node is 26.13.1. `claude auth status --json` reports `loggedIn`, `authMethod` and `apiProvider`, and reports the dummy credentials as described under "The login check". `~/.claude.json` records trust under `projects`, keyed by absolute path, as `hasTrustDialogAccepted`. In this repo's worktrees `.git` is a regular file, and on macOS `/tmp` is a symbolic link to `/private/tmp`.
 
 Unconfirmed:
 
-1. That `claude auth status`'s fields and values are stable across Claude Code releases.
-2. Whether a key in an untrusted project's `env` block would be used by a session, since `auth status` didn't report it.
-3. That trust still stops at a git repository's root in Claude Code 2.1.334, as it did in 2.1.321's code.
+1. That `claude auth status`'s fields and values are stable across Claude Code releases, and the exact exit code when signed out on Cami's 2.1.334 binary.
+2. Whether a key in an untrusted project's `.claude/settings.json` or `.claude/settings.local.json` `env` block, or in user-level `~/.claude/settings.json` `env`, would be used by a session, since `auth status` didn't report a project `env` block.
+3. That trust still stops at a git repository's root (including `.git` worktree files) in Claude Code 2.1.334, as it did in 2.1.321's code, and how 2.1.334 normalizes symlinked project keys in `~/.claude.json`.
 4. That the adapter works fully when the client advertises no capabilities. Its code reads files through the client only when the client offers to. The smoke test confirms it.
-5. Which permission options the adapter offers for a typical Claude Code tool. ACP version 1 defines allow once, allow always, reject once and reject always, and the service passes on whatever arrives.
+5. Which permission options the adapter offers for a typical Claude Code tool. ACP version 1 defines `allow_once`, `allow_always`, `reject_once` and `reject_always`, and the service passes on whatever arrives.
 6. Whether Claude's sandbox lets its commands reach the service's socket.
 7. Whether a launch agent reading a removable volume needs a privacy permission.
 8. Whether the adapter outlives a killed service.
 9. How long the Claude CLI takes to start on Cami's Mac through the adapter, against the 30-second start timeout. The smoke test measures it.
 10. That Claude Code in a terminal starts in "auto" from version 2.1.283 when no mode is set, as the Claude review reports.
+11. The exact `node_modules/.bin/claude-agent-acp` symbolic link layout in `@agentclientprotocol/claude-agent-acp` 0.114.0 before `make adapters` runs, and exact field types on `github.com/coder/acp-go-sdk` v0.20.0 (`InitializeResponse.AgentInfo` and `NewSessionRequest.McpServers`) before `go.mod` is updated.
