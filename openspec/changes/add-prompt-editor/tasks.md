@@ -60,8 +60,8 @@ Every scenario has a test named after it, as `docs/testing.md` describes, and th
 
 ## 6. Finish
 
-- [ ] 6.1 Run `make check` and `openspec validate --strict --all`, and verify both pass with no uncovered scenarios, and that the scenario check lists only the skips this change expects
-- [ ] 6.2 Update `STATE.md`: the editor is built, the next change is the service, and the third is the session screen. Verify it names both later changes
+- [x] 6.1 Run `make check` and `openspec validate --strict --all`, and verify both pass with no uncovered scenarios, and that the scenario check lists only the skips this change expects
+- [x] 6.2 Update `STATE.md`: the editor is built, the next change is the service, and the third is the session screen. Verify it names both later changes
 
 ## Workflow follow-up
 
