@@ -99,13 +99,40 @@ expect true "a grouped Go update of two dependencies" go_modules "$patch" "golan
 expect false "a GitHub Actions patch update" github_actions "$patch" actions/checkout
 expect false "an unknown ecosystem" docker "$patch" golang.org/x/text
 expect false "a Go major update" go_modules "$major" golang.org/x/text
+expect false "a Go update with no update type" go_modules "" golang.org/x/text
 expect false "teatest, held back" go_modules "$patch" github.com/charmbracelet/x/exp/teatest/v2
 expect false "golden, held back" go_modules "$patch" github.com/charmbracelet/x/exp/golden
 expect false "fetch-metadata, held back" go_modules "$patch" dependabot/fetch-metadata
 expect false "a grouped Go update with one held-back dependency" go_modules "$patch" "golang.org/x/text, github.com/charmbracelet/x/exp/golden"
 expect false "an update with no dependencies" go_modules "$patch" ""
 
+# job_line prints the job-level line of a job that starts with key.
+job_line() {
+  printf '%s\n' "$1" | grep -E "^    $2: " | head -n 1 | sed 's/^ *//'
+}
+
+decide_job=$(block '^  decide:$' < "$workflow")
+if [[ "$(job_line "$decide_job" if)" != "if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository" ]]; then
+  fail "the decide job doesn't run only for dependabot[bot] pull requests from this repository"
+fi
+if ! printf '%s\n' "$decide_job" | block '^    outputs:$' | grep -Eq '^ *merge: \$\{\{ steps\.policy\.outputs\.merge \}\}$'; then
+  fail "the decide job's merge output isn't steps.policy.outputs.merge"
+fi
+
 merge_job=$(block '^  merge:$' < "$workflow")
+if [[ "$(job_line "$merge_job" needs)" != "needs: decide" ]]; then
+  fail "the merge job doesn't need decide"
+fi
+if [[ "$(job_line "$merge_job" if)" != "if: needs.decide.outputs.merge == 'true'" ]]; then
+  fail "the merge job doesn't run only when decide's merge output is true"
+fi
+if printf '%s\n' "$merge_job" | grep -Eq '^[ -]*uses:'; then
+  fail "the merge job uses an action"
+fi
+if printf '%s\n' "$merge_job" | grep -qi 'checkout'; then
+  fail "the merge job checks out code"
+fi
+
 auto_line=$(printf '%s\n' "$merge_job" | grep -n 'gh pr merge --auto' | head -n 1 | cut -d: -f1)
 approve_line=$(printf '%s\n' "$merge_job" | grep -n 'gh pr review --approve' | head -n 1 | cut -d: -f1)
 if [[ -z "$auto_line" || -z "$approve_line" ]]; then
