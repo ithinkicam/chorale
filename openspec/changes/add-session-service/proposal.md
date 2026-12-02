@@ -8,16 +8,16 @@ This is the second of three changes that make up milestone 1, "one Claude sessio
 
 ## What Changes
 
-- A new command, `chorale serve`, runs the service in the foreground. It listens on a Unix socket in a folder only Cami can open, and refuses to start when another service already holds that socket.
-- The service starts one Claude Code session on request, in a project folder the client names. It runs `claude-agent-acp`, the adapter from the `agentclientprotocol` organisation, and speaks version 1 of the Agent Client Protocol to it over the adapter's standard input and output. A second session is refused while one is running.
-- The adapter runs with Cami's own installed `claude` command and her existing login. The service removes `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, and the other variables that move Claude Code off her subscription, from the environment it gives the adapter, so a key left in a shell can't switch her to paid API use.
+- A new command, `chorale serve`, runs the service in the foreground. It listens on a Unix socket in a folder only Cami can open, and refuses to start when another service is already running. It accepts connections only from Cami's own processes, and refuses Claude's own commands, so they can't answer her permission requests.
+- The service starts one Claude Code session on request, in a project folder the client names, and only in a folder Claude Code has trusted, because a session started this way skips Claude Code's trust dialog. It runs `claude-agent-acp`, the adapter from the `agentclientprotocol` organisation, and speaks version 1 of the Agent Client Protocol to it over the adapter's standard input and output. A second session is refused while one is running.
+- The adapter runs with Cami's own installed `claude` command and her existing login. The service gives it only a short list of allowed environment variables, so `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and the other variables that move Claude Code off her subscription never reach it. Before each session, it asks `claude auth status` which login the session would use, and refuses anything but her claude.ai subscription. It never logs in, changes provider or changes mode on her behalf, apart from setting the mode a session starts in.
 - The service supervises the adapter. It runs it in its own process group, notices when it exits, says why in words, and stops the whole group when the session or the service stops.
 - Every session has a transcript on disk: each prompt, each piece of the reply, each tool call, each permission request and its answer, and each change of state, in order and numbered. The transcript survives a restart of the service.
 - Clients talk to the service through its own JSON-RPC 2.0 API, carried over WebSocket on the Unix socket. It can report the service's version, start, list and stop the session, send a prompt, cancel a turn, stream updates, list the permission requests waiting for an answer, answer one, and replay everything after a given number, so a client that reconnects misses nothing.
 - Permission requests from Claude Code wait for a client to answer them. The service never answers one by itself, except to report it cancelled when the turn is cancelled, as the protocol requires.
 - Every session state is a word in the API: starting, ready, working, waiting for approval, stopped or failed.
-- A new command, `chorale service install`, writes a `launchd` launch agent that starts `chorale serve` at login, and `chorale service uninstall` removes it. Installing it is Cami's step, run by hand, never by a test or a build.
-- A scripted fake agent, which speaks ACP from a script, lets every behaviour be tested without a real Claude session or a login.
+- A new command, `chorale service install`, copies the binary and the adapter into Chorale's own folder and writes a `launchd` launch agent that starts that copy at login, so the service doesn't depend on the repo's external drive. `chorale service uninstall` removes it. Installing it is Cami's step, run by hand, never by a test or a build.
+- A scripted fake agent, which speaks ACP from a script, and a fake `claude` command let every behaviour be tested without a real Claude session or a login.
 
 ## Capabilities
 
@@ -48,5 +48,5 @@ None. The terminal app's behaviour doesn't change in this change. `chorale` with
 3. A scripted fake agent for tests, built from the same Go ACP library.
 4. New test layer 5 from `docs/testing.md`, end-to-end tests that run the real service against the fake agent, and a by-hand smoke test against the real adapter.
 5. New Go dependencies, each pinned to an exact version: `github.com/coder/acp-go-sdk` v0.20.0 and `github.com/coder/websocket` v1.8.15.
-6. A new npm dependency, `@agentclientprotocol/claude-agent-acp`, pinned to an exact version in a folder of its own, `adapters/claude-agent-acp/`, installed by a new `make adapters` target. It needs Node 22 or later. Dependabot watches the new folder.
-7. Files outside the repo, written only when the service runs or Cami installs it: the socket and transcripts under `~/Library/Application Support/Chorale/`, a log under `~/Library/Logs/Chorale/`, and the launch agent under `~/Library/LaunchAgents/`.
+6. A new npm dependency, `@agentclientprotocol/claude-agent-acp`, pinned to an exact version in a folder of its own, `adapters/claude-agent-acp/`, installed by a new `make adapters` target. It needs Node 22 or later. It joins Dependabot only once the hold-back that question 4 in `design.md` recommends is on `main`.
+7. Files outside the repo, written only when the service runs or Cami installs it: the socket, the transcripts and the installed copies under `~/Library/Application Support/Chorale/`, a log under `~/Library/Logs/Chorale/`, and the launch agent under `~/Library/LaunchAgents/`.

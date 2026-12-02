@@ -4,21 +4,52 @@
 
 The service API is how clients talk to `chorale serve`: the terminal app now, and the phone later. It is the service's own small protocol, not ACP passed through, so clients never depend on an agent's adapter.
 
-The API is JSON-RPC 2.0, carried in WebSocket text messages. A client opens a WebSocket at the path `/v1` over the service's Unix socket. Each request gets one response. Events reach the client as JSON-RPC notifications with the method `session.event`.
+The API is JSON-RPC 2.0, carried in WebSocket text messages. A client opens a WebSocket at the path `/v1` over the service's Unix socket. Each request gets one response. A method with nothing to return answers with the empty object `{}`. Events reach the client as JSON-RPC notifications with the method `session.event`, whose parameters are the event.
 
-Every event belongs to a session and carries that session's sequence number, which starts at 1 and goes up by exactly 1 for each event. An event's kind is one of: `state`, `prompt`, `reply`, `thought`, `tool_call`, `plan`, `permission_request`, `permission_answered`, `permission_cancelled`, `permission_withdrawn` and `turn_end`. Every `state` event gives the state as a word: starting, ready, working, waiting for approval, stopped or failed, and a failed state also carries a message in words.
+The methods take these parameters and return these results:
+
+1. `service.status` takes none. It returns `version`, the version alone, such as "0.4.0", without the word "chorale" that `chorale --version` prints before it, and `api`, which is 1.
+2. `session.start` takes `folder`, an absolute path. It returns `session`, the new session's identifier.
+3. `session.list` takes none. It returns `sessions`, each with `session`, `folder`, `state` and `lastSeq`.
+4. `session.prompt` takes `session` and `text`.
+5. `session.cancel`, `session.stop` and `session.unsubscribe` each take `session`.
+6. `session.subscribe` takes `session` and `after`, the sequence number to start after.
+7. `approvals.list` takes none. It returns `approvals`, each with `session`, `request`, `title` and `options`, and each option has `id`, `name` and `kind`.
+8. `approvals.answer` takes `request` and `option`.
+
+Every event has `seq`, `session`, `time` and `kind`, and these fields for its kind:
+
+1. A `state` event has `state`, which is "starting", "ready", "working", "waiting for approval", "stopped" or "failed", and `message` when there is one to give. A "ready" event that follows "starting" also has `acpSession` and `adapterVersion`.
+2. A `prompt`, `reply` or `thought` event has `text`.
+3. A `tool_call` event has `toolCall`, `title`, `toolKind` and `status`, which is "pending", "in progress", "completed" or "failed".
+4. A `plan` event has `entries`, each with `text` and `status`, which is "pending", "in progress" or "completed".
+5. A `permission_request` event has `request`, `toolCall`, `title` and `options`.
+6. A `permission_answered` event has `request` and `option`. A `permission_cancelled` or `permission_withdrawn` event has `request`.
+7. A `turn_end` event has `reason`, which is "finished", "cancelled", "hit the token limit", "hit the turn limit", "refused" or "error", and `message` when the reason is "error".
+
+The service's own errors use these codes, each with a message in plain words:
+
+1. -32001 means no session has that identifier.
+2. -32002 means the session is in the wrong state for the request, and the message names the state.
+3. -32003 means a session is already running.
+4. -32004 means no permission request has that identifier.
+5. -32005 means the option isn't one of the request's.
+6. -32006 means the request was already answered, cancelled or withdrawn.
+7. -32007 means the project folder isn't an absolute path to a folder that exists.
+8. -32008 means Claude Code hasn't trusted the project folder.
+9. -32009 means the prompt is too long.
 
 ## ADDED Requirements
 
 ### Requirement: Connecting to the service
 
-The service SHALL accept WebSocket connections at `/v1` on its socket, and SHALL refuse any other path with HTTP status 404. `service.status` SHALL return the service's version, as `chorale --version` prints it, and the API version, which is 1.
+The service SHALL accept WebSocket connections at `/v1` on its socket, and SHALL refuse any other path with HTTP status 404. `service.status` SHALL return the version and the API version, as this spec's Purpose describes.
 
 #### Scenario: Asking for the service's status
 
-- **GIVEN** a running service
+- **GIVEN** a running service built with the version "0.0.0-test"
 - **WHEN** a client connects to `/v1` and calls `service.status`
-- **THEN** the result has `version` equal to the version `chorale --version` prints
+- **THEN** the result has `version` equal to "0.0.0-test"
 - **AND** `api` equal to 1
 
 #### Scenario: Another path is refused
@@ -29,7 +60,7 @@ The service SHALL accept WebSocket connections at `/v1` on its socket, and SHALL
 
 ### Requirement: Methods
 
-The API SHALL offer exactly these methods: `service.status`, `session.start`, `session.list`, `session.prompt`, `session.cancel`, `session.stop`, `session.subscribe`, `session.unsubscribe`, `approvals.list` and `approvals.answer`. Their parameters and results are in `design.md`, and their behaviour is in the requirements of this spec and the `session-service` spec.
+The API SHALL offer exactly the methods listed in this spec's Purpose, with the parameters and results given there, and SHALL send events with the fields given there.
 
 #### Scenario: Listing sessions
 
@@ -39,7 +70,7 @@ The API SHALL offer exactly these methods: `service.status`, `session.start`, `s
 
 ### Requirement: Unknown methods and bad parameters
 
-A request for any method not listed in "Methods" SHALL fail with the JSON-RPC error code -32601. A request with missing or wrongly typed parameters SHALL fail with -32602, and a message naming the parameter.
+A request for any method not listed in this spec's Purpose SHALL fail with the JSON-RPC error code -32601. A request with missing or wrongly typed parameters SHALL fail with -32602, and a message naming the parameter.
 
 #### Scenario: An unknown method
 
@@ -51,22 +82,22 @@ A request for any method not listed in "Methods" SHALL fail with the JSON-RPC er
 
 - **GIVEN** a client connected to a running service
 - **WHEN** it calls `session.prompt` without a session identifier
-- **THEN** the response is an error with code -32602 whose message names the session identifier parameter
+- **THEN** the response is an error with code -32602 whose message names the `session` parameter
 
 ### Requirement: Errors say what went wrong
 
-An error the service returns for a reason of its own, such as an unknown session, a session in the wrong state, a session already running, an unknown permission request or an option it doesn't have, SHALL carry a JSON-RPC error code from -32000 to -32099 that is fixed for that reason, and a message in plain words that a client can show as it is.
+An error the service returns for a reason of its own SHALL carry the code this spec's Purpose gives for that reason, and a message in plain words that a client can show as it is.
 
 #### Scenario: An unknown session
 
 - **GIVEN** a client connected to a running service
 - **WHEN** it calls `session.prompt` with a session identifier the service doesn't know
-- **THEN** the response is an error with the code for an unknown session
+- **THEN** the response is an error with code -32001
 - **AND** its message says no session has that identifier, and names it
 
 ### Requirement: Replay and live events
 
-`session.subscribe` SHALL first send every event of the session whose sequence number is greater than the one given, in order, and then every new event as it happens, with no event missed and none sent twice. Subscribing from 0 SHALL send the whole session. A client SHALL receive a session's events only while it is subscribed to that session. Subscribing to a session the client is already subscribed to SHALL start again from the sequence number given.
+`session.subscribe` SHALL first send every event of the session after the sequence number given, in order, then every new event as it happens, with none missed and none sent twice. Subscribing from 0 SHALL send the whole session. A client SHALL receive a session's events only while subscribed to it, and subscribing again SHALL start again from the number given.
 
 #### Scenario: Reconnecting misses nothing
 
@@ -83,6 +114,18 @@ An error the service returns for a reason of its own, such as an unknown session
 - **WHEN** a client subscribes from 0
 - **THEN** the sequence numbers it receives run from 1 upwards with no gap and no repeat, past 200
 
+#### Scenario: Unsubscribing stops the events
+
+- **GIVEN** a client subscribed to a session whose fake agent replies in 5 chunks, one every 200 milliseconds
+- **WHEN** the client unsubscribes after the first chunk
+- **THEN** it receives no event of that session after the response to `session.unsubscribe`
+
+#### Scenario: Subscribing again starts again
+
+- **GIVEN** a client subscribed to a session that has had 6 events, which it has received
+- **WHEN** the client subscribes to the same session from 3
+- **THEN** it receives events 4 to 6 again, in order, and then new events once each
+
 ### Requirement: Several clients at once
 
 The service SHALL accept several clients at once. Every client subscribed to a session SHALL receive the same events in the same order. When one client answers a permission request, every subscribed client SHALL receive the `permission_answered` event, and an answer from another client to the same request SHALL fail.
@@ -92,7 +135,7 @@ The service SHALL accept several clients at once. Every client subscribed to a s
 - **GIVEN** two clients subscribed to a session with a permission request waiting
 - **WHEN** the first client answers it
 - **THEN** both clients receive the same `permission_answered` event with the same sequence number
-- **AND** an answer from the second client fails with the error for a request that was already answered
+- **AND** an answer from the second client fails with the error code -32006
 
 ### Requirement: A client leaving changes nothing
 
@@ -107,13 +150,14 @@ A client disconnecting SHALL NOT change any session. A session's turn, its permi
 
 ### Requirement: Message size
 
-The service SHALL accept messages of up to 4 MiB, so a prompt of 10,000 lines fits. A larger message SHALL close that client's connection with the WebSocket status 1009, message too big, and SHALL change no session.
+The service SHALL accept messages of up to 4 MiB. A larger message SHALL close that client's connection with the WebSocket status 1009, message too big, and SHALL change no session. The Go client SHALL accept messages of up to 8 MiB, so the event for the longest prompt allowed reaches it whole.
 
 #### Scenario: A prompt of 10,000 lines
 
-- **GIVEN** a ready session
-- **WHEN** a client sends a prompt of 10,000 lines of 50 characters each
+- **GIVEN** a ready session and a client subscribed to it
+- **WHEN** the client sends a prompt of 10,000 lines of 50 characters each
 - **THEN** the fake agent receives the whole prompt, unchanged
+- **AND** the client receives the prompt event with the whole prompt, unchanged, and stays connected
 
 #### Scenario: A message that is too big
 
