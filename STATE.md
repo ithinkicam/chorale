@@ -6,14 +6,13 @@ Milestone 0 is built and archived, in pull request 2. That covers the Go project
 
 The `harden-repository` change is merged, in pull request 4. It added CodeQL, `govulncheck` in `make check`, dependency review, OpenSSF Scorecard, Dependabot with auto-merge for patch and minor updates, the "Required checks" ruleset, and the community files. Every setting, and the reasons for it, is in `docs/repository.md`. CodeQL, Scorecard and `check` run on `main`, and Dependabot reads its configuration.
 
-Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-editor`, is built: the prompt box is a real editor, with typing, moving by character, word and row, keyboard selection shown in inverse video, deleting, undo and redo, soft wrapping, bracketed paste, copy and cut through OSC 52, and the real terminal cursor at the insertion point. The keys are listed in `docs/keys.md`. It is on its branch, in pull request 11, until it is archived and merged. With no agent yet, Enter keeps the prompt and says that no agent is connected.
+Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-editor`, is built: the prompt box is a real editor, with typing, moving by character, word and row, keyboard selection shown in inverse video, deleting, undo and redo, soft wrapping, bracketed paste, copy and cut through OSC 52, and the real terminal cursor at the insertion point. The keys are listed in `docs/keys.md`. It is archived, and its behaviour is in `openspec/specs/prompt-editor/spec.md`. With no agent yet, Enter keeps the prompt and says that no agent is connected.
 
 ## Next steps
 
-1. Archive `add-prompt-editor`, which also updates the Purpose of `openspec/specs/app-shell/spec.md`, and merge pull request 11.
-2. Cami types and edits a prompt in `cmux` at her usual font size and says whether it feels like a normal text box.
-3. Propose the second change of milestone 1: the background service, `chorale serve`, and its connection to Claude Code.
-4. Then the third change: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
+1. Cami types and edits a prompt in `cmux` at her usual font size and says whether it feels like a normal text box.
+2. Propose the second change of milestone 1: the background service, `chorale serve`, and its connection to Claude Code.
+3. Then the third change: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
 
 ## Follow-ups from harden-repository
 
