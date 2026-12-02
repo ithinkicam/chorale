@@ -44,6 +44,10 @@ func TestKeyboardEnhancementsRequestedAndReleased(t *testing.T) {
 	if !disambiguationRequestedOnStarting(t, term.Raw()) {
 		t.Errorf("on starting, chorale didn't ask for Kitty key disambiguation; it wrote %q", term.Raw())
 	}
+	term.WaitQuiet(termtest.IdleSettle)
+	if !term.Screen().ModeOn(termtest.ModeKeyboardEnhancements) {
+		t.Errorf("keyboard enhancements are off while chorale runs; it wrote %q", term.Raw())
+	}
 	term.Send(ctrlCTwice)
 	if code := term.Wait(); code != 0 {
 		t.Errorf("exit status %d, want 0", code)
@@ -63,14 +67,20 @@ func TestDisambiguationRequestedOnStartingReportsAMissingRequest(t *testing.T) {
 		{"a push without disambiguation", "\x1b[>8u\x1b[1m▸ Prompt\x1b[m"},
 		{"a request after the first frame", "\x1b[1m▸ Prompt\x1b[m\x1b[>1u"},
 		{"no first frame", "\x1b[>1u"},
+		{"an empty push", "\x1b[>u\x1b[1m▸ Prompt\x1b[m"},
 	}
 	for _, tt := range tests {
 		if disambiguationRequestedOnStarting(t, []byte(tt.raw)) {
 			t.Errorf("%s: %q reported as requesting disambiguation on starting, want missing", tt.name, tt.raw)
 		}
 	}
-	if raw := "\x1b[?1049h\x1b[>1u\x1b[?u\x1b[1m▸ Prompt\x1b[m"; !disambiguationRequestedOnStarting(t, []byte(raw)) {
-		t.Errorf("%q reported as missing the request, want it found", raw)
+	for _, raw := range []string{
+		"\x1b[?1049h\x1b[>1u\x1b[?u\x1b[1m▸ Prompt\x1b[m",
+		"\x1b[>3u\x1b[1m▸ Prompt\x1b[m",
+	} {
+		if !disambiguationRequestedOnStarting(t, []byte(raw)) {
+			t.Errorf("%q reported as missing the request, want it found", raw)
+		}
 	}
 }
 
@@ -87,9 +97,9 @@ func TestShiftEnterInTheKittyKeyboardForm(t *testing.T) {
 	term.WaitQuiet(termtest.IdleSettle)
 	before := len(term.Raw())
 
-	term.Send(kittyShiftEnter + "b")
+	term.Send(kittyShiftEnter)
 
-	waitForPrompt(t, term, "a\nb")
+	waitForPrompt(t, term, "a\n")
 	term.WaitQuiet(termtest.IdleSettle)
 	if strings.Contains(term.Screen().Text(), noAgentWords) {
 		t.Errorf("Shift-Enter sent the prompt; the screen shows:\n%s", term.Screen().Text())
@@ -97,6 +107,8 @@ func TestShiftEnterInTheKittyKeyboardForm(t *testing.T) {
 	if written := term.Raw()[before:]; strings.Contains(string(written), noAgentWords) {
 		t.Errorf("Shift-Enter sent the prompt; chorale wrote %q", written)
 	}
+	term.Send("b")
+	waitForPrompt(t, term, "a\nb")
 }
 
 func TestDeleteSequenceRemovesTheCharacterAfterTheInsertionPoint(t *testing.T) {
