@@ -36,13 +36,15 @@ Selected text is shown in inverse video. While text is selected, the status row 
 
 ## Deleting
 
+On a Mac keyboard, Backspace is the key labelled "delete". This page calls it Backspace, and calls the key that deletes forwards "forward Delete".
+
 Backspace, `backspace`, or Ctrl-H, `ctrl+h`, deletes the character before the insertion point.
 
-Delete, `delete`, or Ctrl-D, `ctrl+d`, deletes the character after it.
+Forward Delete, `delete`, or Ctrl-D, `ctrl+d`, deletes the character after it.
 
 Option-Backspace, `alt+backspace`, or Ctrl-W, `ctrl+w`, deletes the word before the insertion point.
 
-Option-Delete, `alt+delete`, or Alt-D, `alt+d`, deletes the word after it.
+Option-forward-Delete, `alt+delete`, or Alt-D, `alt+d`, deletes the word after it.
 
 Ctrl-U, `ctrl+u`, deletes to the start of the row, and Ctrl-K, `ctrl+k`, deletes to its end.
 
@@ -92,11 +94,15 @@ Option-Enter needs your terminal to send Option as Alt. Most macOS terminals hav
 
 ### Ctrl-Shift keys
 
-Ctrl-Shift-A and Ctrl-Shift-Z only reach Chorale in terminals that speak the Kitty keyboard protocol. Elsewhere, use Ctrl-Y to redo.
+Every Ctrl-Shift letter key needs a terminal that speaks the Kitty keyboard protocol. That means Ctrl-Shift-B, Ctrl-Shift-F, Ctrl-Shift-E, Ctrl-Shift-A and Ctrl-Shift-Z. Without the protocol, the terminal sends Ctrl-Shift and a letter just as it sends Ctrl and the letter. So Ctrl-Shift-B arrives as Ctrl-B, which moves and drops the selection.
+
+Elsewhere, select with Shift and an arrow, or with Shift, Option and an arrow, which work in every terminal. Use Ctrl-Y to redo.
+
+Ctrl-Shift-Home and Ctrl-Shift-End may not reach Chorale in Terminal.app. That hasn't been checked.
 
 ### Cmd keys
 
-Cmd keys only work in a terminal that passes them through to the program. Ctrl-C, Ctrl-X, Ctrl-Z and Ctrl-Y always work, so use those if a Cmd key does nothing.
+Cmd keys only work in a terminal that passes them through to the program. In `cmux`, Cmd-C, Cmd-X and Cmd-Z reach Chorale. Ctrl-C, Ctrl-X, Ctrl-Z and Ctrl-Y always work, so use those if a Cmd key does nothing.
 
 In `cmux`, some Cmd and Option keys arrive in another form, because Ghostty translates them. Cmd-Left and Cmd-Right arrive as Ctrl-A and Ctrl-E. Option-Left and Option-Right arrive as Alt-B and Alt-F. Cmd-Backspace arrives as Ctrl-U. Each still does the same job. A Ghostty setup with its own key bindings may differ.
 
@@ -107,6 +113,8 @@ In `cmux`, some Cmd and Option keys arrive in another form, because Ghostty tran
 ### Select-all in Terminal.app
 
 Terminal.app doesn't speak the Kitty keyboard protocol, so Ctrl-Shift-A doesn't reach Chorale there. No select-all key works in every terminal, because Ctrl-A has long meant the start of the line. In Terminal.app, press Option-Up, then Shift-Option-Down.
+
+Those may need Terminal.app's setting to use Option as the Meta key. Whether they reach Chorale with its default settings hasn't been checked.
 
 ### Home, End and Delete
 
