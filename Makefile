@@ -15,7 +15,7 @@ UNIT_PKGS := $(shell go list ./... | grep -v '/e2e$$')
 
 GOTESTSUM := go tool gotestsum --format testname
 
-.PHONY: go-version build test e2e lint vulncheck golden scenarios specs check
+.PHONY: go-version build test e2e lint vulncheck golden scenarios specs adapters check
 
 go-version:
 	@go version
@@ -69,5 +69,8 @@ node_modules/.package-lock.json: package-lock.json
 
 specs: node_modules/.package-lock.json
 	npx --no-install openspec validate --strict --all
+
+adapters:
+	cd adapters/claude-agent-acp && npm ci --ignore-scripts --no-fund --no-audit
 
 check: lint vulncheck test e2e scenarios specs
