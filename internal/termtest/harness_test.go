@@ -52,12 +52,8 @@ func TestStartUsesTheGivenSizeAndFixedEnvironment(t *testing.T) {
 	t.Setenv("NO_COLOR", "1") // must not leak into the program
 	term := Start(t, drawonce, Options{Width: 60, Height: 20})
 
-	term.WaitForText("size 60x20")
-	text := term.Screen().Text()
-	for _, want := range []string{"TERM xterm-256color", "NO_COLOR unset"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("screen doesn't show %q:\n%s", want, text)
-		}
+	for _, want := range []string{"size 60x20", "TERM xterm-256color", "NO_COLOR unset"} {
+		term.WaitForText(want)
 	}
 }
 

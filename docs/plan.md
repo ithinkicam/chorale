@@ -50,7 +50,7 @@ The prompt box works like a normal text box, not like terminal line editing wher
 2. Option with the arrow keys moves by word. Undo and redo work across the whole prompt.
 3. Long prompts wrap softly, and clicks map to the right place across the wraps.
 4. Copy goes to the Mac clipboard through OSC 52, the terminal escape code for setting the clipboard. Paste arrives as one block through bracketed paste.
-5. Selected text uses the theme's accent colour, and the real terminal cursor stays at the insertion point, so macOS Zoom follows it.
+5. Selected text is shown in inverse video, with no colour of its own, and the real terminal cursor stays at the insertion point, so macOS Zoom follows it.
 
 Chorale turns on the terminal's mouse reporting, in its SGR mode, so it receives every click, drag and release with its position. Bubble Tea v2 delivers these as messages. The Bubbles text area doesn't handle mouse selection, so Chorale needs its own editor component. While mouse reporting is on, Option-drag still gives the terminal's own selection, which is the escape hatch for copying from the transcript.
 

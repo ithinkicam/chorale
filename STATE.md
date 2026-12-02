@@ -6,16 +6,19 @@ Milestone 0 is built and archived, in pull request 2. That covers the Go project
 
 The `harden-repository` change is merged, in pull request 4. It added CodeQL, `govulncheck` in `make check`, dependency review, OpenSSF Scorecard, Dependabot with auto-merge for patch and minor updates, the "Required checks" ruleset, and the community files. Every setting, and the reasons for it, is in `docs/repository.md`. CodeQL, Scorecard and `check` run on `main`, and Dependabot reads its configuration.
 
+Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-editor`, is built: the prompt box is a real editor, with typing, moving by character, word and row, keyboard selection shown in inverse video, deleting, undo and redo, soft wrapping, bracketed paste, copy and cut through OSC 52, and the real terminal cursor at the insertion point. The keys are listed in `docs/keys.md`. It is archived, and its behaviour is in `openspec/specs/prompt-editor/spec.md`. With no agent yet, Enter keeps the prompt and says that no agent is connected.
+
 ## Next steps
 
-1. Work through the follow-ups below.
-2. Propose milestone 1: one Claude session, with the keyboard editor.
+1. Cami types and edits a prompt in `cmux` at her usual font size and says whether it feels like a normal text box.
+2. Propose the second change of milestone 1: the background service, `chorale serve`, and its connection to Claude Code.
+3. Then the third change: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
 
 ## Follow-ups from harden-repository
 
 Remove each one from this list once it is done.
 
-1. Check that the first Dependabot patch or minor pull request is approved from Cami's account, merges on its own once its checks pass, and that the merge starts `check.yml` on `main`. If the extra approval rule for unattributed changes holds it, bring that to Cami.
+1. Dependabot's auto-merge hasn't worked yet: on pull requests 9 and 10 the token was refused when turning auto-merge on. The change `update-merge-and-dependency-rules` holds the fix and the check that follows it.
 2. Dependabot doesn't update indirect Go modules, and `govulncheck` reports only code Chorale calls. When Scorecard's Vulnerabilities check names an advisory in an indirect module, raise that module by hand.
 
 ## Open decisions
