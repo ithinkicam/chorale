@@ -1,6 +1,6 @@
 # Keys in the prompt box
 
-This page lists every key the prompt box understands. Each key is named twice: first as you would say it on a Mac, then in backticks as Chorale's key table spells it. Tests read those backticked names and check them against the key table. Every key named in backticks must be bound, and every bound key must be named, so this page can't drift from what Chorale does.
+This page lists every key the prompt box understands. Each key is named twice: first as you would say it on a Mac, then in backticks as Chorale's key table spells it. Tests read those backticked names and check them against the key table. They check that this page names no key Chorale doesn't bind, and leaves out none that it does.
 
 Some keys depend on your terminal. The last part of this page says which ones, and what to press instead.
 
@@ -44,7 +44,7 @@ Forward Delete, `delete`, or Ctrl-D, `ctrl+d`, deletes the character after it.
 
 Option-Backspace, `alt+backspace`, or Ctrl-W, `ctrl+w`, deletes the word before the insertion point.
 
-Option-forward-Delete, `alt+delete`, or Alt-D, `alt+d`, deletes the word after it.
+Option with forward Delete, `alt+delete`, or Alt-D, `alt+d`, deletes the word after it.
 
 Ctrl-U, `ctrl+u`, deletes to the start of the row, and Ctrl-K, `ctrl+k`, deletes to its end.
 
@@ -90,13 +90,19 @@ Ctrl-J is the new line key that works everywhere.
 
 Shift-Enter needs a terminal that speaks the Kitty keyboard protocol, as Ghostty and `cmux` do. In other terminals, Shift-Enter arrives as a plain Enter and sends the prompt.
 
-Option-Enter needs your terminal to send Option as Alt. Most macOS terminals have a setting for that.
+Option-Enter needs your terminal to send Option as Alt, as every Option key does.
+
+### Option and Alt keys
+
+Every Option and Alt key needs your terminal to send Option as Alt, unless the terminal translates the key itself. Most macOS terminals have a setting to send Option as Alt. In Terminal.app, the setting is labelled "Use Option as Meta key".
+
+Ghostty, and so `cmux`, translates Option-Left and Option-Right itself, so those work there without the setting.
 
 ### Ctrl-Shift keys
 
 Every Ctrl-Shift letter key needs a terminal that speaks the Kitty keyboard protocol. That means Ctrl-Shift-B, Ctrl-Shift-F, Ctrl-Shift-E, Ctrl-Shift-A and Ctrl-Shift-Z. Without the protocol, the terminal sends Ctrl-Shift and a letter just as it sends Ctrl and the letter. So Ctrl-Shift-B arrives as Ctrl-B, which moves and drops the selection.
 
-Elsewhere, select with Shift and an arrow, or with Shift, Option and an arrow, which work in every terminal. Use Ctrl-Y to redo.
+Elsewhere, select with Shift and an arrow, which works in `cmux` and most terminals. Use Ctrl-Y to redo.
 
 Ctrl-Shift-Home and Ctrl-Shift-End may not reach Chorale in Terminal.app. That hasn't been checked.
 
@@ -114,11 +120,13 @@ In `cmux`, some Cmd and Option keys arrive in another form, because Ghostty tran
 
 Terminal.app doesn't speak the Kitty keyboard protocol, so Ctrl-Shift-A doesn't reach Chorale there. No select-all key works in every terminal, because Ctrl-A has long meant the start of the line. In Terminal.app, press Option-Up, then Shift-Option-Down.
 
-Those may need Terminal.app's setting to use Option as the Meta key. Whether they reach Chorale with its default settings hasn't been checked.
+Both are Option keys, so they need Terminal.app to send Option as Alt. Whether they reach Chorale with its default settings hasn't been checked.
 
 ### Home, End and Delete
 
 Home, End and forward Delete depend on your keyboard. On some keyboards, fn-Left, fn-Right and fn-Backspace arrive as plain Left, Right and Backspace. If so, use Ctrl-A, Ctrl-E and Ctrl-D instead.
+
+Terminal.app's default profile may use Home and End to scroll its own window. So Home, End, Shift-Home and Shift-End may not reach Chorale there. That hasn't been checked. Ctrl-A and Ctrl-E move to the start and end of the row instead.
 
 ### Copying needs OSC 52
 
