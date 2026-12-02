@@ -111,6 +111,7 @@ func TestKeyNamesCatchesKeysInAnySpelling(t *testing.T) {
 	for _, span := range []string{
 		"Ctrl-J", "ctrl-1", "shift-f5", "Alt+X", "Enter", "pgup", "pgdown",
 		"space", "escape", "insert", "f1", "F12",
+		"cmd-z", "Cmd-V", "command-z", "option-b", "opt-up", "control-k", "fn-f1",
 	} {
 		if got := keyNames("press `" + span + "` here"); len(got) != 1 || got[0] != span {
 			t.Errorf("keyNames found %q in `%s`, want it taken as a key name", got, span)
