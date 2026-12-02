@@ -254,7 +254,7 @@ A script lists what to do at each step. The fake agent can answer or ignore `ini
 
 The fake agent writes what it saw to a record folder named in the script: its environment, its working folder, its process identifier and its children's, and every ACP message it received, one per line. Tests read the record, so they check what really crossed the pipe.
 
-The fake `claude` is a small shell script in `testdata`. It reads the version and the `auth status` JSON to report from a file next to itself, which the test writes, and records its own environment. A file next to it is used for the same reason the fake agent uses arguments.
+The fake `claude` is a small Go program in `internal/fakeclaude`, built once per test run like the fake agent, and copied into each test's own temporary folder. It reads the version and the `auth status` JSON to report from a file in that folder, which the test writes, and records its own environment there. It is a compiled program rather than a shell script, because a shell adds variables of its own, such as `PWD`, `SHLVL` and `_`, which would make the check that only allowed variables reach the adapter fail for the wrong reason, or tempt a test to filter them and hide a real leak. Each test has its own copy and its own files, so tests running in parallel can't overwrite each other, and nothing is written into the repository.
 
 ### Code from Petal
 
