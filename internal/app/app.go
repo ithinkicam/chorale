@@ -34,6 +34,8 @@ type Model struct {
 const (
 	askToQuit      = "Press Ctrl-C again to quit."
 	promptCleared  = "Prompt cleared. Ctrl-Z brings it back."
+	copied         = "Copied."
+	cut            = "Cut."
 	noAgentMessage = "No agent is connected yet. Your prompt is kept."
 )
 
@@ -106,6 +108,10 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.pendingQuit = false
 	switch {
 	case m.tooSmall():
+	case bound && action.Kind == editor.ActionCopy:
+		return m.copySelection()
+	case bound && action.Kind == editor.ActionCut:
+		return m.cutSelection()
 	case bound:
 		m.prompt.Apply(action)
 		if action.Kind == editor.ActionSend && strings.Trim(m.prompt.Text(), " \n") != "" {
@@ -125,11 +131,33 @@ func (m Model) interrupt() (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case m.tooSmall() || m.prompt.Text() == "":
 		m.pendingQuit = true
-	case !m.prompt.HasSelection():
+	case m.prompt.HasSelection():
+		return m.copySelection()
+	default:
 		m.prompt.Clear()
 		m.status = promptCleared
 	}
 	return m, nil
+}
+
+func (m Model) copySelection() (tea.Model, tea.Cmd) {
+	if !m.prompt.HasSelection() {
+		return m, nil
+	}
+	m.prompt.EndGroup()
+	m.status = copied
+	return m, tea.SetClipboard(m.prompt.SelectedText())
+}
+
+func (m Model) cutSelection() (tea.Model, tea.Cmd) {
+	if !m.prompt.HasSelection() {
+		return m, nil
+	}
+	m.prompt.EndGroup()
+	text := m.prompt.SelectedText()
+	m.prompt.Delete()
+	m.status = cut
+	return m, tea.SetClipboard(text)
 }
 
 func (m Model) tooSmall() bool {
