@@ -66,7 +66,7 @@ To paste, use your terminal's own paste command, such as Cmd-V. The pasted text 
 
 ## New lines and sending
 
-Enter, `enter`, sends the prompt. Until an agent is connected, sending keeps your prompt in the box, and the status row says that no agent is connected yet.
+Enter, `enter`, sends the prompt. On an empty prompt, or one holding only spaces and new lines, Enter doesn't send. Until an agent is connected, sending keeps your prompt in the box, and the status row says that no agent is connected yet.
 
 Ctrl-J, `ctrl+j`, starts a new line. It works in every terminal.
 
@@ -78,7 +78,7 @@ Tab does nothing for now.
 
 With text in the prompt and nothing selected, Ctrl-C clears the prompt. The status row says "Prompt cleared. Ctrl-Z brings it back."
 
-With an empty prompt, Ctrl-C asks first. The status row says "Press Ctrl-C again to quit.", and a second Ctrl-C quits. Any other key cancels.
+With an empty prompt, Ctrl-C asks first. The status row says "Press Ctrl-C again to quit.", and a second Ctrl-C quits. Any other key, a paste, or resizing the window cancels.
 
 The key line at the bottom of the screen always says what Ctrl-C will do next: copy, clear or quit.
 
@@ -90,13 +90,13 @@ Ctrl-J is the new line key that works everywhere.
 
 Shift-Enter needs a terminal that speaks the Kitty keyboard protocol, as Ghostty and `cmux` do. In other terminals, Shift-Enter arrives as a plain Enter and sends the prompt.
 
-Option-Enter needs your terminal to send Option as Alt, as every Option key does.
+Option-Enter needs your terminal to send Option as Alt, unless the terminal translates it itself. In `cmux` it works without any setting.
 
 ### Option and Alt keys
 
 Every Option and Alt key needs your terminal to send Option as Alt, unless the terminal translates the key itself. Most macOS terminals have a setting to send Option as Alt. In Terminal.app, the setting is labelled "Use Option as Meta key".
 
-Ghostty, and so `cmux`, translates Option-Left and Option-Right itself, so those work there without the setting.
+In `cmux`, Option with an arrow, with Enter or with Backspace reaches Chorale as an Alt key without any setting, as checked in `cmux`. Ghostty, which `cmux` is built on, says in its documentation that it sends Option with a key that types no character as Alt by default.
 
 ### Ctrl-Shift keys
 
