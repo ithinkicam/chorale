@@ -10,22 +10,25 @@ The goal is that no check of Select Graphic Rendition colour codes, in the harne
 
 ## Decisions
 
-### Two scans, joined
+### Three views of each code, joined
 
-`termtest` gains a scanner that returns every Select Graphic Rendition sequence in the raw bytes. It joins two scans:
+`termtest` gains a scanner that returns every Select Graphic Rendition sequence in the raw bytes. A sequence counts if any of these three finds it:
 
-1. The existing pattern, `\x1b\[([0-9;:]*)m`, unchanged. It sees past the parser's limits: any number of parameters, and an escape after a broken character.
-2. A pass through `x/ansi`'s parser, built with a parameter limit far above 32. It keeps a sequence only when it is a control sequence with final byte `m`, no prefix and no intermediate byte, which is what `x/vt` handles as SGR. So Bubble Tea's `ESC [ > 4 ; 2 m`, which sets a keyboard mode, is never taken for a colour. This pass sees the one-byte introducer, control characters, DEL and marker bytes such as `?` inside a code, and numbers after a colon.
+1. The existing pattern, `\x1b\[([0-9;:]*)m`, unchanged. It holds the current floor, so no check can lose anything it finds now.
+2. The emulator's view. The bytes go through `x/ansi`'s parser, and a sequence counts where the parser dispatches the command `m` with no prefix and no intermediate byte, which is exactly what `x/vt` applies as SGR. This catches the one-byte introducer, DEL, marker bytes and numbers after a colon, and it follows the emulator's own quirks, such as a backspace that clears a prefix.
+3. A terminal's view. While the parser runs, the scanner keeps its own record of each control sequence: its introducer, any prefix byte, any intermediate byte and its final byte, reset only when a new sequence starts. Control characters inside a sequence are executed by a real terminal without changing the sequence, but `x/ansi` lets most of them overwrite its record of the command. So a sequence also counts where the scanner's own record says final byte `m`, no prefix and no intermediate byte. This catches `\x1b[31\x07m`, which a real terminal applies as red, and still leaves out Bubble Tea's `\x1b[>4;2m` and `\x1b[31 m`.
 
-A sequence found by either scan counts. Where both find the same bytes, it counts once.
+Where two views find the same bytes, the sequence counts once.
 
-The alternative was to use the parser alone. Each of its three limits would have made some existing check less strict, so the lead chose the join.
+The alternative was to use the parser alone. Its limits, and its handling of control characters, would each have made some check less strict, so the lead chose the join.
 
 ### Classifying the numbers
 
-Each parameter and sub-parameter is read as its digits are written. A number that is empty reads as 0. A number too long to read, or above 107, counts as a colour, because the emulator keeps only its low bits and could read it as anything. Any 38, 48 or 58 counts as a colour, whatever follows it, as the current checks treat it, even where the emulator then sets nothing. 30 to 37, 40 to 47, 90 to 97 and 100 to 107 set colours. 39, 49 and 59 reset them.
+The numbers are read straight from the sequence's bytes, not from the parser's parameter list, so there is no limit on how many a sequence has. Bytes a terminal ignores inside a sequence, control characters, DEL and marker bytes after the first parameter, are dropped, and what is left is split on `;` and `:`. Each parameter and sub-parameter is read as its digits are written. A number that is empty reads as 0, and a field that still isn't a number counts as a colour. A number too long to read, or above 107, counts as a colour, because the emulator keeps only its low bits and could read it as anything. Any 38, 48 or 58 counts as a colour, whatever follows it, as the current checks treat it, even where the emulator then sets nothing. 30 to 37, 40 to 47, 90 to 97 and 100 to 107 set colours. 39, 49 and 59 reset them.
 
 `ColourCodes` keeps its meaning: it returns every sequence that sets or resets a foreground, background or underline colour, and says whether every colour it sets is one of the 16 palette colours named by 30 to 37, 40 to 47, 90 to 97 or 100 to 107. An extended colour, such as `38;5;1`, is never a palette colour, even with an index below 16, as now. Resets stay in its list, because the colour-off tests want no colour code of any kind.
+
+The colour-on test's check that Chorale sent some colour counts only codes that set a colour, not ones that only reset it, so a stream of resets alone can't satisfy it.
 
 `e2e`'s `colourSetters` becomes a filter over the same scanner, keeping sequences that set a colour and leaving out those that only reset one.
 
@@ -39,7 +42,7 @@ A new end-to-end test types "run the tests", sends a carriage return, and waits 
 
 ### Showing a check can fail
 
-End-to-end tests run a `chorale` binary that `termtest.BuildChorale` builds in a separate `go build`. A `go test -overlay` flag doesn't reach that build, so every overlay meant for the binary is passed through `GOFLAGS=-overlay=<file>`, from a path with no spaces.
+End-to-end tests run a `chorale` binary that `termtest.BuildChorale` builds in a separate `go build`. A `go test -overlay` flag doesn't reach that build, so every overlay meant for the binary is passed through `GOFLAGS=-overlay=<file>`, from a path with no spaces, and the overlay file names the files it replaces by absolute paths, because that `go build` runs in `e2e/`.
 
 ## Test strategy
 
