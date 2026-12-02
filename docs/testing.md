@@ -62,7 +62,9 @@ Some behaviour only shows up in the raw bytes between Chorale and a real termina
 
 Each run builds `chorale` fresh from the current code. `termtest.Start` runs it in a pseudo-terminal with a fixed environment: `TERM=xterm-256color`, a UTF-8 locale, a temporary `HOME`, and `NO_COLOR` only when a test asks for it. Everything it writes goes to the terminal emulator `github.com/charmbracelet/x/vt`. The harness reads back the screen, the cursor and every terminal mode. It tracks cursor visibility and keyboard enhancements itself, because `x/vt` keeps cursor visibility per screen and ignores keyboard enhancements.
 
-A colour code is a Select Graphic Rendition sequence with parameter 30 to 39, 40 to 49, 90 to 97 or 100 to 107, or an extended form starting with 38 or 48. Tests with colour off check the raw bytes contain none.
+A colour code is a Select Graphic Rendition sequence that sets or resets a foreground, background or underline colour. Its numbers are read as their digits are written, including those after a colon, and control characters, DEL and marker bytes inside it are skipped, as a terminal skips them. It sets a colour if it holds 30 to 37, 40 to 47, 90 to 97 or 100 to 107, any 38, 48 or 58, any number above 107, or anything that can't be read as a number. It resets one if it holds 39, 49 or 59. Only 30 to 37, 40 to 47, 90 to 97 and 100 to 107 are the terminal's 16 palette colours.
+
+`termtest.ColourCodes` finds these sequences in three ways and counts a sequence any of them finds. A pattern finds the plain form. The `x/ansi` parser, which the emulator uses, finds what the emulator would apply, including the one-byte introducer. A record of each sequence's own bytes finds what a real terminal would apply when a control character interrupts the sequence. Tests with colour off check the raw bytes contain no colour code at all, not even a reset. With colour on, Chorale must send at least one code that sets a colour, and every colour it sets must be a palette colour.
 
 These tests also enforce three accessibility rules:
 

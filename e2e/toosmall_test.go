@@ -3,7 +3,6 @@ package e2e
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -14,7 +13,7 @@ func TestTooSmallMessageWithColourOff(t *testing.T) {
 	term := termtest.Start(t, chorale, termtest.Options{Width: 40, Height: 20, NoColor: true})
 	term.WaitForText(tooSmallWords)
 	term.WaitForText("Ctrl-C quit")
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 
 	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
 		t.Errorf("chorale sent %d colour codes with NO_COLOR=1, want 0; the first is %q", len(codes), codes[0].Sequence)
@@ -45,7 +44,7 @@ func TestQDoesNothingOnTheTooSmallScreen(t *testing.T) {
 	term.WaitForText(tooSmallWords)
 
 	term.Send("q")
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 
 	if !screen.ModeOn(termtest.ModeAltScreen) {
 		t.Errorf("chorale left the alternate screen after q, so it has ended. The screen shows:\n%s", screen.Text())

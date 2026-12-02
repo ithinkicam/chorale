@@ -1,11 +1,9 @@
 package e2e
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -62,36 +60,22 @@ func TestSelectionWithColourOn(t *testing.T) {
 	}
 }
 
-var sgrSequence = regexp.MustCompile(`\x1b\[([0-9;:]*)m`)
-
-// colourSetters returns every Select Graphic Rendition sequence in raw that
-// sets a foreground, background or underline colour, counting any number
-// above 107 as one. Sequences that only reset a colour to the default are
-// left out.
+// colourSetters returns every colour code in raw that sets a foreground,
+// background or underline colour, leaving out those that only reset one.
 func colourSetters(raw []byte) []string {
 	var out []string
-	for _, m := range sgrSequence.FindAllSubmatch(raw, -1) {
-		if setsColour(string(m[1])) {
-			out = append(out, string(m[0]))
+	for _, c := range termtest.ColourCodes(raw) {
+		if c.Sets {
+			out = append(out, c.Sequence)
 		}
 	}
 	return out
 }
 
+// setsColour reports whether a Select Graphic Rendition sequence with these
+// parameters sets a colour.
 func setsColour(params string) bool {
-	separator := func(r rune) bool { return r == ';' || r == ':' }
-	for _, field := range strings.FieldsFunc(params, separator) {
-		n, err := strconv.Atoi(field)
-		if err != nil {
-			return true // the pattern allows only digits here, so this is an overflow
-		}
-		switch {
-		case n > 107, n == 38, n == 48, n == 58,
-			n >= 30 && n <= 37, n >= 40 && n <= 47, n >= 90 && n <= 97, n >= 100 && n <= 107:
-			return true
-		}
-	}
-	return false
+	return len(colourSetters([]byte("\x1b["+params+"m"))) > 0
 }
 
 func TestSelectionWithColourOff(t *testing.T) {
@@ -126,7 +110,7 @@ func TestLongPromptWithColourOff(t *testing.T) {
 
 	term.Send(pasteStart + strings.Join(lines, "\n") + pasteEnd)
 	term.WaitForText("line 20")
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 
 	if !strings.Contains(term.Screen().Text(), "12 lines above") {
 		t.Errorf("the screen doesn't show %q:\n%s", "12 lines above", term.Screen().Text())

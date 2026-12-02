@@ -45,8 +45,8 @@ func TestKeyboardEnhancementsRequestedAndReleased(t *testing.T) {
 		t.Errorf("on starting, chorale didn't ask for Kitty key disambiguation; it wrote %q", term.Raw())
 	}
 	term.WaitQuiet(termtest.IdleSettle)
-	if !term.Screen().ModeOn(termtest.ModeKeyboardEnhancements) {
-		t.Errorf("keyboard enhancements are off while chorale runs; it wrote %q", term.Raw())
+	if flags := term.Screen().KittyFlags(); flags&kittyDisambiguate == 0 {
+		t.Errorf("Kitty key disambiguation is off while chorale runs, with Kitty flags %d; it wrote %q", flags, term.Raw())
 	}
 	term.Send(ctrlCTwice)
 	if code := term.Wait(); code != 0 {
@@ -129,5 +129,20 @@ func TestDeleteSequenceRemovesTheCharacterAfterTheInsertionPoint(t *testing.T) {
 	if x, y, _ := term.Screen().Cursor(); x != labelX+2+1 || y != labelY+1 {
 		t.Errorf("cursor at column %d, row %d; want column %d, row %d, after %q",
 			x+1, y+1, labelX+4, labelY+2, "a")
+	}
+}
+
+func TestEnterAsACarriageReturnShowsTheNoAgentMessage(t *testing.T) {
+	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
+	term.Send(selectedPrompt)
+	waitForPrompt(t, term, selectedPrompt)
+	term.WaitQuiet(termtest.IdleSettle)
+
+	term.Send("\r")
+
+	term.WaitForText(noAgentWords)
+	term.WaitQuiet(termtest.IdleSettle)
+	if got, ok := promptText(term.Screen()); !ok || got != selectedPrompt {
+		t.Errorf("after Enter, the prompt box holds %q, want %q kept; the screen shows:\n%s", got, selectedPrompt, term.Screen().Text())
 	}
 }

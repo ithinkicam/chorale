@@ -3,7 +3,6 @@ package e2e
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -16,7 +15,7 @@ func startSessionList(t *testing.T, opts termtest.Options) *termtest.Term {
 	for _, words := range sessionListWords {
 		term.WaitForText(words)
 	}
-	term.WaitQuiet(200 * time.Millisecond)
+	term.WaitQuiet(termtest.IdleSettle)
 	return term
 }
 
@@ -32,8 +31,8 @@ func TestColourOnUsesTheTerminalPalette(t *testing.T) {
 	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
 
 	codes := termtest.ColourCodes(term.Raw())
-	if len(codes) == 0 {
-		t.Fatal("with colour on, chorale sent no colour codes")
+	if !setsSomeColour(codes) {
+		t.Fatalf("with colour on, chorale sent no colour code that sets a colour; it sent %+v", codes)
 	}
 	for _, c := range codes {
 		if !c.Palette {
