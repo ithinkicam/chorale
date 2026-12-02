@@ -11,20 +11,21 @@ const keyHelpPath = "../../docs/keys.md"
 
 var (
 	backticked = regexp.MustCompile("`([^`\n]+)`")
+	keyShaped  = regexp.MustCompile(`^[a-z]+([+-][a-z]+)+$`)
 	bareKeys   = map[string]bool{
 		"left": true, "right": true, "up": true, "down": true, "home": true, "end": true,
 		"enter": true, "backspace": true, "delete": true, "tab": true, "esc": true,
 	}
 )
 
-// keyNames returns every key name in doc given in backticks in the key
-// table's own spelling: anything joined with "+", or a bare key such as
-// `enter`.
+// keyNames returns every key name in doc given in backticks: anything joined
+// with "+", anything shaped like a key, such as `ctrl-j`, so a misspelling
+// is checked rather than skipped, or a bare key such as `enter`.
 func keyNames(doc string) []string {
 	var names []string
 	for _, m := range backticked.FindAllStringSubmatch(doc, -1) {
 		name := m[1]
-		if strings.Contains(name, "+") || bareKeys[name] {
+		if strings.Contains(name, "+") || keyShaped.MatchString(name) || bareKeys[name] {
 			names = append(names, name)
 		}
 	}
@@ -36,6 +37,11 @@ func keyHelpNames(t *testing.T) []string {
 	doc, err := os.ReadFile(keyHelpPath)
 	if err != nil {
 		t.Fatalf("reading the key help: %v", err)
+	}
+	for i, paragraph := range strings.Split(string(doc), "\n\n") {
+		if strings.Count(paragraph, "`")%2 != 0 {
+			t.Fatalf("paragraph %d of %s has an odd number of backticks:\n%s", i+1, keyHelpPath, paragraph)
+		}
 	}
 	names := keyNames(string(doc))
 	if len(names) == 0 {
