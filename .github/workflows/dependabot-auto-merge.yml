@@ -27,6 +27,7 @@ jobs:
       - id: policy
         name: Apply the auto-merge policy
         env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCIES: ${{ steps.metadata.outputs.dependency-names }}
           HELD_BACK: >-
@@ -38,6 +39,10 @@ jobs:
           case "$UPDATE_TYPE" in
             version-update:semver-patch|version-update:semver-minor) merge=true ;;
           esac
+          case "$ECOSYSTEM" in
+            go_modules|npm_and_yarn|npm) ;;
+            *) merge=false ;;
+          esac
           if [[ -z "$DEPENDENCIES" ]]; then merge=false; fi
           IFS=', ' read -r -a names <<< "$DEPENDENCIES"
           for name in "${names[@]}"; do
@@ -45,7 +50,7 @@ jobs:
               if [[ "$name" == "$held" ]]; then merge=false; fi
             done
           done
-          echo "Update type '$UPDATE_TYPE', dependencies '$DEPENDENCIES': merge=$merge"
+          echo "Ecosystem '$ECOSYSTEM', update type '$UPDATE_TYPE', dependencies '$DEPENDENCIES': merge=$merge"
           echo "merge=$merge" >> "$GITHUB_OUTPUT"
 
   merge:

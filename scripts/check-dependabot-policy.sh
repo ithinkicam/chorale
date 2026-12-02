@@ -115,6 +115,6 @@ elif (( auto_line > approve_line )); then
 fi
 
 if (( failures > 0 )); then
-  echo "$failures problems in the auto-merge policy of $workflow."
+  echo "Checks failed for the auto-merge policy of $workflow: $failures."
   exit 1
 fi
