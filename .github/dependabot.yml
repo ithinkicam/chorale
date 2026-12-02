@@ -1,6 +1,8 @@
 # Weekly version updates. Patch and minor updates are grouped per
-# ecosystem and auto-merge once checks pass, except the dependencies left
-# out of the groups below, which wait for Cami. See docs/repository.md.
+# ecosystem. Go and npm groups auto-merge once checks pass. GitHub Actions
+# updates are held back from auto-merge, and the lead merges them by hand.
+# The dependencies left out of the groups below wait for Cami. See
+# docs/repository.md.
 version: 2
 
 updates:
