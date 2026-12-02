@@ -45,8 +45,8 @@ func TestKeyboardEnhancementsRequestedAndReleased(t *testing.T) {
 		t.Errorf("on starting, chorale didn't ask for Kitty key disambiguation; it wrote %q", term.Raw())
 	}
 	term.WaitQuiet(termtest.IdleSettle)
-	if !term.Screen().ModeOn(termtest.ModeKeyboardEnhancements) {
-		t.Errorf("keyboard enhancements are off while chorale runs; it wrote %q", term.Raw())
+	if flags := term.Screen().KittyFlags(); flags&kittyDisambiguate == 0 {
+		t.Errorf("Kitty key disambiguation is off while chorale runs, with Kitty flags %d; it wrote %q", flags, term.Raw())
 	}
 	term.Send(ctrlCTwice)
 	if code := term.Wait(); code != 0 {
