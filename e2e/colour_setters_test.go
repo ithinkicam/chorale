@@ -1,6 +1,10 @@
 package e2e
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ithinkicam/chorale/internal/termtest"
+)
 
 func TestSetsColour(t *testing.T) {
 	tests := []struct {
@@ -53,6 +57,33 @@ func TestSetsColour(t *testing.T) {
 	for _, tt := range tests {
 		if got := setsColour(tt.params); got != tt.want {
 			t.Errorf("setsColour(%q) = %v, want %v", tt.params, got, tt.want)
+		}
+	}
+}
+
+// setsSomeColour reports whether any of codes sets a colour, rather than
+// only resetting one.
+func setsSomeColour(codes []termtest.ColourCode) bool {
+	for _, c := range codes {
+		if c.Sets {
+			return true
+		}
+	}
+	return false
+}
+
+func TestSetsSomeColourIgnoresResets(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want bool
+	}{
+		{"\x1b[39m\x1b[49;59m\x1b[0m", false},
+		{"\x1b[1m\x1b[39mx", false},
+		{"\x1b[39m\x1b[31mx", true},
+	}
+	for _, tt := range tests {
+		if got := setsSomeColour(termtest.ColourCodes([]byte(tt.raw))); got != tt.want {
+			t.Errorf("setsSomeColour(ColourCodes(%q)) = %v, want %v", tt.raw, got, tt.want)
 		}
 	}
 }
