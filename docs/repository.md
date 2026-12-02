@@ -60,7 +60,7 @@ Merge commits, squash merges and rebase merges are all allowed. Auto-merge is al
 
 The lead merges our own pull requests with `gh pr merge <number> --admin --merge --match-head-commit <reviewed commit>`, once two agreeing agent reviews and the other conditions in `AGENTS.md` hold. `--merge` keeps the branch's commits, and `--match-head-commit` stops a push made after the reviews from slipping in.
 
-The lead's `gh` login has the `repo` scope but not `workflow`. GitHub refuses a push that changes a workflow file from such a token, but merging is different in practice. On 2026-12-01, the lead merged pull request 10, which changed `check.yml` and `codeql.yml`, from this login. If GitHub ever refuses such a merge, the lead brings the pull request to Cami, rather than asking for a wider token.
+The lead's `gh` login has the `repo` scope but not `workflow`. GitHub refuses a push that changes a workflow file from such a token, but merging is different in practice. The lead has merged pull request 10, which changed `check.yml` and `codeql.yml`, from this login. If GitHub ever refuses such a merge, the lead brings the pull request to Cami, rather than asking for a wider token.
 
 The setting that lets GitHub Actions create and approve pull requests is off, and stays off. With it on, any pull request from a branch in this repo could add a workflow step that approves itself.
 
@@ -78,7 +78,7 @@ Dependabot can't update the golangci-lint version in the `Makefile`, the Node ve
 
 ## Auto-merge for Dependabot
 
-`.github/workflows/dependabot-auto-merge.yml` approves Dependabot's pull requests and turns on auto-merge, so they merge on their own once every required check passes. It covers version updates and security updates alike.
+`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for Dependabot's patch and minor updates to Go modules and npm, then approves them, so they merge on their own once every required check passes. The rest wait. It covers version updates and security updates alike.
 
 Its `decide` job reads the update with `dependabot/fetch-metadata` and allows a merge only when all of these hold:
 
