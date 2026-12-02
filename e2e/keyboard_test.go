@@ -131,3 +131,18 @@ func TestDeleteSequenceRemovesTheCharacterAfterTheInsertionPoint(t *testing.T) {
 			x+1, y+1, labelX+4, labelY+2, "a")
 	}
 }
+
+func TestEnterAsACarriageReturnShowsTheNoAgentMessage(t *testing.T) {
+	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
+	term.Send(selectedPrompt)
+	waitForPrompt(t, term, selectedPrompt)
+	term.WaitQuiet(termtest.IdleSettle)
+
+	term.Send("\r")
+
+	term.WaitForText(noAgentWords)
+	term.WaitQuiet(termtest.IdleSettle)
+	if got, ok := promptText(term.Screen()); !ok || got != selectedPrompt {
+		t.Errorf("after Enter, the prompt box holds %q, want %q kept; the screen shows:\n%s", got, selectedPrompt, term.Screen().Text())
+	}
+}
