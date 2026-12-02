@@ -46,6 +46,7 @@ lint:
 	golangci-lint run ./...
 	go tool actionlint
 	@./scripts/check-actionlint-fixture.sh
+	@./scripts/check-dependabot-policy.sh .github/workflows/dependabot-auto-merge.yml
 
 # Known vulnerabilities in code Chorale calls. Needs the network, because it
 # downloads the Go vulnerability database. The fixture proves it still finds one.

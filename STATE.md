@@ -18,7 +18,7 @@ Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-
 
 Remove each one from this list once it is done.
 
-1. Dependabot's auto-merge hasn't worked yet: on pull requests 9 and 10 the token was refused when turning auto-merge on. The change `update-merge-and-dependency-rules` holds the fix and the check that follows it.
+1. Dependabot's auto-merge hasn't worked yet: on pull requests 9 and 10 the token was refused when turning auto-merge on. The change `update-merge-and-dependency-rules`, now archived, holds the fix. The checks that follow it are in the "Workflow follow-up" section of its archived `tasks.md`: Cami checks the token's permissions, then the next Go or npm Dependabot pull request should merge on its own, and a `@dependabot recreate` should get a fresh approval.
 2. Dependabot doesn't update indirect Go modules, and `govulncheck` reports only code Chorale calls. When Scorecard's Vulnerabilities check names an advisory in an indirect module, raise that module by hand.
 
 ## Open decisions

@@ -10,7 +10,9 @@ This is every setting the Chorale repo relies on, on GitHub and in `.github/`. T
 
 "Required checks" requires three checks to pass: `check (macos)`, `check (linux)` and `dependency-review`. Each is tied to the GitHub Actions app, so no other app or status can satisfy it. It has no bypass actors, and it doesn't require a branch to be up to date with `main`.
 
-There are two because bypassing a ruleset skips every rule in it. Agents push as Cami's account, and GitHub won't let her approve her own pull requests, so she merges them with her bypass of "Protect main". The checks sit in a ruleset nobody can bypass, so even her bypass can't merge a red pull request.
+There are two because bypassing a ruleset skips every rule in it. Agents push as Cami's account, and GitHub won't let her approve her own pull requests. So the agent lead merges them with her bypass of "Protect main", under the rule in `AGENTS.md`, from her `gh` login. The checks sit in a ruleset nobody can bypass, so even her bypass can't merge a red pull request.
+
+The bypass skips the whole "Protect main" pull request rule: the approval, the rule that every review thread is resolved, and the rules on stale approvals. That is why the lead's rule checks for unresolved review threads itself. The bypass doesn't skip "Required checks". It covers pull requests only, so it never allows a force-push or deleting `main`. Agents never change a ruleset or a repository setting, so only Cami can turn "Required checks" off.
 
 To compare a file with the live ruleset, keep the same six fields from the API's answer:
 
@@ -56,6 +58,10 @@ Merge commits, squash merges and rebase merges are all allowed. Auto-merge is al
 
 `.github/CODEOWNERS` names Cami as the owner of everything, so she is asked to review every contributor's pull request. Her approval is required for those through "Protect main", not through code owner review.
 
+The lead merges our own pull requests with `gh pr merge <number> --admin --merge --match-head-commit <reviewed commit>`, once two agreeing agent reviews and the other conditions in `AGENTS.md` hold. `--merge` keeps the branch's commits, and `--match-head-commit` stops a push made after the reviews from slipping in.
+
+The lead's `gh` login has the `repo` scope but not `workflow`. GitHub refuses a push that changes a workflow file from such a token, but merging is different in practice. The lead has merged pull request 10, which changed `check.yml` and `codeql.yml`, from this login. If GitHub ever refuses such a merge, the lead brings the pull request to Cami, rather than asking for a wider token.
+
 The setting that lets GitHub Actions create and approve pull requests is off, and stays off. With it on, any pull request from a branch in this repo could add a workflow step that approves itself.
 
 ## Dependabot
@@ -66,19 +72,28 @@ Each ecosystem has a cooldown of seven days, so Dependabot doesn't propose a ver
 
 Dependabot can't update the golangci-lint version in the `Makefile`, the Node version in `.nvmrc`, or the `toolchain` line in `go.mod`. Those are updated by hand, through an OpenSpec change.
 
+`package.json` holds an npm override that keeps `cross-spawn` at `~7.1.2`. OpenSpec 2.1.1 pins `cross-spawn` at exactly 7.0.6, which has a critical advisory, so Dependabot's security update can't move it. Version 7.1.0 fixed that advisory, 7.1.1 fixed a high one, and 7.1.2 fixed a Windows regression in 7.1.1. Dependabot's version updates don't move indirect dependencies, so a later 7.1 patch arrives only through a security update or by hand. Take the override out once an OpenSpec release allows a fixed `cross-spawn` itself.
+
+`npm audit` still reports three high vulnerabilities, and they stay on purpose. All three come from `tar` 7.5.23, which OpenSpec 2.1.1 reaches through its `skills` package. npm counts `tar`, `skills` and OpenSpec as one vulnerable package each, and `tar` itself carries a long list of high advisories about extracting archives. Clearing them needs a major `tar` upgrade underneath OpenSpec, or a step back to OpenSpec 2.0.0, so neither is done. `skills` uses `tar` only to unpack a skill it downloads as an archive. OpenSpec installs its own skills from a folder it writes locally, so in this repo `tar` isn't asked to unpack anything. The advisories clear when an OpenSpec release moves to a fixed `skills` and `tar`. Until then, `npm audit` should report no critical vulnerability and nothing outside `tar`, `skills` and OpenSpec.
+
 ## Auto-merge for Dependabot
 
-`.github/workflows/dependabot-auto-merge.yml` approves Dependabot's pull requests and turns on auto-merge, so they merge on their own once every required check passes. It covers version updates and security updates alike.
+`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for Dependabot's patch and minor updates to Go modules and npm, then approves them, so they merge on their own once every required check passes. The rest wait. It covers version updates and security updates alike.
 
 Its `decide` job reads the update with `dependabot/fetch-metadata` and allows a merge only when all of these hold:
 
-1. The update is a patch or a minor update. A major update, or an update whose size can't be told, waits.
-2. It names at least one dependency.
-3. None of its dependencies is held back.
+1. The update is for Go modules or npm. The allow-list in the policy's `run` block accepts `go_modules`, `npm_and_yarn` and `npm`, because the npm value hasn't been seen on a real run. Any other value waits, so an unknown spelling fails safe.
+2. The update is a patch or a minor update. A major update, or an update whose size can't be told, waits.
+3. It names at least one dependency.
+4. None of its dependencies is held back.
 
-Three dependencies are held back, and each comes in a pull request of its own. The first two are Charm's experimental packages, `github.com/charmbracelet/x/exp/teatest/v2` and `github.com/charmbracelet/x/exp/golden`. They are pinned to pseudo-versions, and `fetch-metadata` calls any change between two pseudo-versions a patch. The third is `dependabot/fetch-metadata` itself, so that a new version of it never judges its own update.
+GitHub Actions updates are held back from auto-merge, and so is any ecosystem added later, because updates to actions change workflow files. That way the token never needs the Workflows permission. The lead merges an Actions patch or minor update by hand, under the same rule as our own pull requests, with the reviewers reading its release notes. A major Actions update waits for Cami.
 
-When `decide` allows it, the `merge` job approves the pull request and turns on auto-merge. It runs no actions, only the `gh` command, so no third-party code ever shares a runner with the token it uses.
+`scripts/check-dependabot-policy.sh`, run by `make lint`, runs the policy from the workflow file against updates that must merge and updates that must wait. It also checks the step's inputs and the order of the `merge` job's steps.
+
+Three dependencies are held back, and each comes in a pull request of its own. The first two are Charm's experimental packages, `github.com/charmbracelet/x/exp/teatest/v2` and `github.com/charmbracelet/x/exp/golden`. They are pinned to pseudo-versions, and `fetch-metadata` calls any change between two pseudo-versions a patch. The third is `dependabot/fetch-metadata` itself, so that a new version of it never judges its own update. The ecosystem rule already holds it back, as an action, but it stays in `HELD_BACK` so that it stays held back even if Actions updates are ever allowed to auto-merge again.
+
+When `decide` allows it, the `merge` job turns on auto-merge, then approves the pull request. Auto-merge waits for an approval anyway, so the order doesn't change what merges. But if turning on auto-merge fails, no approval is left behind on a pull request someone might later merge by hand. It runs no actions, only the `gh` command, so no third-party code ever shares a runner with the token it uses.
 
 ## The auto-merge token
 
@@ -89,6 +104,10 @@ The token has these settings:
 1. Resource owner: Cami's account. Repository access: only `ithinkicam/chorale`.
 2. Permissions: Contents, read and write. Pull requests, read and write. Metadata, read-only, which GitHub always adds. Nothing else.
 3. Expiry: none. Cami chose a token that never expires, so there is no renewal to keep up with.
+
+The token deliberately lacks the Workflows permission. Actions updates, which change workflow files, never reach the `merge` job, so it never needs it.
+
+On pull requests 9 and 10, the only two the job had tried to merge, the "Turn on auto-merge" step failed with "Resource not accessible by personal access token", naming `enablePullRequestAutoMerge`. The approval step before it had succeeded. Which permission the refusal was about isn't confirmed. Cami checks the token's permissions against the list above.
 
 A personal token is used, rather than the workflow's own, for three reasons. The workflow's token could only approve with the setting described under "Merging" turned on. An approval from `github-actions` might not count toward "Protect main", while Cami's does, because she isn't the pull request's author. And a merge enabled by the workflow's token doesn't start the workflows that run on pushes to `main`.
 
@@ -104,6 +123,6 @@ If the token is revoked or stops working, the `merge` job fails, and Dependabot'
 
 ## Updates that wait for Cami
 
-Major updates and updates to the held-back dependencies wait for Cami. She isn't asked to review the code. An agent reads the release notes, runs `make check` on the pull request's branch, and gives her a short summary: what changes, what breaks, and what it recommends. She makes the decision. Agents never merge one of these on their own.
+Major updates, including major GitHub Actions updates, wait for Cami. So do updates to the three held-back dependencies: `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden` and `dependabot/fetch-metadata`. She isn't asked to review the code. An agent reads the release notes, runs `make check` on the pull request's branch, and gives her a short summary: what changes, what breaks, and what it recommends. She makes the decision. Agents never merge one of these on their own.
 
 If a grouped update fails `make check`, an agent finds the package that broke it, and tells Dependabot to skip that version with a `@dependabot ignore` comment on the pull request.
