@@ -51,7 +51,26 @@ The choir theme is for characters and visuals only. Keys, menus, status lines, d
 
 ## Pull requests
 
-`main` is protected. Every change reaches it through a pull request that needs one approval and passing checks. Agents push as Cami's GitHub account, and GitHub doesn't let a pull request's author approve it. So for our own pull requests, the adversarial reviewer posts its review as a comment, and Cami merges using her admin bypass once she's satisfied. Her bypass skips only the approval: the required checks sit in a ruleset of their own that nobody can bypass. A contributor's pull request needs Cami's approval. Dependabot's patch and minor updates merge on their own once the checks pass. Agents never merge a major update or a held-back dependency on their own, and bring Cami a summary instead. The settings and the reasons for them are in `docs/repository.md`. Never force-push, and never push to `main` directly.
+`main` is protected. Every change reaches it through a pull request with passing checks. The settings and the reasons for them are in `docs/repository.md`.
+
+The team has four roles. Cami is the product owner. An agent lead writes briefs, settles engineering questions and merges. Builders do the work, and reviewers review it. Agents push as Cami's GitHub account, and GitHub doesn't let a pull request's author approve it, so our own pull requests are merged with Cami's admin bypass.
+
+The lead merges one of our own pull requests only when all of these hold:
+
+1. Two agent reviews are posted on the pull request as comments, and at least one is by an agent from another vendor. Each comment holds the review's findings in full, and names its reviewer, its model and the commit it reviewed.
+2. Both reviews are of the pull request's current head commit. Both say it is ready, and neither asks for changes.
+3. No review thread on the pull request is unresolved.
+4. Every required check passes on the pull request, and the latest `check` run on `main`'s current head commit passed. While `main` is red, the lead merges only a pull request that fixes it, under the same reviews, whose branch already contains `main`'s red commit and whose checks passed on that branch. If `main` is red only because of an outage, a re-run that passes clears it.
+
+The lead merges with `gh pr merge <number> --admin --merge --match-head-commit <reviewed commit>`, so a push after the reviews can't slip in. This rule covers pull requests that change the checks themselves. Every review brief asks whether any check or test is weakened, and names every file the pull request touches, apart from Chorale's own non-test Go code. When the reviewers disagree on something that matters, the lead brings it to Cami.
+
+The admin bypass skips the whole "Protect main" pull request rule. That is the approval, the rule that every review thread is resolved, and the rules on stale approvals. It doesn't skip the "Required checks" ruleset, which nobody can bypass, and it doesn't allow a force-push or deleting `main`. Agents never change a ruleset or a repository setting, so only Cami can turn the required checks off.
+
+Cami still approves a contributor's pull request, a major dependency update, and any update to the three held-back dependencies. Those are `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden` and `dependabot/fetch-metadata`. Agents never merge one of these on their own, and bring Cami a summary instead.
+
+Dependabot's patch and minor updates for Go modules and npm merge on their own once the checks pass. Updates to GitHub Actions are held back from auto-merge. The lead merges an Actions patch or minor update by hand, under the same rule as our own pull requests, with the reviewers reading its release notes. A major Actions update waits for Cami.
+
+Never force-push, and never push to `main` directly.
 
 ## Gates
 
