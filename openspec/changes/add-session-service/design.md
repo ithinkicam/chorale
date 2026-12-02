@@ -92,7 +92,9 @@ A failure at any step appends a "failed" state with a message in words, and stop
 
 ### The starting mode
 
-When a session starts with no mode named, adapter 0.114.0 uses the `defaultMode` in Claude Code's settings, which can come from a project's own settings. With no `defaultMode`, it uses "auto" where that mode is available, and "default" otherwise. In ACP version 1, `session/new` can't name a starting mode; only `session/set_mode` can. So, following the recommendation in question 6, the service sends one `session/set_mode` with the mode "default" right after `session/new`, before the session is ready, and never sends another. In "default", Claude Code asks before every tool that changes anything, so every such request reaches Cami through Chorale.
+When a session starts with no mode named, adapter 0.114.0 uses the `defaultMode` in Claude Code's settings, which can come from a project's own settings. With no `defaultMode`, it uses "auto" where that mode is available, and "default" otherwise. In ACP version 1, `session/new` can't name a starting mode; only `session/set_mode` can. So, following Cami's decision on question 6, the service sends one `session/set_mode` with the mode "auto" right after `session/new`, before the session is ready, and never sends another. In "auto", Claude Code's own classifier approves actions it judges safe and asks for confirmation on riskier ones, matching how Cami runs Claude Code in her terminal.
+
+Where "auto" isn't available, such as on a model, plan, account or settings policy that does not support it, the service still sends that one `session/set_mode` with "auto" and sends no fallback mode change. If the adapter rejects `session/set_mode` with an error, the session fails with the adapter's message rather than falling back to "default" or another mode. What `@agentclientprotocol/claude-agent-acp` 0.114.0 itself does when `session/set_mode` asks for "auto" and "auto" isn't available, whether it returns a JSON-RPC error or falls back silently, is unconfirmed, because its README does not document that behaviour and its 0.114.0 error path was not checked in source.
 
 This is the one exception to "the service sends no mode change". It changes nothing she chose: it sets the mode a session starts in, before anything runs.
 
@@ -110,9 +112,9 @@ The design covers project settings through the trusted-folder check below, so un
 
 ### The adapter's environment
 
-The environment for the adapter, and for the service's own `claude --version` and `claude auth status`, is built from a short list of allowed variables: `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH`, `TMPDIR`, `LANG` and the `LC_` family. The service adds `CLAUDE_CODE_EXECUTABLE` and `CLAUDE_AGENT_ACP_PROTOCOL`. Everything else is dropped. The function that builds it is pure, so a unit test covers it with many inputs, and end-to-end tests read the environments the fake agent and the fake `claude` actually got.
+Following Cami's decision on question 1, the environment for the adapter, and for the service's own `claude --version` and `claude auth status`, starts with the service's whole own environment and removes a named list of variables that can move Claude Code off her subscription, kept up to date by hand. The list starts with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `OPENAI_API_KEY`, and the cloud provider switches Claude Code's documentation lists: `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` and `CLAUDE_CODE_USE_GATEWAY`. The service then adds `CLAUDE_CODE_EXECUTABLE` and `CLAUDE_AGENT_ACP_PROTOCOL`.
 
-What the list drops matters, because Claude's own commands inherit it too. Among the variables it drops are `SSH_AUTH_SOCK`, so `git` over SSH can't reach her key agent; `TERM`; `EDITOR`; `CLAUDE_CONFIG_DIR`; `GH_TOKEN` and `GITHUB_TOKEN`; `NODE_EXTRA_CA_CERTS`; the proxy variables such as `HTTPS_PROXY`; and `GOPATH` and other tool settings. Question 1 puts this cost to Cami.
+Everything else in the service's environment passes through unchanged, so Claude's own commands keep ordinary variables such as `SSH_AUTH_SOCK`, `GH_TOKEN`, `GITHUB_TOKEN`, `TERM`, `EDITOR`, `CLAUDE_CONFIG_DIR`, `NODE_EXTRA_CA_CERTS`, proxy variables and `GOPATH`. The login check from question 2 is the second guard for anything the named list misses. The function that builds the environment is pure, so a unit test covers it with many inputs, and end-to-end tests read the environments the fake agent and the fake `claude` actually got.
 
 The service never logs an environment, its own or the adapter's.
 
@@ -248,13 +250,13 @@ Routine log lines go only to `serve.log`, not to standard error, so lines are ne
 
 ### The fake agent and the fake `claude`
 
-`internal/fakeagent` is an ACP agent built with the same library, driven by a script. The script is a JSON file whose path is the fake agent's only argument, given through `--adapter-arg`. Arguments are used rather than the environment, because the allow-list would strip a variable.
+`internal/fakeagent` is an ACP agent built with the same library, driven by a script. The script is a JSON file whose path is the fake agent's only argument, given through `--adapter-arg`. Arguments are used rather than an environment variable so the script path stays outside the environment under test.
 
 A script lists what to do at each step. The fake agent can answer or ignore `initialize`, answer `session/new` or `session/set_mode` with an error, and, for each prompt, send reply chunks, thoughts, tool calls and their updates, and plans. It can ask permission with given options and wait, answer a prompt with an error, start a child process that ignores SIGTERM, start a child that connects to the service's socket and answers a request, write to its standard error, pause, exit with a given code, or end the turn with a given stop reason.
 
 The fake agent writes what it saw to a record folder named in the script: its environment, its working folder, its process identifier and its children's, and every ACP message it received, one per line. Tests read the record, so they check what really crossed the pipe.
 
-The fake `claude` is a small Go program in `internal/fakeclaude`, built once per test run like the fake agent, and copied into each test's own temporary folder. It reads the version and the `auth status` JSON to report from a file in that folder, which the test writes, and records its own environment there. It is a compiled program rather than a shell script, because a shell adds variables of its own, such as `PWD`, `SHLVL` and `_`, which would make the check that only allowed variables reach the adapter fail for the wrong reason, or tempt a test to filter them and hide a real leak. Each test has its own copy and its own files, so tests running in parallel can't overwrite each other, and nothing is written into the repository.
+The fake `claude` is a small Go program in `internal/fakeclaude`, built once per test run like the fake agent, and copied into each test's own temporary folder. It reads the version and the `auth status` JSON to report from a file in that folder, which the test writes, and records its own environment there. It is a compiled program rather than a shell script, because a shell adds variables of its own, such as `PWD`, `SHLVL` and `_`, which would alter the recorded environment and mask what the service actually passed through. Each test has its own copy and its own files, so tests running in parallel can't overwrite each other, and nothing is written into the repository.
 
 ### Code from Petal
 
@@ -282,20 +284,24 @@ Petal is MIT licensed. This change adapts its process group handling, and follow
 
 Nothing changes for an existing user. `chorale` with no command behaves as before. The service runs only when started by hand or by the launch agent, which Cami installs herself. Rolling back is `chorale service uninstall`, then removing `~/Library/Application Support/Chorale` if she wants the copies and transcripts gone.
 
-## Questions for Cami
+## Cami's decisions
 
-The specs follow the recommendation in each question. A different answer changes the specs named in it.
+Cami approved the change and answered all nine questions below. The specs, design and tasks follow her choices, and the original options remain here for the record.
 
 **1. How much of the environment Claude Code gets.** The plan says to remove `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Claude Code also moves off her subscription with `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the cloud provider switches, and others its documentation lists, and the list grows.
 
 1. The first option removes only the two the plan names.
 2. The second removes a longer named list, kept up to date by hand.
-3. The third passes only a short allowed list and drops everything else. This is recommended, and what the specs say. Its cost is that Claude's own commands lose what the list drops: `SSH_AUTH_SOCK`, so `git` over SSH can't reach her key agent; `GH_TOKEN` and `GITHUB_TOKEN`; `TERM` and `EDITOR`; `CLAUDE_CONFIG_DIR`; `NODE_EXTRA_CA_CERTS`; proxy settings; and tool settings such as `GOPATH`. A variable she needs can be added to the list later.
+3. The third passes only a short allowed list and drops everything else. This was the lead's recommendation. Its cost is that Claude's own commands lose what the list drops: `SSH_AUTH_SOCK`, so `git` over SSH can't reach her key agent; `GH_TOKEN` and `GITHUB_TOKEN`; `TERM` and `EDITOR`; `CLAUDE_CONFIG_DIR`; `NODE_EXTRA_CA_CERTS`; proxy settings; and tool settings such as `GOPATH`. A variable she needs can be added to the list later.
+
+**Decision:** Cami chose the second option, removing a named list of variables that can move Claude Code off her subscription and keeping the list up to date by hand. The list starts with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `OPENAI_API_KEY`, and the cloud provider switches Claude Code's documentation lists (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` and `CLAUDE_CODE_USE_GATEWAY`). The login check from question 2 is the second guard for anything the list misses.
 
 **2. Checking the login before each session.** Settings files can move Claude Code off her subscription through an `apiKeyHelper` (which `auth status` reports) or an `env` block (which `auth status` didn't report in testing, and which the trusted-folder check covers for untrusted projects), neither of which an environment list can reach.
 
 1. The first option relies on the allow-list and the smoke test alone.
 2. The second runs `claude auth status` before each session, in the project folder and with the adapter's environment, and refuses anything that isn't a claude.ai subscription. This is recommended, and what the specs say. Its output format isn't documented, so a Claude Code release could break it, though it would break by refusing sessions, not by letting one through.
+
+**Decision:** Cami chose the second option, the recommended one.
 
 **3. When the launch agent is installed.** The plan lists it as a step that needs her go-ahead.
 
@@ -303,21 +309,29 @@ The specs follow the recommendation in each question. A different answer changes
 2. The second installs it as part of finishing this change.
 3. The third leaves `launchd` out until the session screen change, when there is something to use the service for.
 
+**Decision:** Cami chose the first option, the recommended one.
+
 **4. Holding the adapter and the ACP library back from auto-merge.** Both are below version 1, so their minor updates can break, and Dependabot's auto-merge takes minor updates to Go modules and npm on its own.
 
 1. The first option adds `@agentclientprotocol/claude-agent-acp` and `github.com/coder/acp-go-sdk` to the held-back list in the auto-merge workflow, and adds the ACP library to the Go group's `exclude-patterns` in `.github/dependabot.yml`, so its updates don't hold up the rest of the group. This is recommended, as a small tooling change of its own, and the adapter's Dependabot entry waits for it.
 2. The second leaves them on auto-merge and relies on the tests. The fake agent can't catch a change in the real adapter.
+
+**Decision:** Cami chose the first option, the recommended one.
 
 **5. Keeping transcripts.** Transcripts hold her prompts, Claude's replies and the titles of commands it ran, in plain text, readable only by her account. Claude Code keeps its own session files the same way.
 
 1. The first option keeps them until she deletes them. This is recommended for this change. Milestone 3, which adds transcript search, can add a way to clear old ones.
 2. The second deletes them after a fixed number of days.
 
+**Decision:** Cami chose the first option, the recommended one.
+
 **6. The mode a session starts in.** With no mode named, the adapter starts in the `defaultMode` from Claude Code's settings, which a project's own settings can set, and otherwise in "auto" where that mode is available. The Claude review reports that Claude Code in her terminal, from version 2.1.283, also starts in "auto" when nothing is set, which is unconfirmed. ACP version 1 can name a starting mode only through one `session/set_mode` after the session is created.
 
 1. The first option sends nothing and lets the settings decide. A project could then start sessions in a mode that asks for less.
-2. The second sets "default" at the start of every session, so Claude Code asks before every tool that changes anything, and every such request reaches her through Chorale. This is recommended for milestone 1, and what the specs say. It is the one mode change the service ever sends, made before the session is ready. It asks more often than her terminal does.
+2. The second sets "default" at the start of every session, so Claude Code asks before every tool that changes anything, and every such request reaches her through Chorale. This was the lead's recommendation for milestone 1. It is the one mode change the service ever sends, made before the session is ready. It asks more often than her terminal does.
 3. The third sets "auto" at the start, to match her terminal, so Claude Code's own classifier approves what it judges safe.
+
+**Decision:** Cami chose the third option, setting "auto" with one `session/set_mode` before the session is ready and sending no other mode change.
 
 **7. Folders Claude Code hasn't trusted.** A session started through the Agent SDK skips Claude Code's trust dialog, so in an untrusted folder the project's hooks, `env` block, `apiKeyHelper` and MCP servers would run at once.
 
@@ -325,15 +339,21 @@ The specs follow the recommendation in each question. A different answer changes
 2. The second loads only her user settings and ignores the project's, if the adapter allows it, which is unconfirmed.
 3. The third accepts the risk.
 
+**Decision:** Cami chose the first option, the recommended one.
+
 **8. Where the installed service runs from.** The repo is on her external drive, which may not be mounted when she logs in, and a launch agent reading a removable volume may need a privacy permission.
 
 1. The first option has `install` copy the binary and the adapter into `~/Library/Application Support/Chorale/`, and the launch agent runs the copies. This is recommended, and what the specs say. Running `install` again updates them.
 2. The second runs them from the repo, which breaks when the drive isn't mounted and changes with every `git checkout`.
 
+**Decision:** Cami chose the first option, the recommended one.
+
 **9. Other programs answering permission requests.** Any process running as her could connect to the socket and answer a permission request, including a command Claude itself runs.
 
 1. The first option refuses a connection from the adapter or any process descended from it. This is recommended, and what the specs say. A process that detaches itself escapes the check.
 2. The second accepts any process running as her.
+
+**Decision:** Cami chose the first option, the recommended one.
 
 ## Test strategy
 
@@ -341,7 +361,7 @@ The service is tested at two layers from `docs/testing.md`, with no real Claude 
 
 Unit tests, layer 1, cover the pure parts and isolated components:
 
-1. The environment allow-list, checking allowed variables, dropped variables and service-added variables.
+1. Building the adapter environment, checking that every named billing and cloud-provider variable is removed, ordinary variables such as `SSH_AUTH_SOCK` pass through unchanged, and service-added variables are set.
 2. Parsing `claude --version` and comparing versions, and parsing `claude auth status --json`, including non-zero exit codes when JSON is printed.
 3. The trusted-folder rule against `.claude.json` files in a temporary folder, covering parent inheritance, `.git` folders and `.git` worktree files, and symbolic links.
 4. The session state machine and race rules for overlapping `session/prompt`, `session.cancel`, `session.stop` and unexpected adapter exits.
@@ -374,6 +394,7 @@ Checked against the sources:
 6. Claude Code's documentation gives the order of credentials quoted above, says `ANTHROPIC_API_KEY` is used instead of a subscription "even if you are logged in", and documents that `claude auth status` exits with code 0 when logged in and code 1 when logged out.
 7. `golang.org/x/sys` v0.50.0, already in `go.mod`, has `LOCAL_PEERCRED`, `LOCAL_PEERPID` and `GetsockoptXucred` for macOS, and `SO_PEERCRED` and `GetsockoptUcred` for Linux, whose `Ucred` holds the process identifier.
 8. On Cami's Mac, `claude` is 2.1.334 at `~/.local/bin/claude`, `claude` on the `PATH` in `cmux` is a wrapper script, and Node is 26.13.1. `claude auth status --json` reports `loggedIn`, `authMethod` and `apiProvider`, and reports the dummy credentials as described under "The login check". `~/.claude.json` records trust under `projects`, keyed by absolute path, as `hasTrustDialogAccepted`. In this repo's worktrees `.git` is a regular file, and on macOS `/tmp` is a symbolic link to `/private/tmp`.
+9. Claude Code's documentation lists the cloud provider switches `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` and `CLAUDE_CODE_USE_GATEWAY`.
 
 Unconfirmed:
 
@@ -388,3 +409,4 @@ Unconfirmed:
 9. How long the Claude CLI takes to start on Cami's Mac through the adapter, against the 30-second start timeout. The smoke test measures it.
 10. That Claude Code in a terminal starts in "auto" from version 2.1.283 when no mode is set, as the Claude review reports.
 11. The exact `node_modules/.bin/claude-agent-acp` symbolic link layout in `@agentclientprotocol/claude-agent-acp` 0.114.0 before `make adapters` runs, and exact field types on `github.com/coder/acp-go-sdk` v0.20.0 (`InitializeResponse.AgentInfo` and `NewSessionRequest.McpServers`) before `go.mod` is updated.
+12. What `@agentclientprotocol/claude-agent-acp` 0.114.0 does when the service sends `session/set_mode` with "auto" and "auto" isn't available for the model, plan, account or settings, whether it returns a JSON-RPC error or falls back silently. Its README does not document that case, and the smoke test checks "auto" on Cami's account.

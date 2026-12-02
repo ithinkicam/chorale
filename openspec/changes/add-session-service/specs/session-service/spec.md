@@ -10,6 +10,8 @@ In these scenarios, "the fake agent" is the scripted test agent, which speaks AC
 
 The adapter command, the `claude` command and the folder `HOME` points to are given to `chorale serve` when it starts. Tests point the adapter at the fake agent and `claude` at the fake `claude`, and use a temporary `HOME` whose `.claude.json` trusts the project folders the test uses, unless the scenario says otherwise. Unless a scenario says otherwise, the fake `claude` reports version 2.1.334 and a claude.ai subscription login.
 
+The blocked billing variables are `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `OPENAI_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` and `CLAUDE_CODE_USE_GATEWAY`.
+
 ## ADDED Requirements
 
 ### Requirement: Starting the service
@@ -101,19 +103,19 @@ When the service receives SIGTERM or SIGINT, it SHALL stop any running session a
 
 ### Requirement: Starting a session
 
-`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with empty client capabilities and no `_meta`, then `session/new`, then one `session/set_mode` to the starting mode. The state SHALL become "ready" once that succeeds.
+`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with empty client capabilities and no `_meta`, then `session/new`, then one `session/set_mode` with "auto". When that succeeds, the state SHALL become "ready"; if `session/set_mode` fails, the session SHALL fail with the adapter's message.
 
 #### Scenario: Starting a session in a project folder
 
 - **GIVEN** a running service and a trusted project folder that exists
 - **WHEN** a client starts a session in that folder and subscribes to it from 0
 - **THEN** the fake agent's working folder is the project folder
-- **AND** the fake agent received exactly `initialize` with protocol version 1 and client capabilities `{}`, then `session/new` with the project folder, then `session/set_mode` with the mode "default", and nothing else
+- **AND** the fake agent received exactly `initialize` with protocol version 1 and client capabilities `{}`, then `session/new` with the project folder, then `session/set_mode` with the mode "auto", and nothing else
 - **AND** the client receives state events "starting" and then "ready", and the "ready" event names the ACP session identifier and the adapter's version
 
 ### Requirement: The service never changes the login, the provider or the mode
 
-The service SHALL NOT send ACP `authenticate`, `logout` or `providers/set`, and SHALL NOT send `session/set_mode` or a configuration change other than the one starting mode. When the adapter reports that a login is needed, the session SHALL fail with a message telling Cami to log in to Claude Code in a terminal.
+The service SHALL NOT send ACP `authenticate`, `logout` or `providers/set`, and SHALL NOT send `session/set_mode` or a configuration change other than the one starting mode, "auto". When the adapter reports that a login is needed, the session SHALL fail with a message telling Cami to log in to Claude Code in a terminal.
 
 #### Scenario: Claude Code needs a login
 
@@ -228,28 +230,29 @@ Before starting the adapter, the service SHALL run `claude auth status --json` i
 - **THEN** the client receives a state event "failed" saying Claude Code is not logged in
 - **AND** no fake agent was started
 
-### Requirement: The adapter gets a clean environment
+### Requirement: The adapter inherits the service's environment
 
-The service SHALL build the environment for the adapter and for its own `claude` checks from a fixed list of allowed variables, taken from its own environment, plus the variables it sets itself. The allowed variables are `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH`, `TMPDIR`, `LANG` and every variable starting with `LC_`. No other variable SHALL reach them.
+The service SHALL build the environment for the adapter and for its own `claude` checks from its whole own environment, removing the blocked billing variables listed in this spec's Purpose, and adding the variables it sets itself. Every other variable in the service's environment SHALL reach them unchanged.
 
-#### Scenario: Only allowed variables reach the adapter
+#### Scenario: Ordinary variables reach the adapter
 
-- **GIVEN** a service started with `HOME`, `PATH`, `LANG`, `LC_CTYPE` and an unrelated variable `CHORALE_TEST_EXTRA` set
+- **GIVEN** a service started with `HOME`, `PATH`, `LANG`, `LC_CTYPE`, `SSH_AUTH_SOCK` and all thirteen blocked billing variables set
 - **WHEN** a client starts a session
-- **THEN** the fake agent's environment, and the fake `claude`'s, have the same `HOME`, `PATH`, `LANG` and `LC_CTYPE`
-- **AND** neither has `CHORALE_TEST_EXTRA`
-- **AND** every variable in them is either on the allowed list or one the service sets itself
+- **THEN** the fake agent's environment, and the fake `claude`'s, have the same `HOME`, `PATH`, `LANG`, `LC_CTYPE` and `SSH_AUTH_SOCK`
+- **AND** neither has any of the thirteen blocked billing variables
+- **AND** both have `CLAUDE_CODE_EXECUTABLE` and `CLAUDE_AGENT_ACP_PROTOCOL`
 
 ### Requirement: Keys that switch billing never reach the adapter
 
-`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE` and every variable starting with `CLAUDE_CODE_USE_` SHALL never reach the adapter or the `claude` checks. The service's own log lines SHALL NOT contain the value of any variable that was left out.
+Every blocked billing variable listed in this spec's Purpose SHALL never reach the adapter or the `claude` checks. The service's own log lines SHALL NOT contain the value of any variable that was removed.
 
 #### Scenario: Keys that switch billing never reach the adapter
 
-- **GIVEN** a service started with `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and `CLAUDE_CODE_USE_BEDROCK` set, each to a distinct marker value
+- **GIVEN** a service started with `SSH_AUTH_SOCK` and all thirteen named variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `OPENAI_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` and `CLAUDE_CODE_USE_GATEWAY`) set, each removed variable to a distinct marker value
 - **WHEN** a client starts a session
-- **THEN** none of those five variables is in the fake agent's environment or the fake `claude`'s
-- **AND** none of the five marker values appears in either environment or in the service log
+- **THEN** none of those thirteen variables is in the fake agent's environment or the fake `claude`'s
+- **AND** none of the thirteen marker values appears in either environment or in the service log
+- **AND** `SSH_AUTH_SOCK` reaches both environments with its value unchanged
 
 ### Requirement: Prompts and replies
 
@@ -302,6 +305,13 @@ When the adapter answers `session/prompt` with an error, such as a usage limit o
 - **GIVEN** a running service whose fake agent's script answers `session/new` with an error whose message is "Could not start"
 - **WHEN** a client starts a session
 - **THEN** the client receives a state event "failed" whose message includes "Could not start"
+
+#### Scenario: Setting the starting mode fails
+
+- **GIVEN** a running service whose fake agent's script answers `session/set_mode` with an error whose message is "auto mode unavailable"
+- **WHEN** a client starts a session
+- **THEN** the client receives a state event "failed" whose message includes "auto mode unavailable"
+- **AND** the fake agent received no other `session/set_mode`
 
 ### Requirement: Tool calls are reported
 
