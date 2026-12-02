@@ -159,6 +159,9 @@ func TestPastingSeveralLines(t *testing.T) {
 	if written := term.Raw()[before:]; strings.Contains(string(written), noAgentWords) {
 		t.Errorf("the paste sent the prompt; chorale wrote %q", written)
 	}
+	if strings.Contains(term.Screen().Text(), noAgentWords) {
+		t.Errorf("the paste sent the prompt; the screen shows %q", noAgentWords)
+	}
 	term.Send(ctrlZKey)
 	waitForPrompt(t, term, "")
 }
