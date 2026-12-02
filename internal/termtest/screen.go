@@ -311,6 +311,14 @@ func (s *Screen) CursorBlinks() bool {
 	return style == 0 || style%2 == 1
 }
 
+// KittyFlags returns the Kitty keyboard protocol flags in effect, leaving out
+// xterm's modifyOtherKeys.
+func (s *Screen) KittyFlags() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.kittyFlags
+}
+
 // handleCsi follows what the emulator ignores: the cursor style, the Kitty
 // keyboard protocol and modifyOtherKeys.
 func (s *Screen) handleCsi(cmd ansi.Cmd, params ansi.Params) {
