@@ -33,9 +33,11 @@ linters:
       capital: true
     misspell:
       locale: UK
-      # NO_COLOR and Go's own APIs, such as color.Color, are spelt the US way.
+      # NO_COLOR, Go's own APIs, such as color.Color, and ACP's methods, such as
+      # initialize, are spelt the US way.
       ignore-rules:
         - color
+        - initialize
     nolintlint:
       require-explanation: true
       require-specific: true
