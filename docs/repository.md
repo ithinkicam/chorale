@@ -74,6 +74,8 @@ Dependabot can't update the golangci-lint version in the `Makefile`, the Node ve
 
 `package.json` holds an npm override that keeps `cross-spawn` at `~7.1.2`. OpenSpec 2.1.1 pins `cross-spawn` at exactly 7.0.6, which has a critical advisory, so Dependabot's security update can't move it. Version 7.1.0 fixed that advisory, 7.1.1 fixed a high one, and 7.1.2 fixed a Windows regression in 7.1.1. Dependabot's version updates don't move indirect dependencies, so a later 7.1 patch arrives only through a security update or by hand. Take the override out once an OpenSpec release allows a fixed `cross-spawn` itself.
 
+`npm audit` still reports three high vulnerabilities, and they stay on purpose. All three come from `tar` 7.5.23, which OpenSpec 2.1.1 reaches through its `skills` package. npm counts `tar`, `skills` and OpenSpec as one vulnerable package each, and `tar` itself carries a long list of high advisories about extracting archives. Clearing them needs a major `tar` upgrade underneath OpenSpec, or a step back to OpenSpec 2.0.0, so neither is done. `skills` uses `tar` only to unpack a skill it downloads as an archive. OpenSpec installs its own skills from a folder it writes locally, so in this repo `tar` isn't asked to unpack anything. The advisories clear when an OpenSpec release moves to a fixed `skills` and `tar`. Until then, `npm audit` should report no critical vulnerability and nothing outside `tar`, `skills` and OpenSpec.
+
 ## Auto-merge for Dependabot
 
 `.github/workflows/dependabot-auto-merge.yml` approves Dependabot's pull requests and turns on auto-merge, so they merge on their own once every required check passes. It covers version updates and security updates alike.
