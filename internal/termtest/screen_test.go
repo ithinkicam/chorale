@@ -206,3 +206,18 @@ func TestCursorStyle(t *testing.T) {
 		t.Errorf("ModesLeftOn() = %v after the default style, want no %q", s.ModesLeftOn(), ModeCursorStyle)
 	}
 }
+
+func TestKittyFlagsAreReportedWithoutModifyOtherKeys(t *testing.T) {
+	s := NewScreen(60, 20)
+	write(t, s, "\x1b[>4;2m\x1b[>1u")
+	if got := s.KittyFlags(); got != 1 {
+		t.Fatalf("KittyFlags() = %d after pushing 1, want 1", got)
+	}
+	write(t, s, "\x1b[<u")
+	if got := s.KittyFlags(); got != 0 {
+		t.Errorf("KittyFlags() = %d with the Kitty flags popped and modifyOtherKeys on, want 0", got)
+	}
+	if !s.ModeOn(ModeKeyboardEnhancements) {
+		t.Error("modifyOtherKeys is on, but keyboard enhancements are off")
+	}
+}
