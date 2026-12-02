@@ -16,7 +16,7 @@ Fourth, `@fission-ai/openspec` 2.1.1 lists `cross-spawn` at exactly 7.0.6, which
 
 The goals are to make the written rules match how pull requests are merged, to make Dependabot's auto-merge work without the Workflows permission, and to close the `cross-spawn` alert.
 
-The non-goals: no change to either ruleset or to the required checks. The development tools pinned in `go.mod`'s `tool` block, such as `actionlint`, `govulncheck` and `gotestsum`, and the OpenSpec package keep auto-merging as Go and npm updates. Two of them already have fixture checks that fail if they stop finding what they should, and they run inside the required checks rather than holding permissions of their own, unlike actions.
+The non-goals: no change to either ruleset or to the required checks, and no change to which dependencies are held back. The development tools pinned in `go.mod`'s `tool` block, such as `actionlint`, `govulncheck` and `gotestsum`, and the OpenSpec package keep auto-merging as Go and npm updates. They run inside the required checks rather than holding permissions of their own, unlike actions. `actionlint` and `govulncheck` have fixture checks that fail if they stop finding what they should. `gotestsum` has none, but if it broke, `make test` would fail outright rather than pass quietly.
 
 ## Decisions
 
@@ -24,24 +24,24 @@ The non-goals: no change to either ruleset or to the required checks. The develo
 
 The rule in `AGENTS.md` lists the conditions in `proposal.md`. Each guards against a specific way the bypass could merge something unreviewed:
 
-1. Each review names the commit it reviewed, and the lead merges with `--match-head-commit` set to that commit. Review comments, unlike approvals, don't go stale on a push, so without this a later push could merge unread.
+1. Each review names the commit it reviewed, and the lead merges with `--match-head-commit` set to that commit. `--merge` keeps the branch's commits, which say why each step was taken, and is needed because `gh` asks for a method when none is given. Review comments, unlike approvals, don't go stale on a push, so without this a later push could merge unread.
 2. No unresolved review threads, because the bypass skips the ruleset's own check for them. The lead checks with the `reviewThreads` field of the pull request in the GraphQL API.
-3. The `check` workflow passed on `main` after the lead's previous merge. "Required checks" doesn't require a branch to be up to date, so two pull requests that each pass alone could break `main` together. Checking `main` between merges catches that before a third lands on top.
-4. Each review comment names its reviewer and model and links its full report, so the record on GitHub shows where each review came from, though every comment is posted from Cami's account.
+3. The latest `check` run on `main`'s current head commit passed. "Required checks" doesn't require a branch to be up to date, so two pull requests that each pass alone could break `main` together. Dependabot's merges land on `main` too, and `check.yml` cancels a run when a newer push arrives, so the condition names `main`'s current head rather than the lead's own last merge. While `main` is red, only a pull request that fixes it may merge, so the rule can't block its own way out.
+4. Each review comment holds the findings in full and names its reviewer, model and commit, so the record on GitHub shows where each review came from, though every comment is posted from Cami's account. The team's report folder is on Cami's Mac, so a link to it would be useless on GitHub.
 
-When a pull request touches the workflows, the `Makefile`, `scripts/`, test fixtures, the `tool` block of `go.mod`, `AGENTS.md`, `docs/testing.md` or `docs/repository.md`, the lead's review brief says so and asks the reviewer whether any check is weakened.
+Every review brief asks whether any check or test is weakened. A pull request can weaken a check from many places: the workflows and other files in `.github/`, the `Makefile`, `scripts/`, `.golangci.yml`, `.nvmrc`, `go.mod`, `package.json` and its lockfile, `internal/termtest/`, `e2e/`, test files, golden files, `AGENTS.md` and the documents in `docs/`. So rather than keep a list, the brief names every file the pull request touches outside Chorale's own Go code in `internal/` and `cmd/`.
 
 The alternative was a GitHub App or a bot account that could approve, so that no bypass is used. That adds an account and a credential to look after. The checklist gives the same guarantees an approval would, through the reviews.
 
 ### The auto-merge policy stays inline, and is tested from the workflow file
 
-The `decide` job reads `package-ecosystem` from `fetch-metadata` and allows a merge only for Go modules and npm. The logs of runs 46242350649 and 46242375538 show the values `go_modules` and `github_actions`. The npm value hasn't been seen on a real run, so the allow-list accepts `npm_and_yarn` and `npm`. Any other value waits, so an unknown spelling fails safe. The job's log line prints the ecosystem too.
+The `decide` job reads `package-ecosystem` from `fetch-metadata` and allows a merge only for Go modules and npm. The allow-list is written inside the `run` block, not in the step's `env`, so the fixture check below tests it. The logs of runs 46242350649 and 46242375538 show the values `go_modules` and `github_actions`. The npm value hasn't been seen on a real run, so the allow-list accepts `npm_and_yarn` and `npm`. Any other value waits, so an unknown spelling fails safe. The job's log line prints the ecosystem too.
 
 The policy stays in the workflow's `run` block rather than moving to a script. The `decide` job has no checkout, by design: the auto-merge workflow never checks out the pull request's code. A script would need one, and a default checkout would read the policy from the very pull request it judges.
 
-A new fixture check, `scripts/check-dependabot-policy.sh`, takes the workflow file's path as an argument, extracts the policy step's `run` block, and runs it against cases that must merge and cases that must wait. Taking the path means a changed copy in a scratch directory can show the check fails. `make lint` runs it on the real workflow.
+A new fixture check, `scripts/check-dependabot-policy.sh`, takes the workflow file's path as an argument. With `awk`, it extracts the policy step's `run` block and its `env` block. It reads `HELD_BACK` from the `env` block and asserts that all three held-back names are in it, and asserts that `ECOSYSTEM`, `UPDATE_TYPE` and `DEPENDENCIES` map to the matching outputs of the `metadata` step. Then it runs the `run` block with `bash -e`, as GitHub does, once per case, with `GITHUB_OUTPUT` pointing at a fresh temporary file and the workflow's own `HELD_BACK`. It reads the `merge` value back from that file. Cases that must merge and cases that must wait are listed in the script. Taking the path means a changed copy in a scratch directory can show the check fails. `make lint` runs it on the real workflow. `awk` is used rather than a YAML tool, because nothing else in the repo needs one.
 
-`dependabot/fetch-metadata` stays in `HELD_BACK`. The ecosystem rule already holds it back, but the name keeps it held back even if Actions updates are ever allowed to auto-merge again, so a new version never judges its own update.
+`dependabot/fetch-metadata` stays in `HELD_BACK`, and its updates still wait for Cami rather than the lead. The ecosystem rule already holds it back from auto-merge, but the name keeps it held back even if Actions updates are ever allowed to auto-merge again, so a new version never judges its own update. The two experimental Charm packages stay held back for the same reason as before: they are pinned to pseudo-versions, which `fetch-metadata` calls patches.
 
 ### Auto-merge is turned on before the approval
 
@@ -49,7 +49,7 @@ The `merge` job runs `gh pr merge --auto --squash` first and `gh pr review --app
 
 ### The cross-spawn fix is an npm override
 
-`package.json` gains `"overrides": { "cross-spawn": "~7.1.2" }`, and `npm install` regenerates `package-lock.json`. The 7.1 releases have the same dependencies and Node requirement as 7.0.6, and change only how commands are started on Windows. Version 8 is left out, because it is a breaking release. `docs/repository.md` says, under "Dependabot", that the override comes out once OpenSpec allows a fixed version itself.
+`package.json` gains `"overrides": { "cross-spawn": "~7.1.2" }`, and `npm install --ignore-scripts` regenerates `package-lock.json`, as the `Makefile` installs. The 7.1 releases have the same dependencies and Node requirement as 7.0.6, and change only how commands are started on Windows. Version 8 is left out, because it is a breaking release. The 7.1 releases were published between 2026-11-28 and 2026-11-29, inside the seven-day cooldown, so before this change merges the lead reads the code diff from 7.0.6 to the installed version and runs `npm audit signatures`. Dependabot's version updates don't move indirect dependencies, so a later 7.1 patch arrives only through a security update or by hand. `docs/repository.md` says, under "Dependabot", that the override comes out once OpenSpec allows a fixed version itself.
 
 The alternative was to dismiss the alert as not affecting us, since nothing we build runs on Windows. That leaves a known flaw in the lockfile and needs a judgement every time someone sees it.
 
@@ -57,6 +57,8 @@ The alternative was to dismiss the alert as not affecting us, since nothing we b
 
 A pull request that weakens a check can be merged without Cami seeing it, if both reviewers miss it. The mitigation is the brief's explicit question to the reviewers, and that the reviews and their reports are kept on GitHub and in the team's report folder.
 
-If the token turns out to have Contents, read and write already, the cause is something else. The after-merge follow-up checks the next Dependabot pull request for Go or npm, and if the `merge` job still fails, the lead brings Cami the log rather than guessing further.
+If the token turns out to have Contents, read and write already, the cause is something else. The after-merge follow-up checks the next Dependabot pull request for Go or npm, and if the `merge` job still fails, the lead brings Cami the log rather than guessing further. Whatever permission turns out to be needed, `docs/repository.md` is updated to match.
+
+When Dependabot rebases a pull request whose auto-merge is already on, the push dismisses the approval, and the workflow runs again with auto-merge first. If turning on auto-merge fails when it is already on, the approval would not be given again. Whether it fails is unconfirmed, so the after-merge follow-up tests a rebase.
 
 An Actions update now needs the lead and two reviews. They come once a week at most, grouped, so that's a small cost.
