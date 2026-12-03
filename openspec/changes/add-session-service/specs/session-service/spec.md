@@ -399,7 +399,7 @@ A client SHALL be able to cancel a working or waiting-for-approval turn. The ser
 
 ### Requirement: Supervising the adapter
 
-The service SHALL run the adapter in a process group of its own, and copy the adapter's standard error into the service log. When the adapter exits while its session is not being stopped, the session SHALL fail, with a message saying Claude Code stopped unexpectedly and giving the exit code or signal. Every waiting request SHALL be withdrawn, and the service SHALL NOT restart the adapter by itself.
+The service SHALL run the adapter in a process group of its own, and copy the adapter's standard error into the service log. When the adapter exits while its session is not being stopped, the session SHALL fail, with a message saying Claude Code stopped unexpectedly and giving the exit code or signal. Every waiting request SHALL be withdrawn, the service SHALL stop what is left of the adapter's process group as it does when a session is stopped, and the service SHALL NOT restart the adapter by itself.
 
 #### Scenario: The adapter exits unexpectedly
 
@@ -408,6 +408,13 @@ The service SHALL run the adapter in a process group of its own, and copy the ad
 - **THEN** the client receives a permission withdrawn event for the waiting request, and a state event "failed" saying Claude Code stopped unexpectedly with exit code 3
 - **AND** the service log contains "adapter going down"
 - **AND** no new fake agent is started within 5 seconds
+
+#### Scenario: An unexpected exit stops the adapter's child processes
+
+- **GIVEN** a ready session whose fake agent has started a child process that ignores SIGTERM
+- **WHEN** the fake agent exits with code 3 without being stopped
+- **THEN** the client receives a state event "failed" saying Claude Code stopped unexpectedly with exit code 3
+- **AND** within 10 seconds the child process is no longer running
 
 ### Requirement: The adapter must start in time
 
