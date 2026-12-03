@@ -32,12 +32,14 @@ type Approval struct {
 
 type eventSink interface {
 	Append(Event) (Event, error)
+	Send(Event) Event
 }
 
 type sessionDeps struct {
 	Prompt      func(ctx context.Context, text string) TurnOutcome
 	Cancel      func()
 	StopAdapter func()
+	Log         func(message string)
 }
 
 type answer struct {
@@ -67,6 +69,7 @@ type Session struct {
 	pending     []*pendingRequest
 	resolved    map[string]bool
 	nextRequest int
+	unrecorded  bool
 }
 
 func newSession(id, folder string, events eventSink, deps sessionDeps) *Session {
@@ -85,6 +88,21 @@ func newSession(id, folder string, events eventSink, deps sessionDeps) *Session 
 	defer s.mu.Unlock()
 	s.setState(Event{State: StateStarting})
 	return s
+}
+
+func endedSession(id, folder string, state State, events eventSink) *Session {
+	ctx, end := context.WithCancel(context.Background())
+	end()
+	return &Session{
+		id:       id,
+		folder:   folder,
+		ctx:      ctx,
+		end:      end,
+		events:   events,
+		state:    state,
+		stopped:  make(chan struct{}),
+		resolved: make(map[string]bool),
+	}
 }
 
 // State returns the session's state.
@@ -333,5 +351,26 @@ func (s *Session) setState(e Event) {
 
 func (s *Session) append(e Event) {
 	e.Session = s.id
-	_, _ = s.events.Append(e) // the event log reports a failed transcript write itself
+	if s.unrecorded {
+		s.events.Send(e)
+		return
+	}
+	if _, err := s.events.Append(e); err != nil {
+		s.transcriptFailed(err)
+	}
+}
+
+func (s *Session) transcriptFailed(err error) {
+	s.unrecorded = true
+	message := fmt.Sprintf("The transcript couldn't be written: %v.", err)
+	if s.deps.Log != nil {
+		s.deps.Log(message)
+	}
+	if s.stopping || s.state.final() {
+		return
+	}
+	s.end()
+	s.withdraw()
+	s.setState(Event{State: StateFailed, Message: message})
+	go s.deps.StopAdapter()
 }

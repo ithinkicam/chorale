@@ -109,6 +109,7 @@ func (m *Manager) Start(_ context.Context, folder string) (string, error) {
 		Prompt:      run.prompt,
 		Cancel:      run.cancel,
 		StopAdapter: e.adapter.stop,
+		Log:         func(message string) { m.cfg.Log.Printf("%s: %s", id, message) },
 	})
 	m.sessions[id] = e
 	m.cfg.Log.Printf("%s: starting in %s", id, folder)
@@ -156,7 +157,7 @@ func (m *Manager) run(e *entry, run *acpRun) {
 	client, info, err := acpclient.Connect(startCtx, proc.stdin, proc.stdout, &handler{session: s, log: m.cfg.Log}, s.folder)
 	if err != nil {
 		if errors.Is(startCtx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("Claude Code's adapter did not start within %v", StartTimeout) //nolint:staticcheck // the message starts with the name Claude Code
+			err = fmt.Errorf("Claude Code did not start in time: its adapter took longer than %v to start", StartTimeout) //nolint:staticcheck // the message starts with the name Claude Code
 		}
 		fail(err)
 		return
@@ -164,6 +165,68 @@ func (m *Manager) run(e *entry, run *acpRun) {
 	run.set(client)
 	s.Ready(info.ACPSession, info.AdapterVersion)
 	m.cfg.Log.Printf("%s: ready", s.id)
+}
+
+// Restore lists the sessions in the transcripts of earlier runs, ending any that a run left unfinished.
+func (m *Manager) Restore() {
+	dirs, err := os.ReadDir(filepath.Join(m.cfg.Dir, "sessions"))
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			m.cfg.Log.Printf("the earlier sessions could not be read: %v", err)
+		}
+		return
+	}
+	for _, d := range dirs {
+		if err := m.restore(d.Name()); err != nil {
+			m.cfg.Log.Printf("%s: the transcript could not be read: %v", d.Name(), err)
+		}
+	}
+}
+
+func (m *Manager) restore(id string) error {
+	path := TranscriptPath(m.cfg.Dir, id)
+	sum, err := RecoverTranscript(path, m.cfg.Now)
+	if err != nil {
+		return err
+	}
+	events, err := ReadTranscriptEvents(path)
+	if err != nil {
+		return err
+	}
+	l, err := LoadEventLog(sum.Session, events, m.cfg.Now)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sessions[sum.Session] = &entry{
+		session: endedSession(sum.Session, sum.Folder, sum.State, l),
+		log:     l,
+		adapter: &adapterGroup{},
+		created: sum.Created,
+	}
+	return nil
+}
+
+// Shutdown stops every session that hasn't ended, and closes the transcripts.
+func (m *Manager) Shutdown() {
+	var wg sync.WaitGroup
+	for _, e := range m.entries() {
+		wg.Go(func() {
+			if err := e.session.Stop(); err == nil {
+				m.cfg.Log.Printf("%s: stopped", e.session.id)
+			}
+		})
+	}
+	wg.Wait()
+	for _, e := range m.entries() {
+		if e.transcript == nil {
+			continue
+		}
+		if err := e.transcript.Close(); err != nil {
+			m.cfg.Log.Printf("%s: closing the transcript: %v", e.session.id, err)
+		}
+	}
 }
 
 // List returns every session, newest first.
@@ -405,7 +468,18 @@ func (h *handler) RequestPermission(ctx context.Context, p acpclient.Permission)
 	for _, o := range p.Options {
 		in.Options = append(in.Options, Option{ID: o.ID, Name: o.Name, Kind: o.Kind})
 	}
-	return h.session.RequestPermission(ctx, in)
+	withdrawn, withdraw := context.WithCancel(context.WithoutCancel(ctx))
+	defer withdraw()
+	go func() {
+		select {
+		case <-ctx.Done():
+			if errors.Is(context.Cause(ctx), context.Canceled) {
+				withdraw()
+			}
+		case <-withdrawn.Done():
+		}
+	}()
+	return h.session.RequestPermission(withdrawn, in)
 }
 
 func (h *handler) Skipped(kind string) {

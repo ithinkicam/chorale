@@ -55,23 +55,25 @@ func (g *adapterGroup) start(session, path string, args []string, folder string,
 		return nil, err
 	}
 	cmd.Stdout = stdoutWriter
-	stderr, err := cmd.StderrPipe()
+	stderr, stderrWriter, err := os.Pipe()
 	if err != nil {
 		_ = stdout.Close()       // never used
 		_ = stdoutWriter.Close() // never used
 		return nil, err
 	}
+	cmd.Stderr = stderrWriter
 	err = cmd.Start()
 	_ = stdoutWriter.Close() // the adapter holds its own copy
+	_ = stderrWriter.Close() // the adapter holds its own copy
 	if err != nil {
 		_ = stdout.Close()                                                                // never used
+		_ = stderr.Close()                                                                // never used
 		return nil, fmt.Errorf("Claude Code's adapter %s could not start: %w", path, err) //nolint:staticcheck // the message starts with the name Claude Code
 	}
 	logger.Printf("%s: adapter started as process group %d", session, cmd.Process.Pid)
 	p := &adapterProcess{cmd: cmd, stdin: stdin, stdout: stdout, exited: make(chan struct{})}
-	copied := make(chan struct{})
 	go func() {
-		defer close(copied)
+		defer func() { _ = stderr.Close() }() // read to its end
 		lines := bufio.NewScanner(stderr)
 		lines.Buffer(make([]byte, 64*1024), 1024*1024)
 		for lines.Scan() {
@@ -79,7 +81,6 @@ func (g *adapterGroup) start(session, path string, args []string, folder string,
 		}
 	}()
 	go func() {
-		<-copied
 		err := cmd.Wait()
 		p.mu.Lock()
 		if !errors.As(err, &p.state) {
@@ -136,12 +137,12 @@ func (p *adapterProcess) exitMessage() (string, bool) {
 	case p.stopping:
 		return "", true
 	case p.err != nil:
-		return fmt.Sprintf("Claude Code's adapter ended: %v.", p.err), false
+		return fmt.Sprintf("Claude Code stopped unexpectedly: %v.", p.err), false
 	case p.state == nil:
-		return "Claude Code's adapter exited with status 0.", false
+		return "Claude Code stopped unexpectedly with exit code 0.", false
 	}
 	if status, ok := p.state.Sys().(syscall.WaitStatus); ok && status.Signaled() { //nolint:misspell // Signaled is the standard library's name
-		return fmt.Sprintf("Claude Code's adapter was ended by the signal %v.", status.Signal()), false
+		return fmt.Sprintf("Claude Code stopped unexpectedly on the signal %v.", status.Signal()), false
 	}
-	return fmt.Sprintf("Claude Code's adapter exited with status %d.", p.state.ExitCode()), false
+	return fmt.Sprintf("Claude Code stopped unexpectedly with exit code %d.", p.state.ExitCode()), false
 }

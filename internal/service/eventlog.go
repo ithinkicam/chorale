@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -56,14 +57,48 @@ func (l *EventLog) Append(e Event) (Event, error) {
 			return Event{}, err
 		}
 	}
-	frame := notification(line)
+	l.keep(e, notification(line))
+	return e, nil
+}
+
+// LoadEventLog returns a log holding events, numbered from one, that records nothing more.
+func LoadEventLog(session string, events []Event, now func() time.Time) (*EventLog, error) {
+	l := NewEventLog(session, nil, now)
+	for i, e := range events {
+		if e.Seq != int64(i)+1 {
+			return nil, fmt.Errorf("event %d is numbered %d", i+1, e.Seq)
+		}
+		line, err := json.Marshal(e)
+		if err != nil {
+			return nil, err
+		}
+		l.events = append(l.events, loggedEvent{event: e, frame: notification(line)})
+	}
+	return l, nil
+}
+
+// Send numbers e and sends it to every subscriber without recording it, for when recording has failed.
+func (l *EventLog) Send(e Event) Event {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e.Seq = int64(len(l.events)) + 1
+	e.Session = l.session
+	e.Time = l.now()
+	line, err := json.Marshal(e)
+	if err != nil {
+		return e
+	}
+	l.keep(e, notification(line))
+	return e
+}
+
+func (l *EventLog) keep(e Event, frame []byte) {
 	l.events = append(l.events, loggedEvent{event: e, frame: frame})
 	for o := range l.subs {
 		if !o.PushEvent(frame) {
 			delete(l.subs, o)
 		}
 	}
-	return e, nil
 }
 
 // Subscribe queues response on o, unless it is nil, then every event after the number after, then

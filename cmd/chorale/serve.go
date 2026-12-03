@@ -99,6 +99,7 @@ func serve(cfg serveConfig, stderr io.Writer) error {
 		Env:         os.Environ(),
 		Log:         logger,
 	})
+	manager.Restore()
 	server := api.NewServer(manager, api.Options{Version: version.Version, Log: logger, Adapters: manager.AdapterProcesses})
 
 	signals := make(chan os.Signal, 1)
@@ -115,6 +116,7 @@ func serve(cfg serveConfig, stderr io.Writer) error {
 			_, _ = fmt.Fprintf(stderr, "chorale serve: %v\n", err)
 		}
 	}
+	manager.Shutdown()
 	closeErr := server.Close()
 	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
