@@ -185,7 +185,26 @@ func (m *Manager) run(e *entry, run *acpRun) {
 	run.set(client)
 	s.Ready(info.ACPSession, info.AdapterVersion)
 	m.cfg.Log.Printf("%s: ready", s.id)
+
+	select {
+	case <-client.Done():
+	case <-ctx.Done():
+		return
+	}
+	select {
+	case <-proc.exited:
+		return
+	case <-ctx.Done():
+		return
+	case <-time.After(exitWait):
+	}
+	m.cfg.Log.Printf("%s: %s", s.id, lostConnectionMessage)
+	s.Fail(lostConnectionMessage)
+	e.adapter.stop()
 }
+
+// lostConnectionMessage is how a session fails when its connection to a running adapter closes.
+const lostConnectionMessage = "Chorale lost its connection to Claude Code."
 
 // Restore lists the sessions in the transcripts of earlier runs, ending any that a run left unfinished.
 func (m *Manager) Restore() {
@@ -448,7 +467,7 @@ func newSessionID(now time.Time) (string, error) {
 	return "s-" + now.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b), nil
 }
 
-// exitWait is how long a failed start waits to learn whether the adapter exited.
+// exitWait is how long a failed start or a closed connection waits to learn whether the adapter exited.
 const exitWait = time.Second
 
 // unaskedExit describes the adapter's exit if it exits within exitWait without being asked to.
