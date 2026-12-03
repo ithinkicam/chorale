@@ -716,3 +716,40 @@ func TestRequestsWhileStoppingAreRefusedNamingTheState(t *testing.T) {
 		t.Errorf("%d approvals wait, want none", got)
 	}
 }
+
+func TestTheAdapterIsToldToCancelBeforeWaitingRequestsAreCancelled(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	request, result := h.askPermission("call_1")
+	inGap, release := make(chan struct{}), make(chan struct{})
+	h.s.deps.Cancel = func() {
+		close(inGap)
+		<-release
+	}
+	cancelled := make(chan error, 1)
+	go func() { cancelled <- h.s.Cancel() }()
+
+	select {
+	case <-inGap:
+	case <-time.After(waitLimit):
+		t.Fatal("the adapter was never told to cancel")
+	}
+	if got := h.s.Approvals(); len(got) != 1 || got[0].Request != request {
+		t.Errorf("while the adapter is told to cancel the waiting requests are %+v, want %s still listed", got, request)
+	}
+	for _, e := range h.sink.all() {
+		if e.Kind == KindPermissionCancelled {
+			t.Errorf("the request was cancelled before the adapter was told to cancel: %+v", e)
+		}
+	}
+	assertCode(t, h.s.Answer(request, "allow"), CodeRequestDone, request)
+	close(release)
+
+	if r := waitResult(t, result); !r.cancelled {
+		t.Errorf("the waiting request was resolved with %+v, want cancelled", r)
+	}
+	if err := <-cancelled; err != nil {
+		t.Errorf("Cancel returned %v, want no error", err)
+	}
+	h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+}
