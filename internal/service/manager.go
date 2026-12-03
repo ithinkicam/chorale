@@ -150,6 +150,7 @@ func (m *Manager) run(e *entry, run *acpRun) {
 		}
 		m.cfg.Log.Printf("%s: %s", s.id, message)
 		s.Exited(message)
+		proc.endRest()
 	}()
 
 	startCtx, cancel := context.WithTimeout(ctx, StartTimeout)

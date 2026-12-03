@@ -129,6 +129,23 @@ func (g *adapterGroup) stop() {
 	<-p.exited
 }
 
+// endRest stops what is left of an exited adapter's process group, with SIGKILL if SIGTERM
+// hasn't emptied it within StopGrace.
+func (p *adapterProcess) endRest() {
+	pgid := p.cmd.Process.Pid
+	if syscall.Kill(-pgid, syscall.SIGTERM) != nil {
+		return
+	}
+	deadline := time.Now().Add(StopGrace)
+	for time.Now().Before(deadline) {
+		if syscall.Kill(-pgid, 0) != nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	_ = syscall.Kill(-pgid, syscall.SIGKILL) // the group may have emptied since
+}
+
 // exitMessage describes how the adapter ended, and reports whether the service asked it to.
 func (p *adapterProcess) exitMessage() (string, bool) {
 	p.mu.Lock()
