@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -336,21 +337,34 @@ func TestShutdownWaitsForAClaudeCheckToBeStopped(t *testing.T) {
 		t.Fatalf("writing .claude.json: %v", err)
 	}
 	pidFile := filepath.Join(home, "claude.pid")
+	holderFile := filepath.Join(home, "holder.pid")
 	claude := filepath.Join(home, "claude")
-	if err := os.WriteFile(claude, []byte("#!/bin/sh\necho $$ > '"+pidFile+"'\nsleep 30\n"), 0o700); err != nil {
+	script := "#!/bin/sh\n" +
+		"perl -e 'setpgrp(0, 0); open(my $f, \">\", $ARGV[0]) or die; print $f $$; close($f); sleep 30' '" + holderFile + "' &\n" +
+		"echo $$ > '" + pidFile + "'\nsleep 30\n"
+	if err := os.WriteFile(claude, []byte(script), 0o700); err != nil {
 		t.Fatalf("writing the slow claude: %v", err)
 	}
-	m := NewManager(Config{Dir: filepath.Join(home, "service"), Home: home, Adapter: filepath.Join(home, "missing"), Claude: claude})
-	if _, err := m.Start(context.Background(), folder); err != nil {
+	var logged lockedBuffer
+	m := NewManager(Config{Dir: filepath.Join(home, "service"), Home: home, Adapter: filepath.Join(home, "missing"), Claude: claude, Log: log.New(&logged, "", 0)})
+	id, err := m.Start(context.Background(), folder)
+	if err != nil {
 		t.Fatalf("Start returned %v, want no error", err)
 	}
 	check := readPID(t, pidFile)
-	t.Cleanup(func() { _ = syscall.Kill(check, syscall.SIGKILL) }) // the test's own leftover
+	holder := readPID(t, holderFile)
+	t.Cleanup(func() {
+		_ = syscall.Kill(check, syscall.SIGKILL)  // the test's own leftover
+		_ = syscall.Kill(holder, syscall.SIGKILL) // the process keeping the check's output open
+	})
 
 	m.Shutdown()
 
 	if syscall.Kill(check, 0) == nil {
 		t.Errorf("Shutdown returned while the claude check, process %d, was still there", check)
+	}
+	if want := id + ": failed:"; !strings.Contains(logged.String(), want) {
+		t.Errorf("Shutdown returned before the session's start ended: the log has no %q line, only %q", want, logged.String())
 	}
 }
 
@@ -359,17 +373,38 @@ func TestSessionsAreListedNewestFirstWithTiesByIdentifier(t *testing.T) {
 	stopped := eventLine(t, Event{Seq: 1, Kind: KindState, State: StateStopped})
 	earlier := fixedClock().Add(-time.Hour)
 	writeTranscriptAt(t, dir, "s-b", earlier, stopped)
-	writeTranscriptAt(t, dir, "s-c", fixedClock(), stopped)
-	writeTranscriptAt(t, dir, "s-a", fixedClock(), stopped)
+	for _, id := range []string{"s-g", "s-c", "s-f", "s-a", "s-e", "s-d"} {
+		writeTranscriptAt(t, dir, id, fixedClock(), stopped)
+	}
 	m := NewManager(Config{Dir: dir, Now: fixedClock})
 	m.Restore()
 
-	var got []string
-	for _, info := range m.List() {
-		got = append(got, info.Session)
-	}
+	want := []string{"s-a", "s-c", "s-d", "s-e", "s-f", "s-g", "s-b"}
 
-	if want := []string{"s-a", "s-c", "s-b"}; !slices.Equal(got, want) {
-		t.Errorf("the sessions are listed as %v, want %v", got, want)
+	for range 50 {
+		var got []string
+		for _, info := range m.List() {
+			got = append(got, info.Session)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("the sessions are listed as %v, want %v", got, want)
+		}
 	}
+}
+
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }

@@ -206,7 +206,9 @@ When the adapter exits or the session is stopped, each waiting request is resolv
 
 The adapter starts in a new process group, with `Setpgid`, so stopping it reaches every process it started, such as the Claude CLI and the commands Claude runs. Stopping sends SIGTERM to the group, waits up to 5 seconds, then sends SIGKILL to the group. Petal's `internal/processgroup` takes the same approach. Chorale writes its own, a few lines, rather than copying it.
 
-A goroutine waits on the adapter's exit. If the exit wasn't asked for, the session fails with the exit code or signal in the message. The adapter's standard error goes line by line into the service log, prefixed with the session identifier. Its standard output carries ACP and nothing else.
+A goroutine waits on the adapter's exit. If the exit wasn't asked for, the session fails with the exit code or signal in the message.
+
+Once the session is ready, the goroutine that started it waits for the ACP connection to close. When it closes, the goroutine waits up to a second for the adapter to exit, and leaves the final state to the exit watcher if it does, or to a stop already under way. Otherwise the session fails with "Chorale lost its connection to Claude Code." and the adapter's process group is stopped. So an adapter that closes its output and exits more than a second later fails with that message, not with its exit code. The adapter's standard error goes line by line into the service log, prefixed with the session identifier. Its standard output carries ACP and nothing else.
 
 The process group's identifier is recorded in the service log when the adapter starts. If the service itself is killed, the adapter may outlive it. Whether it does, and whether the next start should stop it, is unconfirmed; this change only logs the identifier, so a person can find and stop the group.
 

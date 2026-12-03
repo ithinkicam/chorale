@@ -512,6 +512,7 @@ func TestTheAdapterClosesItsOutputAndKeepsRunning(t *testing.T) {
 	request := waitForKind(t, c, service.KindPermissionRequest)
 
 	var events []service.Event
+	var closed time.Time
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		e, err := c.Next(ctx)
@@ -520,16 +521,18 @@ func TestTheAdapterClosesItsOutputAndKeepsRunning(t *testing.T) {
 			t.Fatalf("after %v, no event came for 10 seconds, and the session is listed as %+v", describe(events), listSessions(t, c))
 		}
 		events = append(events, e)
+		if e.Kind == service.KindPermissionWithdrawn && closed.IsZero() {
+			closed = time.Now()
+		}
 		if e.Kind == service.KindState && (e.State == service.StateFailed || e.State == service.StateReady) {
 			break
 		}
 	}
-	start := time.Now()
 
 	assertEvents(t, events, "state waiting for approval", "permission_withdrawn ", "state failed")
 	if w := events[1]; w.Request != request.Request {
 		t.Errorf("the withdrawn event names %s, want %s", w.Request, request.Request)
 	}
 	assertFailedSaying(t, events[len(events)-1], "Chorale lost its connection to Claude Code.")
-	waitGone(t, 10*time.Second-time.Since(start), agent)
+	waitGone(t, 10*time.Second-time.Since(closed), agent)
 }
