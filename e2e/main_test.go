@@ -11,7 +11,7 @@ import (
 
 const testVersion = "0.0.0-test"
 
-var chorale, choraleDev, fakeClaude string
+var chorale, choraleDev, fakeClaude, fakeAgent string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -36,6 +36,11 @@ func run(m *testing.M) int {
 		return 1
 	}
 	if err := termtest.BuildBinary("github.com/ithinkicam/chorale/internal/fakeclaude", fakeClaude, ""); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fakeAgent = filepath.Join(dir, "fakeagent")
+	if err := termtest.BuildBinary("github.com/ithinkicam/chorale/internal/fakeagent/cmd/fakeagent", fakeAgent, ""); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
