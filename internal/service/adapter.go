@@ -111,6 +111,22 @@ func (g *adapterGroup) pid() int {
 	}
 }
 
+// waitEnded waits up to limit for a started adapter's process group to end, and reports whether it did.
+func (g *adapterGroup) waitEnded(limit time.Duration) bool {
+	g.mu.Lock()
+	p := g.proc
+	g.mu.Unlock()
+	if p == nil {
+		return true
+	}
+	select {
+	case <-p.ended:
+		return true
+	case <-time.After(limit):
+		return false
+	}
+}
+
 // stop ends the adapter's process group, with SIGKILL if SIGTERM hasn't ended it within StopGrace.
 func (g *adapterGroup) stop() {
 	g.mu.Lock()
@@ -128,7 +144,7 @@ func (g *adapterGroup) stop() {
 }
 
 // endGroup sends SIGTERM to the adapter's process group, and SIGKILL if the adapter hasn't
-// exited and the group emptied within StopGrace.
+// exited and the group emptied within StopGrace, then waits up to killWait for it to empty.
 func (p *adapterProcess) endGroup() {
 	defer p.endOnce.Do(func() { close(p.ended) })
 	pgid := p.cmd.Process.Pid
@@ -147,7 +163,13 @@ func (p *adapterProcess) endGroup() {
 		time.Sleep(50 * time.Millisecond)
 	}
 	_ = syscall.Kill(-pgid, syscall.SIGKILL) // the group may have emptied since
+	for deadline := time.Now().Add(killWait); syscall.Kill(-pgid, 0) == nil && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
 }
+
+// killWait is how long endGroup waits for the group to empty after SIGKILL.
+const killWait = time.Second
 
 // logLines calls logLine with each line of r, cutting a line longer than maxLogLine short,
 // until r ends or fails.

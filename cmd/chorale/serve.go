@@ -116,11 +116,12 @@ func serveUntilStopped(server *api.Server, ln *net.UnixListener, manager *servic
 	serveErr := waitToStop(signals, served, logger)
 	manager.Shutdown()
 	closeErr := server.Close()
+	var removeErr error
 	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		removeErr = err
 	}
 	logger.Printf("service stopped")
-	return errors.Join(serveErr, closeErr)
+	return errors.Join(serveErr, closeErr, removeErr)
 }
 
 // waitToStop waits for a signal or for the server to stop serving, and returns the server's error.

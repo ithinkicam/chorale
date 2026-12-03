@@ -226,7 +226,8 @@ func (m *Manager) restore(id string) error {
 	return nil
 }
 
-// Shutdown refuses new sessions from then on, stops every session that hasn't ended, and closes the transcripts.
+// Shutdown refuses new sessions from then on, stops every session that hasn't ended, waits for
+// every adapter's process group to end, and closes the transcripts.
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
 	m.closing = true
@@ -236,6 +237,14 @@ func (m *Manager) Shutdown() {
 		wg.Go(func() {
 			if err := e.session.Stop(); err == nil {
 				m.cfg.Log.Printf("%s: stopped", e.session.id)
+			}
+		})
+	}
+	wg.Wait()
+	for _, e := range m.entries() {
+		wg.Go(func() {
+			if !e.adapter.waitEnded(StopGrace + killWait + time.Second) {
+				m.cfg.Log.Printf("%s: the adapter's process group did not end in time", e.session.id)
 			}
 		})
 	}
@@ -316,7 +325,7 @@ func (m *Manager) Subscribe(o *Outbox, session string, after int64, response []b
 	if err != nil {
 		return fmt.Errorf("the transcript of %s could not be read: %w", session, err)
 	}
-	past.Subscribe(o, after, response)
+	past.Replay(o, after, response)
 	return nil
 }
 

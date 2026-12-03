@@ -51,6 +51,9 @@ func checkUser(peer, own int) error {
 // fromAdapter reports whether pid descends from one of adapters or is in one of their process groups,
 // which are numbered after the adapters themselves.
 func fromAdapter(pid int, adapters []int, parent, group func(int) (int, error)) (bool, error) {
+	if pid < 1 {
+		return false, fmt.Errorf("the process identifier %d names no process", pid)
+	}
 	descends, err := descendsFrom(pid, adapters, parent)
 	if err != nil || descends || len(adapters) == 0 {
 		return descends, err

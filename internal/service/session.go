@@ -71,6 +71,10 @@ type Session struct {
 	resolved    map[string]bool
 	nextRequest int
 	unrecorded  bool
+	// turn counts the turns started, so a cancel can tell whether its turn has ended.
+	turn int
+	// failing is the message Fail gives, kept if a write fails while it withdraws requests.
+	failing string
 }
 
 func newSession(id, folder string, events eventSink, deps sessionDeps) *Session {
@@ -135,6 +139,7 @@ func (s *Session) Fail(message string) {
 	if s.state.final() || s.stopping {
 		return
 	}
+	s.failing = message
 	s.end()
 	s.withdraw()
 	s.setState(Event{State: StateFailed, Message: message})
@@ -163,6 +168,7 @@ func (s *Session) Prompt(text string) error {
 	if s.state.final() {
 		return wrongState(s.state)
 	}
+	s.turn++
 	go func() { s.endTurn(s.deps.Prompt(s.ctx, text)) }()
 	return nil
 }
@@ -204,11 +210,12 @@ func (s *Session) Cancel() error {
 		return nil
 	}
 	s.cancelling = true
+	turn := s.turn
 	s.mu.Unlock()
 	s.deps.Cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.cancelling {
+	if !s.cancelling || s.turn != turn {
 		return nil
 	}
 	s.resolveAll(answer{cancelled: true}, KindPermissionCancelled)
@@ -397,6 +404,9 @@ func (s *Session) transcriptFailed(err error) {
 	}
 	if s.stopping || s.state.final() {
 		return
+	}
+	if s.failing != "" {
+		message = s.failing
 	}
 	s.end()
 	s.withdraw()

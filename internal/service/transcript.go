@@ -38,9 +38,10 @@ type transcriptFile interface {
 
 // Transcript writes a session's events to its transcript file.
 type Transcript struct {
-	mu     sync.Mutex
-	file   transcriptFile
-	closed bool
+	mu       sync.Mutex
+	file     transcriptFile
+	closed   bool
+	closeErr error
 }
 
 var errTranscriptClosed = errors.New("the transcript is closed")
@@ -82,7 +83,8 @@ func CreateTranscript(serviceDir string, h Header) (*Transcript, error) {
 }
 
 // Record writes one event's line with a single write, and syncs the file after a state or turn end.
-// It closes the file after a failed write, or once the session has stopped or failed.
+// It closes the file after a failed write, or once the session has stopped or failed, when Close
+// reports any error from closing it.
 func (t *Transcript) Record(e Event, line []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -103,7 +105,7 @@ func (t *Transcript) Record(e Event, line []byte) error {
 		return err
 	}
 	if e.Kind == KindState && e.State.final() {
-		return t.close()
+		t.closeErr = t.close()
 	}
 	return nil
 }
@@ -112,7 +114,12 @@ func (t *Transcript) Record(e Event, line []byte) error {
 func (t *Transcript) Close() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.close()
+	if err := t.close(); err != nil {
+		return err
+	}
+	err := t.closeErr
+	t.closeErr = nil
+	return err
 }
 
 func (t *Transcript) close() error {

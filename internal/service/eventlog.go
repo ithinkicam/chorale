@@ -124,6 +124,21 @@ func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 	}
 }
 
+// Replay queues response on o, unless it is nil, then every event after the number after,
+// without subscribing o to later events.
+func (l *EventLog) Replay(o *Outbox, after int64, response []byte) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if response != nil {
+		o.PushResponse(response)
+	}
+	for _, le := range l.events[min(max(after, 0), int64(len(l.events))):] {
+		if !o.push(queued{frame: le.frame}) {
+			return
+		}
+	}
+}
+
 func (l *EventLog) dropWhenClosed(o *Outbox) {
 	<-o.Done()
 	l.mu.Lock()
