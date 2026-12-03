@@ -5,10 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -218,5 +222,71 @@ func TestAFileAmongTheSessionsIsSkippedOnRestart(t *testing.T) {
 	}
 	if got := m.List(); len(got) != 1 {
 		t.Errorf("the manager lists %+v, want s-past alone", got)
+	}
+}
+
+func TestSubscribingToAPastSessionHoldsNothingAfterItsReplay(t *testing.T) {
+	dir := t.TempDir()
+	writePastTranscript(t, dir,
+		eventLine(t, Event{Seq: 1, Kind: KindState, State: StateStarting}),
+		eventLine(t, Event{Seq: 2, Kind: KindState, State: StateStopped}),
+	)
+	m := NewManager(Config{Dir: dir, Now: fixedClock})
+	m.Restore()
+	o := NewOutbox()
+	t.Cleanup(o.Close)
+	before := runtime.NumGoroutine()
+
+	for range 20 {
+		if err := m.Subscribe(o, "s-past", 0, nil); err != nil {
+			t.Fatalf("Subscribe returned %v, want no error", err)
+		}
+	}
+
+	if grew := runtime.NumGoroutine() - before; grew >= 5 {
+		t.Errorf("20 subscriptions to a past session left %d more goroutines running, want none", grew)
+	}
+}
+
+func TestShutdownWaitsForAFailedSessionsProcessGroupToEnd(t *testing.T) {
+	dir := t.TempDir()
+	childFile := filepath.Join(dir, "child.pid")
+	g := &adapterGroup{}
+	script := `(trap '' TERM; sleep 30) & echo $! > '` + childFile + `'; exit 3`
+	p, err := g.start("s-1", "/bin/sh", []string{"-c", script}, dir, nil, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("start returned %v, want no error", err)
+	}
+	_ = p.stdin.Close() // the adapter reads nothing here
+	go func() { _, _ = io.Copy(io.Discard, p.stdout) }()
+	<-p.exited
+	child := readPID(t, childFile)
+	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) }) // the test's own leftover
+	go p.endGroup()
+	m := NewManager(Config{Dir: dir, Now: fixedClock})
+	l := NewEventLog("s-1", nil, fixedClock)
+	m.sessions["s-1"] = &entry{session: endedSession("s-1", dir, StateFailed, l), log: l, adapter: g}
+
+	m.Shutdown()
+
+	if syscall.Kill(child, 0) == nil {
+		t.Errorf("Shutdown returned while process %d of the failed session's group still ran", child)
+	}
+}
+
+func readPID(t *testing.T, path string) int {
+	t.Helper()
+	deadline := time.Now().Add(waitLimit)
+	for {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+				return pid
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no process identifier in %s", path)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

@@ -164,3 +164,19 @@ func TestTheGroupCheckFailsWhenTheGroupCantBeRead(t *testing.T) {
 		t.Error("fromAdapter returned no error for an unreadable process group, want one")
 	}
 }
+
+func TestAPeerWithNoProcessIdentifierIsNotAskedForItsGroup(t *testing.T) {
+	asked := false
+	group := func(int) (int, error) {
+		asked = true
+		return 100, nil
+	}
+	parent := func(int) (int, error) { return 1, nil }
+
+	if _, err := fromAdapter(0, []int{100}, parent, group); err == nil {
+		t.Error("fromAdapter(0) returned no error, want one saying the process can't be traced")
+	}
+	if asked {
+		t.Error("fromAdapter(0) read a process group, want none read for process 0")
+	}
+}

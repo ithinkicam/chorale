@@ -467,3 +467,33 @@ func TestATranscriptIsClosedOnceAWriteFails(t *testing.T) {
 		t.Errorf("the file was closed %d times after a failed write, want once", file.closes)
 	}
 }
+
+type unclosableFile struct {
+	countingFile
+}
+
+func (u *unclosableFile) Close() error {
+	u.closes++
+	return errors.New("input/output error")
+}
+
+func TestAFinalStateIsRecordedThoughItsFileFailsToClose(t *testing.T) {
+	tr, _ := newTranscript(t)
+	file := &unclosableFile{}
+	tr.file = file
+	e := Event{Seq: 1, Kind: KindState, State: StateStopped}
+	line, err := json.Marshal(e)
+	if err != nil {
+		t.Fatalf("encoding %+v: %v", e, err)
+	}
+
+	if err := tr.Record(e, line); err != nil {
+		t.Errorf("Record returned %v, want no error, because the state was written and synced", err)
+	}
+	if err := tr.Close(); err == nil || !strings.Contains(err.Error(), "input/output error") {
+		t.Errorf("Close returned %v, want the close's error", err)
+	}
+	if file.closes != 1 {
+		t.Errorf("the file was closed %d times, want once", file.closes)
+	}
+}

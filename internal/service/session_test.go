@@ -1020,3 +1020,69 @@ func TestAPromptWhoseWorkingStateCantBeWrittenIsNotSent(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+func TestACancelFromAnEarlierTurnLeavesTheNextTurnsCancelToIt(t *testing.T) {
+	agent := newFakeAgent()
+	deps := agent.deps()
+	calls := 0
+	var later func()
+	secondSent := make(chan struct{})
+	release := make(chan struct{})
+	deps.Cancel = func() {
+		calls++
+		if calls == 1 {
+			later()
+			return
+		}
+		close(secondSent)
+		<-release
+	}
+	h := &harness{t: t, sink: &recordingSink{}, agent: agent}
+	h.s = newSession("s-1", "/work/project", h.sink, deps)
+	t.Cleanup(h.releaseStop)
+	t.Cleanup(func() { close(agent.quit) })
+	h.working()
+
+	secondDone := make(chan struct{})
+	later = func() {
+		h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+		if err := h.s.Prompt("again"); err != nil {
+			t.Errorf("the next Prompt returned %v, want no error", err)
+		}
+		h.waitPrompt()
+		h.askPermission("call_2")
+		go func() {
+			defer close(secondDone)
+			_ = h.s.Cancel()
+		}()
+		<-secondSent
+	}
+
+	if err := h.s.Cancel(); err != nil {
+		t.Fatalf("Cancel returned %v, want no error", err)
+	}
+
+	if got := h.s.Approvals(); len(got) != 1 {
+		t.Errorf("before the next turn's cancel reached the adapter, the waiting requests are %+v, want the next turn's one", got)
+	}
+	close(release)
+	<-secondDone
+	if got := h.s.Approvals(); len(got) != 0 {
+		t.Errorf("after the next turn's cancel, the waiting requests are %+v, want none", got)
+	}
+}
+
+func TestAFailedWriteWhileFailingKeepsTheFailuresOwnMessage(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.askPermission("call_1")
+	h.sink.failOn(isKind(KindPermissionWithdrawn), errors.New("no space left on device"))
+
+	h.s.Fail("Claude Code stopped unexpectedly with exit code 3.")
+
+	events := h.sink.all()
+	last := events[len(events)-1]
+	if last.Kind != KindState || last.State != StateFailed || last.Message != "Claude Code stopped unexpectedly with exit code 3." {
+		t.Errorf("the last event is %+v, want failed saying Claude Code stopped unexpectedly with exit code 3.", last)
+	}
+}

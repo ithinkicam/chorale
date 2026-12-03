@@ -79,3 +79,30 @@ func TestAServiceWhoseServerFailsStopsWithItsError(t *testing.T) {
 		t.Errorf("serveUntilStopped returned %v, want the server's error", err)
 	}
 }
+
+func TestAServiceThatCantRemoveItsSocketKeepsTheServersError(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "serve-")
+	if err != nil {
+		t.Fatalf("creating a folder short enough for a socket: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) }) // a temporary folder of the test's own
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: filepath.Join(dir, "serve.sock"), Net: "unix"})
+	if err != nil {
+		t.Fatalf("listening: %v", err)
+	}
+	if err := ln.Close(); err != nil {
+		t.Fatalf("closing the listener: %v", err)
+	}
+	stuck := filepath.Join(dir, "stuck")
+	if err := os.MkdirAll(filepath.Join(stuck, "inside"), 0o700); err != nil {
+		t.Fatalf("creating a folder that can't be removed: %v", err)
+	}
+	manager := service.NewManager(service.Config{Dir: dir})
+	server := api.NewServer(manager, api.Options{})
+
+	err = serveUntilStopped(server, ln, manager, stuck, make(chan os.Signal), log.New(io.Discard, "", 0))
+
+	if err == nil || !strings.Contains(err.Error(), "closed") || !strings.Contains(err.Error(), "stuck") {
+		t.Errorf("serveUntilStopped returned %v, want both the server's error and the socket's", err)
+	}
+}
