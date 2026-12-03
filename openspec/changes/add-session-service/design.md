@@ -200,7 +200,7 @@ When the adapter exits or the session is stopped, each waiting request is resolv
 
 ### Supervising the adapter
 
-The adapter starts in a new process group, with `Setpgid`, so stopping it reaches every process it started, such as the Claude CLI and the commands Claude runs. Stopping sends SIGTERM to the group, waits up to 5 seconds, then sends SIGKILL to the group. Petal's `internal/processgroup` does the same, and Chorale adapts it, keeping its MIT licence notice in the file.
+The adapter starts in a new process group, with `Setpgid`, so stopping it reaches every process it started, such as the Claude CLI and the commands Claude runs. Stopping sends SIGTERM to the group, waits up to 5 seconds, then sends SIGKILL to the group. Petal's `internal/processgroup` takes the same approach. Chorale writes its own, a few lines, rather than copying it.
 
 A goroutine waits on the adapter's exit. If the exit wasn't asked for, the session fails with the exit code or signal in the message. The adapter's standard error goes line by line into the service log, prefixed with the session identifier. Its standard output carries ACP and nothing else.
 
@@ -260,7 +260,7 @@ The fake `claude` is a small Go program in `internal/fakeclaude`, built once per
 
 ### Code from Petal
 
-Petal is MIT licensed. This change adapts its process group handling, and follows the shape of its permission flow without copying code. Any file that adapts Petal's code keeps Petal's copyright and licence notice at the top, and the commit says which file it came from.
+Petal is MIT licensed. This change follows the shape of its process group handling and its permission flow, without copying code. If a later change copies Petal's code, that file keeps Petal's copyright and licence notice at the top, and the commit says which file it came from.
 
 ## Risks / Trade-offs
 
