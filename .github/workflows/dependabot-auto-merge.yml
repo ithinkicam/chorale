@@ -1,8 +1,11 @@
-# Approves and auto-merges Dependabot's patch and minor updates once every
-# required check passes. Majors, unknown update types and the dependencies
-# named in HELD_BACK wait for Cami. The token lives only in the merge job,
-# which runs no actions, so no third-party code shares a runner with it.
-# See docs/repository.md.
+# Auto-merges Dependabot's patch and minor updates for Go modules and npm
+# once every required check passes. Other ecosystems, GitHub Actions among
+# them, are held back, so the token never needs the Workflows permission.
+# Majors, unknown update types and the dependencies named in HELD_BACK wait
+# for Cami. The merge job turns on auto-merge before it approves, so a
+# failure leaves no approval behind. The token lives only in that job, which
+# runs no actions, so no third-party code shares a runner with it.
+# scripts/check-dependabot-policy.sh tests the policy. See docs/repository.md.
 name: dependabot-auto-merge
 
 on:
@@ -27,6 +30,7 @@ jobs:
       - id: policy
         name: Apply the auto-merge policy
         env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCIES: ${{ steps.metadata.outputs.dependency-names }}
           HELD_BACK: >-
@@ -38,6 +42,10 @@ jobs:
           case "$UPDATE_TYPE" in
             version-update:semver-patch|version-update:semver-minor) merge=true ;;
           esac
+          case "$ECOSYSTEM" in
+            go_modules|npm_and_yarn|npm) ;;
+            *) merge=false ;;
+          esac
           if [[ -z "$DEPENDENCIES" ]]; then merge=false; fi
           IFS=', ' read -r -a names <<< "$DEPENDENCIES"
           for name in "${names[@]}"; do
@@ -45,7 +53,7 @@ jobs:
               if [[ "$name" == "$held" ]]; then merge=false; fi
             done
           done
-          echo "Update type '$UPDATE_TYPE', dependencies '$DEPENDENCIES': merge=$merge"
+          echo "Ecosystem '$ECOSYSTEM', update type '$UPDATE_TYPE', dependencies '$DEPENDENCIES': merge=$merge"
           echo "merge=$merge" >> "$GITHUB_OUTPUT"
 
   merge:
@@ -58,8 +66,8 @@ jobs:
       GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
       PR_URL: ${{ github.event.pull_request.html_url }}
     steps:
-      - name: Approve
-        run: gh pr review --approve "$PR_URL"
-
       - name: Turn on auto-merge
         run: gh pr merge --auto --squash "$PR_URL"
+
+      - name: Approve
+        run: gh pr review --approve "$PR_URL"
