@@ -80,18 +80,23 @@ Dependabot can't update the golangci-lint version in the `Makefile`, the Node ve
 
 `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for Dependabot's patch and minor updates to Go modules and npm, then approves them, so they merge on their own once every required check passes. The rest wait. It covers version updates and security updates alike.
 
-Its `decide` job reads the update with `dependabot/fetch-metadata` and allows a merge only when all of these hold:
+Its `decide` job reads the update with `dependabot/fetch-metadata`, lists the update's changed files, and allows a merge only when all of these hold:
 
 1. The update is for Go modules or npm. The allow-list in the policy's `run` block accepts `go_modules`, `npm_and_yarn` and `npm`, because the npm value hasn't been seen on a real run. Any other value waits, so an unknown spelling fails safe.
 2. The update is a patch or a minor update. A major update, or an update whose size can't be told, waits.
 3. It names at least one dependency.
 4. None of its dependencies is held back.
+5. It changes no file in a held-back folder, and its changed files could be read in full.
 
 GitHub Actions updates are held back from auto-merge, and so is any ecosystem added later, because updates to actions change workflow files. That way the token never needs the Workflows permission. The lead merges an Actions patch or minor update by hand, under the same rule as our own pull requests, with the reviewers reading its release notes. A major Actions update waits for Cami.
 
-`scripts/check-dependabot-policy.sh`, run by `make lint`, runs the policy from the workflow file against updates that must merge and updates that must wait. It also checks the step's inputs and the order of the `merge` job's steps.
+`scripts/check-dependabot-policy.sh`, run by `make lint`, runs the policy from the workflow file against updates that must merge and updates that must wait. It also checks the step's inputs and the order of the `merge` job's steps. Before the policy, it runs the `files` step against a stand-in `gh`, and it checks the `decide` job's permissions.
 
-Three dependencies are held back, and each comes in a pull request of its own. The first two are Charm's experimental packages, `github.com/charmbracelet/x/exp/teatest/v2` and `github.com/charmbracelet/x/exp/golden`. They are pinned to pseudo-versions, and `fetch-metadata` calls any change between two pseudo-versions a patch. The third is `dependabot/fetch-metadata` itself, so that a new version of it never judges its own update. The ecosystem rule already holds it back, as an action, but it stays in `HELD_BACK` so that it stays held back even if Actions updates are ever allowed to auto-merge again.
+Five dependencies are held back, and so is every update that changes a file in the adapter's folder, `adapters/claude-agent-acp/`. The two Charm packages, `dependabot/fetch-metadata` and the ACP library each come in a pull request of their own, through the groups' exclude patterns, and the adapter's folder gets its Dependabot entry from the `add-session-service` change. The first two are Charm's experimental packages, `github.com/charmbracelet/x/exp/teatest/v2` and `github.com/charmbracelet/x/exp/golden`. They are pinned to pseudo-versions, and `fetch-metadata` calls any change between two pseudo-versions a patch. The third is `dependabot/fetch-metadata` itself, so that a new version of it never judges its own update. The ecosystem rule already holds it back, as an action, but it stays in `HELD_BACK` so that it stays held back even if Actions updates are ever allowed to auto-merge again.
+
+The other two are the Agent Client Protocol dependencies: the adapter `@agentclientprotocol/claude-agent-acp`, an npm package, and the Go library `github.com/coder/acp-go-sdk`. Both are below version 1, so their minor updates can break. The fake agent in the tests shares the ACP library with the client, so a change to the library's wire format still passes `make check`, and only the real adapter tests it. A security update deep in the adapter's lockfile names the package it moves, not the adapter, which is why the whole folder waits and not only the adapter's name.
+
+The `decide` job lists the pull request's changed files through the GitHub API with its own token, which is why the job has `pull-requests: read`. Any path under `adapters/claude-agent-acp/` makes the update wait, whatever its branch is called. So does a list that can't be read in full or comes back empty. `HELD_BACK` matches whole names, so a new major path of a held-back Go module, such as `github.com/coder/acp-go-sdk/v2`, needs its own `HELD_BACK` entry and its own exclude pattern.
 
 When `decide` allows it, the `merge` job turns on auto-merge, then approves the pull request. Auto-merge waits for an approval anyway, so the order doesn't change what merges. But if turning on auto-merge fails, no approval is left behind on a pull request someone might later merge by hand. It runs no actions, only the `gh` command, so no third-party code ever shares a runner with the token it uses.
 
@@ -123,6 +128,8 @@ If the token is revoked or stops working, the `merge` job fails, and Dependabot'
 
 ## Updates that wait for Cami
 
-Major updates, including major GitHub Actions updates, wait for Cami. So do updates to the three held-back dependencies: `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden` and `dependabot/fetch-metadata`. She isn't asked to review the code. An agent reads the release notes, runs `make check` on the pull request's branch, and gives her a short summary: what changes, what breaks, and what it recommends. She makes the decision. Agents never merge one of these on their own.
+Major updates, including major GitHub Actions updates, wait for Cami. So do updates to the five held-back dependencies: `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden`, `dependabot/fetch-metadata`, `@agentclientprotocol/claude-agent-acp` and `github.com/coder/acp-go-sdk`. So does every update that changes a file in the adapter's folder, `adapters/claude-agent-acp/`. She isn't asked to review the code. An agent reads the release notes, runs `make check` on the pull request's branch, and gives her a short summary: what changes, what breaks, and what it recommends. She makes the decision. Agents never merge one of these on their own.
+
+Some of these need more checks by hand before Cami is asked. For any update in the adapter's folder, the agent reads the release notes, runs `make check` on the pull request's branch, runs `npm audit signatures` in `adapters/claude-agent-acp/`, checks the adapter's README again for the minimum Claude Code version, and runs the by-hand smoke test. For an update to the ACP library, it reads the release notes, runs `make check`, and runs the smoke test.
 
 If a grouped update fails `make check`, an agent finds the package that broke it, and tells Dependabot to skip that version with a `@dependabot ignore` comment on the pull request.

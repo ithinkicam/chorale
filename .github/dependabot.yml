@@ -18,6 +18,7 @@ updates:
         exclude-patterns:
           - github.com/charmbracelet/x/exp/teatest/v2
           - github.com/charmbracelet/x/exp/golden
+          - github.com/coder/acp-go-sdk
 
   - package-ecosystem: github-actions
     directory: /
