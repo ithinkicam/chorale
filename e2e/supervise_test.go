@@ -210,6 +210,23 @@ func TestStoppingASessionStopsItsChildProcesses(t *testing.T) {
 	waitForState(t, c, service.StateStopped)
 }
 
+func TestAnUnexpectedExitStopsTheAdaptersChildProcesses(t *testing.T) {
+	env, c, id := readySession(t, `{"new_session": [{"child_ignoring_term": {}}], "prompts": [{"steps": [{"exit": 3}]}]}`)
+	agent, child := agentAndChild(t, env)
+	t.Cleanup(func() {
+		if alive(child) {
+			_ = syscall.Kill(child, syscall.SIGKILL) // a child left running by a failed test
+		}
+	})
+
+	mustPrompt(t, c, id, "go")
+	failed := waitForState(t, c, service.StateFailed)
+	start := time.Now()
+
+	assertFailedSaying(t, failed, "Claude Code stopped unexpectedly", "exit code 3")
+	waitGone(t, 10*time.Second-time.Since(start), agent, child)
+}
+
 func TestStoppingASessionWithdrawsWaitingRequests(t *testing.T) {
 	_, c, id, request := waitingSession(t, askScript)
 
