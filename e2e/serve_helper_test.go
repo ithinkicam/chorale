@@ -3,6 +3,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -53,8 +54,21 @@ func (e *serviceEnv) LogPath() string {
 
 func (e *serviceEnv) agentScript(t *testing.T) string {
 	t.Helper()
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(e.Script), &fields); err != nil {
+		t.Fatalf("the fake agent's script %s is not a JSON object: %v", e.Script, err)
+	}
+	record, err := json.Marshal(e.Record)
+	if err != nil {
+		t.Fatalf("encoding the record folder: %v", err)
+	}
+	fields["record"] = record
+	data, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("encoding the fake agent's script: %v", err)
+	}
 	path := filepath.Join(t.TempDir(), "script.json")
-	if err := os.WriteFile(path, []byte(`{"record": "`+filepath.Join(t.TempDir(), "record")+`"}`), 0o600); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatalf("writing %s: %v", path, err)
 	}
 	return path
@@ -68,7 +82,7 @@ func (e *serviceEnv) LaunchService(t *testing.T) *runningService {
 		"--adapter-arg", e.agentScript(t),
 		"--claude", e.Claude.Path(),
 	)
-	cmd.Env = []string{"HOME=" + e.Home, "PATH=" + os.Getenv("PATH")}
+	cmd.Env = append([]string{"HOME=" + e.Home, "PATH=" + os.Getenv("PATH")}, e.Env...)
 	r := &runningService{cmd: cmd, done: make(chan struct{})}
 	cmd.Stderr = r
 	if err := cmd.Start(); err != nil {

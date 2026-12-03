@@ -13,6 +13,12 @@ const maxSocketPathBytes = 103
 type serviceEnv struct {
 	Home   string
 	Claude *fakeClaudeEnv
+	// Script is the fake agent's script, as JSON, without its record folder.
+	Script string
+	// Record is the fake agent's record folder.
+	Record string
+	// Env holds variables the service starts with, beyond HOME and PATH.
+	Env []string
 }
 
 type fakeClaudeEnv struct {
@@ -46,6 +52,8 @@ func newServiceEnv(t *testing.T) *serviceEnv {
 	env := &serviceEnv{
 		Home:   home,
 		Claude: newFakeClaudeEnv(t, filepath.Join(t.TempDir(), "claude-bin")),
+		Script: `{}`,
+		Record: filepath.Join(t.TempDir(), "record"),
 	}
 	if sock := env.SocketPath(); len(sock) > maxSocketPathBytes {
 		t.Fatalf("socket path %q is %d bytes, over %d", sock, len(sock), maxSocketPathBytes)
