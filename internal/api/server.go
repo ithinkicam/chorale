@@ -64,6 +64,8 @@ type Server struct {
 
 	ctx     context.Context
 	cancel  context.CancelFunc
+	mu      sync.Mutex
+	closing bool
 	clients sync.WaitGroup
 }
 
@@ -99,6 +101,9 @@ func (s *Server) Serve(ln *net.UnixListener) error {
 
 // Close stops accepting connections and closes every client's.
 func (s *Server) Close() error {
+	s.mu.Lock()
+	s.closing = true
+	s.mu.Unlock()
 	s.cancel()
 	err := s.http.Close()
 	s.clients.Wait()
@@ -129,12 +134,15 @@ func (l *peerListener) Accept() (net.Conn, error) {
 }
 
 func (s *Server) serveWebSocket(w http.ResponseWriter, r *http.Request) {
+	if !s.addClient() {
+		http.Error(w, "The service is shutting down.", http.StatusServiceUnavailable)
+		return
+	}
+	defer s.clients.Done()
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
 	}
-	s.clients.Add(1)
-	defer s.clients.Done()
 	conn.SetReadLimit(MaxServerMessageBytes)
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
@@ -170,6 +178,17 @@ func (s *Server) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 	cancel()
 	<-writerDone
 	_ = conn.CloseNow() // the client has gone or the service is stopping
+}
+
+// addClient counts a client in, unless Close has begun.
+func (s *Server) addClient() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closing {
+		return false
+	}
+	s.clients.Add(1)
+	return true
 }
 
 type request struct {

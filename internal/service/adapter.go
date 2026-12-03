@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -16,6 +17,9 @@ import (
 // StopGrace is how long a stopped adapter's process group has after SIGTERM before SIGKILL.
 const StopGrace = 5 * time.Second
 
+// maxLogLine is the longest line of the adapter's standard error the log keeps whole.
+const maxLogLine = 1024 * 1024
+
 var errAdapterStopped = errors.New("the session stopped before its adapter started")
 
 type adapterProcess struct {
@@ -23,6 +27,9 @@ type adapterProcess struct {
 	stdin  io.WriteCloser
 	stdout io.ReadCloser
 	exited chan struct{}
+	// ended is closed once endGroup has finished with the adapter's process group.
+	ended   chan struct{}
+	endOnce sync.Once
 
 	mu       sync.Mutex
 	stopping bool
@@ -71,17 +78,10 @@ func (g *adapterGroup) start(session, path string, args []string, folder string,
 		return nil, fmt.Errorf("Claude Code's adapter %s could not start: %w", path, err) //nolint:staticcheck // the message starts with the name Claude Code
 	}
 	logger.Printf("%s: adapter started as process group %d", session, cmd.Process.Pid)
-	p := &adapterProcess{cmd: cmd, stdin: stdin, stdout: stdout, exited: make(chan struct{})}
+	p := &adapterProcess{cmd: cmd, stdin: stdin, stdout: stdout, exited: make(chan struct{}), ended: make(chan struct{})}
 	go func() {
 		defer func() { _ = stderr.Close() }() // read to its end
-		lines := bufio.NewScanner(stderr)
-		lines.Buffer(make([]byte, 64*1024), 1024*1024)
-		for lines.Scan() {
-			logger.Printf("%s: adapter: %s", session, lines.Text())
-		}
-		if err := lines.Err(); err != nil {
-			logger.Printf("%s: the adapter's standard error is no longer logged: %v", session, err)
-		}
+		logLines(stderr, func(line string) { logger.Printf("%s: adapter: %s", session, line) })
 		_, _ = io.Copy(io.Discard, stderr) // the adapter must never write to a closed pipe
 	}()
 	go func() {
@@ -104,7 +104,7 @@ func (g *adapterGroup) pid() int {
 		return 0
 	}
 	select {
-	case <-g.proc.exited:
+	case <-g.proc.ended:
 		return 0
 	default:
 		return g.proc.cmd.Process.Pid
@@ -130,6 +130,7 @@ func (g *adapterGroup) stop() {
 // endGroup sends SIGTERM to the adapter's process group, and SIGKILL if the adapter hasn't
 // exited and the group emptied within StopGrace.
 func (p *adapterProcess) endGroup() {
+	defer p.endOnce.Do(func() { close(p.ended) })
 	pgid := p.cmd.Process.Pid
 	if syscall.Kill(-pgid, syscall.SIGTERM) != nil {
 		return
@@ -146,6 +147,28 @@ func (p *adapterProcess) endGroup() {
 		time.Sleep(50 * time.Millisecond)
 	}
 	_ = syscall.Kill(-pgid, syscall.SIGKILL) // the group may have emptied since
+}
+
+// logLines calls logLine with each line of r, cutting a line longer than maxLogLine short,
+// until r ends or fails.
+func logLines(r io.Reader, logLine func(string)) {
+	lines := bufio.NewReaderSize(r, maxLogLine)
+	for {
+		line, err := lines.ReadSlice('\n')
+		text := strings.TrimSuffix(string(line), "\n")
+		if errors.Is(err, bufio.ErrBufferFull) {
+			text = fmt.Sprintf("%s [cut off at %d bytes]", text, maxLogLine)
+			for errors.Is(err, bufio.ErrBufferFull) {
+				_, err = lines.ReadSlice('\n')
+			}
+		}
+		if text != "" || err == nil {
+			logLine(text)
+		}
+		if err != nil {
+			return
+		}
+	}
 }
 
 // exitMessage describes how the adapter ended, and reports whether the service asked it to.

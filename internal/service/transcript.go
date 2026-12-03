@@ -38,9 +38,12 @@ type transcriptFile interface {
 
 // Transcript writes a session's events to its transcript file.
 type Transcript struct {
-	mu   sync.Mutex
-	file transcriptFile
+	mu     sync.Mutex
+	file   transcriptFile
+	closed bool
 }
+
+var errTranscriptClosed = errors.New("the transcript is closed")
 
 // TranscriptPath returns where the transcript of session lives in the service's folder.
 func TranscriptPath(serviceDir, session string) string {
@@ -79,24 +82,44 @@ func CreateTranscript(serviceDir string, h Header) (*Transcript, error) {
 }
 
 // Record writes one event's line with a single write, and syncs the file after a state or turn end.
+// It closes the file after a failed write, or once the session has stopped or failed.
 func (t *Transcript) Record(e Event, line []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.closed {
+		return errTranscriptClosed
+	}
 	buf := make([]byte, 0, len(line)+1)
 	buf = append(append(buf, line...), '\n')
 	if _, err := t.file.Write(buf); err != nil {
+		_ = t.close() // the write's error is the one to report
 		return err
 	}
-	if e.Kind == KindState || e.Kind == KindTurnEnd {
-		return t.file.Sync()
+	if e.Kind != KindState && e.Kind != KindTurnEnd {
+		return nil
+	}
+	if err := t.file.Sync(); err != nil {
+		_ = t.close() // the sync's error is the one to report
+		return err
+	}
+	if e.Kind == KindState && e.State.final() {
+		return t.close()
 	}
 	return nil
 }
 
-// Close closes the transcript file.
+// Close closes the transcript file, unless Record already has.
 func (t *Transcript) Close() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.close()
+}
+
+func (t *Transcript) close() error {
+	if t.closed {
+		return nil
+	}
+	t.closed = true
 	return t.file.Close()
 }
 

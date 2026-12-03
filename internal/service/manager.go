@@ -54,6 +54,17 @@ type entry struct {
 	adapter    *adapterGroup
 	created    time.Time
 	folder     string
+	// past is the transcript of a session from an earlier run, whose events are read only when
+	// a client subscribes, and pastSeq is its last event's number.
+	past    string
+	pastSeq int64
+}
+
+func (e *entry) lastSeq() int64 {
+	if e.past != "" {
+		return e.pastSeq
+	}
+	return e.log.LastSeq()
 }
 
 // Manager holds the service's sessions and answers the client API's requests about them.
@@ -186,6 +197,9 @@ func (m *Manager) Restore() {
 		return
 	}
 	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
 		if err := m.restore(d.Name()); err != nil {
 			m.cfg.Log.Printf("%s: the transcript could not be read: %v", d.Name(), err)
 		}
@@ -198,14 +212,7 @@ func (m *Manager) restore(id string) error {
 	if err != nil {
 		return err
 	}
-	events, err := ReadTranscriptEvents(path)
-	if err != nil {
-		return err
-	}
-	l, err := LoadEventLog(sum.Session, events, m.cfg.Now)
-	if err != nil {
-		return err
-	}
+	l := NewEventLog(sum.Session, nil, m.cfg.Now)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sessions[sum.Session] = &entry{
@@ -213,6 +220,8 @@ func (m *Manager) restore(id string) error {
 		log:     l,
 		adapter: &adapterGroup{},
 		created: sum.Created,
+		past:    path,
+		pastSeq: sum.LastSeq,
 	}
 	return nil
 }
@@ -256,7 +265,7 @@ func (m *Manager) List() []SessionInfo {
 			Session: e.session.id,
 			Folder:  e.session.folder,
 			State:   e.session.State(),
-			LastSeq: e.log.LastSeq(),
+			LastSeq: e.lastSeq(),
 		})
 	}
 	return infos
@@ -295,7 +304,19 @@ func (m *Manager) Subscribe(o *Outbox, session string, after int64, response []b
 	if err != nil {
 		return err
 	}
-	e.log.Subscribe(o, after, response)
+	if e.past == "" {
+		e.log.Subscribe(o, after, response)
+		return nil
+	}
+	events, err := ReadTranscriptEvents(e.past)
+	if err != nil {
+		return fmt.Errorf("the transcript of %s could not be read: %w", session, err)
+	}
+	past, err := LoadEventLog(session, events, m.cfg.Now)
+	if err != nil {
+		return fmt.Errorf("the transcript of %s could not be read: %w", session, err)
+	}
+	past.Subscribe(o, after, response)
 	return nil
 }
 
@@ -494,18 +515,7 @@ func (h *handler) RequestPermission(ctx context.Context, p acpclient.Permission)
 	for _, o := range p.Options {
 		in.Options = append(in.Options, Option{ID: o.ID, Name: o.Name, Kind: o.Kind})
 	}
-	withdrawn, withdraw := context.WithCancel(context.WithoutCancel(ctx))
-	defer withdraw()
-	go func() {
-		select {
-		case <-ctx.Done():
-			if errors.Is(context.Cause(ctx), context.Canceled) {
-				withdraw()
-			}
-		case <-withdrawn.Done():
-		}
-	}()
-	return h.session.RequestPermission(withdrawn, in)
+	return h.session.RequestPermission(ctx, in)
 }
 
 func (h *handler) Skipped(kind string) {

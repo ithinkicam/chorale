@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 
 	acp "github.com/coder/acp-go-sdk"
 )
@@ -113,14 +114,30 @@ func (*AuthRequiredError) Error() string {
 // Client is a connection to an adapter with one session.
 type Client struct {
 	conn    *acp.ClientSideConnection
+	out     *sendTracker
 	session acp.SessionId
+}
+
+// sendTracker remembers whether a write to the adapter has failed.
+type sendTracker struct {
+	w      io.Writer
+	failed atomic.Bool
+}
+
+func (t *sendTracker) Write(p []byte) (int, error) {
+	n, err := t.w.Write(p)
+	if err != nil {
+		t.failed.Store(true)
+	}
+	return n, err
 }
 
 // Connect speaks ACP on w and r. It initialises offering no capability, starts a session in the
 // folder with no MCP servers, and sets the session's mode to auto. The handler h receives the
 // session's updates.
 func Connect(ctx context.Context, w io.Writer, r io.Reader, h Handler, folder string) (*Client, Info, error) {
-	conn := acp.NewClientSideConnection(&peer{h: h, toolCalls: make(map[acp.ToolCallId]ToolCall)}, w, r)
+	out := &sendTracker{w: w}
+	conn := acp.NewClientSideConnection(&peer{h: h, toolCalls: make(map[acp.ToolCallId]ToolCall)}, out, r)
 
 	init, err := conn.Initialize(ctx, acp.InitializeRequest{
 		ProtocolVersion:    acp.ProtocolVersionNumber,
@@ -146,16 +163,16 @@ func Connect(ctx context.Context, w io.Writer, r io.Reader, h Handler, folder st
 	if _, err := conn.SetSessionMode(ctx, acp.SetSessionModeRequest{SessionId: session.SessionId, ModeId: startingMode}); err != nil {
 		return nil, Info{}, fmt.Errorf("Claude Code could not start in auto mode: %w", err) //nolint:staticcheck // the message starts with the name Claude Code
 	}
-	return &Client{conn: conn, session: session.SessionId}, info, nil
+	return &Client{conn: conn, out: out, session: session.SessionId}, info, nil
 }
 
 // Prompt sends text as the session's next prompt and returns how the turn ended, in words.
 // An error the adapter answered with is a *RemoteError. Any other error means no answer came,
-// because the connection or ctx ended first.
+// because the prompt couldn't be sent, or the connection or ctx ended first.
 func (c *Client) Prompt(ctx context.Context, text string) (string, error) {
 	resp, err := c.conn.Prompt(ctx, acp.PromptRequest{SessionId: c.session, Prompt: []acp.ContentBlock{acp.TextBlock(text)}})
 	if err != nil {
-		if remote := asRemote(err); remote != nil && ctx.Err() == nil && !c.closed() {
+		if remote := asRemote(err); remote != nil && ctx.Err() == nil && !c.closed() && !c.out.failed.Load() {
 			return "", remote
 		}
 		return "", fmt.Errorf("no answer from Claude Code's adapter: %w", err)

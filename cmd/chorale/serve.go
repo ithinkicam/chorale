@@ -104,10 +104,15 @@ func serve(cfg serveConfig) error {
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	logger.Printf("service %s started on %s with the adapter %s and claude %s", version.Version, sock, cfg.adapter, cfg.claude)
+	return serveUntilStopped(server, ln, manager, sock, signals, logger)
+}
+
+// serveUntilStopped serves on ln until a signal or a server error, then stops the sessions and
+// the server, removes the socket, and returns the server's error.
+func serveUntilStopped(server *api.Server, ln *net.UnixListener, manager *service.Manager, sock string, signals <-chan os.Signal, logger *log.Logger) error {
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(ln) }()
-	logger.Printf("service %s started on %s with the adapter %s and claude %s", version.Version, sock, cfg.adapter, cfg.claude)
-
 	serveErr := waitToStop(signals, served, logger)
 	manager.Shutdown()
 	closeErr := server.Close()

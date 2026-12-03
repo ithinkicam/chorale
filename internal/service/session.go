@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -158,10 +159,10 @@ func (s *Session) Prompt(text string) error {
 		return wrongState(s.state)
 	}
 	s.append(Event{Kind: KindPrompt, Text: text})
-	if s.state.final() {
-		return nil
-	}
 	s.setState(Event{State: StateWorking})
+	if s.state.final() {
+		return wrongState(s.state)
+	}
 	go func() { s.endTurn(s.deps.Prompt(s.ctx, text)) }()
 	return nil
 }
@@ -210,10 +211,7 @@ func (s *Session) Cancel() error {
 	if !s.cancelling {
 		return nil
 	}
-	for _, p := range s.pending {
-		s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionCancelled, Request: p.approval.Request})
-	}
-	s.pending = nil
+	s.resolveAll(answer{cancelled: true}, KindPermissionCancelled)
 	return nil
 }
 
@@ -245,7 +243,9 @@ func (s *Session) Stop() error {
 }
 
 // RequestPermission records a permission request from the adapter and waits for its answer.
-// It reports cancelled when the turn is cancelled, the session ends or ctx ends first.
+// It reports cancelled when the turn is cancelled, the session ends or ctx ends first. Only a
+// ctx cancelled outright returns the session to working: a lost connection leaves the state to
+// the session's end.
 func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (string, bool) {
 	s.mu.Lock()
 	if s.stopping || s.state.final() {
@@ -269,6 +269,11 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		Title:    in.Title,
 		Options:  p.approval.Options,
 	})
+	if s.stopping || s.state.final() {
+		s.resolved[p.approval.Request] = true
+		s.mu.Unlock()
+		return "", true
+	}
 	if s.cancelling {
 		s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionCancelled, Request: p.approval.Request})
 		s.mu.Unlock()
@@ -289,7 +294,9 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		if i := slices.Index(s.pending, p); i >= 0 {
 			s.pending = slices.Delete(s.pending, i, i+1)
 			s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionWithdrawn, Request: p.approval.Request})
-			s.backToWorking()
+			if errors.Is(context.Cause(ctx), context.Canceled) {
+				s.backToWorking()
+			}
 		}
 		return "", true
 	}
@@ -337,16 +344,29 @@ func (s *Session) backToWorking() {
 }
 
 func (s *Session) withdraw() {
-	for _, p := range s.pending {
-		s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionWithdrawn, Request: p.approval.Request})
+	s.resolveAll(answer{cancelled: true}, KindPermissionWithdrawn)
+}
+
+// resolveAll takes each waiting request out before resolving it, so a failed write that
+// withdraws the rest never reaches one twice.
+func (s *Session) resolveAll(a answer, kind string) {
+	for len(s.pending) > 0 {
+		p := s.pending[0]
+		s.pending = s.pending[1:]
+		s.resolve(p, a, Event{Kind: kind, Request: p.approval.Request})
 	}
 	s.pending = nil
 }
 
 func (s *Session) resolve(p *pendingRequest, a answer, e Event) {
+	if s.resolved[p.approval.Request] {
+		return
+	}
 	s.resolved[p.approval.Request] = true
 	p.reply <- a
-	s.append(e)
+	if !s.state.final() {
+		s.append(e)
+	}
 }
 
 func (s *Session) setState(e Event) {
