@@ -83,14 +83,14 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 
 ## 12. After the code review
 
-- [ ] 12.1 Write a unit test that a peer in an adapter's process group is refused, a fake agent test for an answering child that leaves the adapter's process tree but stays in its process group, and the end-to-end test "A background job Claude leaves behind can't answer a permission request". Run them and confirm they fail
-- [ ] 12.2 Refuse a peer whose process group, read with `getpgid`, is an adapter's process group, and verify the tests from 12.1 pass
-- [ ] 12.3 Write unit tests that `claude --version` and `claude auth status --json` are stopped after their time limit with a message naming the check, and the end-to-end test "The login check doesn't answer", with a fake `claude` that can be told to wait. Run them and confirm they fail
-- [ ] 12.4 Give each check 15 seconds, and verify the tests from 12.3 pass
-- [ ] 12.5 Write unit tests that the trusted-folder check reads `.claude.json` from `CLAUDE_CONFIG_DIR` when it is set and returns the resolved folder, and the end-to-end tests "Trust is read from Claude Code's config folder", "Trust in HOME doesn't count when Claude Code's config folder is set" and "A session started through a symbolic link runs in the resolved folder". Run them and confirm they fail
-- [ ] 12.6 Read `.claude.json` from `CLAUDE_CONFIG_DIR` when the service's environment sets it, and use the resolved folder for the login check, the adapter's working folder and `session/new`, and verify the tests from 12.5 pass
-- [ ] 12.7 Write tests for the review's findings within the specs: replaying more than 10,000 events, a failed transcript write during a prompt and at the end of a turn, a stop that gives a child handling SIGTERM time to exit, a standard error line longer than 1 MiB, starting a session during shutdown, a cancel whose turn has already ended, an accept loop that fails, an adapter that dies during startup, an ended session's closed outboxes, and `session/new` and `session/set_mode` carrying no `_meta`. Run them and confirm each fails, or show a strengthened test failing against the current code with `go test -overlay`
-- [ ] 12.8 Fix each finding, and verify the tests from 12.7 and `make check` pass
+- [x] 12.1 Write a unit test that a peer in an adapter's process group is refused, a fake agent test for an answering child that leaves the adapter's process tree but stays in its process group, and the end-to-end test "A background job Claude leaves behind can't answer a permission request". Run them and confirm they fail
+- [x] 12.2 Refuse a peer whose process group, read with `getpgid`, is an adapter's process group, and verify the tests from 12.1 pass
+- [x] 12.3 Write unit tests that `claude --version` and `claude auth status --json` are stopped after their time limit with a message naming the check, and the end-to-end test "The login check doesn't answer", with a fake `claude` that can be told to wait. Run them and confirm they fail
+- [x] 12.4 Give each check 15 seconds, and verify the tests from 12.3 pass
+- [x] 12.5 Write unit tests that the trusted-folder check reads `.claude.json` from `CLAUDE_CONFIG_DIR` when it is set and returns the resolved folder, and the end-to-end tests "Trust is read from Claude Code's config folder", "Trust in HOME doesn't count when Claude Code's config folder is set" and "A session started through a symbolic link runs in the resolved folder". Run them and confirm they fail
+- [x] 12.6 Read `.claude.json` from `CLAUDE_CONFIG_DIR` when the service's environment sets it, and use the resolved folder for the login check, the adapter's working folder and `session/new`, and verify the tests from 12.5 pass
+- [x] 12.7 Write tests for the review's findings within the specs: replaying more than 10,000 events, a failed transcript write during a prompt and at the end of a turn, a stop that gives a child handling SIGTERM time to exit, a standard error line longer than 1 MiB, starting a session during shutdown, a cancel whose turn has already ended, an accept loop that fails, an adapter that dies during startup, an ended session's closed outboxes, and `session/new` and `session/set_mode` carrying no `_meta`. Run them and confirm each fails, or show a strengthened test failing against the current code with `go test -overlay`
+- [x] 12.8 Fix each finding, and verify the tests from 12.7 and `make check` pass
 
 ## Workflow follow-up
 
