@@ -495,3 +495,41 @@ func TestTwoRestartsInARow(t *testing.T) {
 		t.Errorf("after the second restart replay gives\n%v\nwant the same as after the first\n%v", describe(got), describe(after))
 	}
 }
+
+func TestTheAdapterClosesItsOutputAndKeepsRunning(t *testing.T) {
+	env, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "call_1", "title": "go test ./...", "no_wait": true, "options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}},
+		{"pause": "500ms"},
+		{"close_output": {}}
+	]}]}`)
+	agent := readRecord(t, env).PID
+	t.Cleanup(func() {
+		if alive(agent) {
+			_ = syscall.Kill(agent, syscall.SIGKILL) // a fake agent left running by a failed test
+		}
+	})
+	mustPrompt(t, c, id, "go")
+	request := waitForKind(t, c, service.KindPermissionRequest)
+
+	var events []service.Event
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		e, err := c.Next(ctx)
+		cancel()
+		if err != nil {
+			t.Fatalf("after %v, no event came for 10 seconds, and the session is listed as %+v", describe(events), listSessions(t, c))
+		}
+		events = append(events, e)
+		if e.Kind == service.KindState && (e.State == service.StateFailed || e.State == service.StateReady) {
+			break
+		}
+	}
+	start := time.Now()
+
+	assertEvents(t, events, "state waiting for approval", "permission_withdrawn ", "state failed")
+	if w := events[1]; w.Request != request.Request {
+		t.Errorf("the withdrawn event names %s, want %s", w.Request, request.Request)
+	}
+	assertFailedSaying(t, events[len(events)-1], "Chorale lost its connection to Claude Code.")
+	waitGone(t, 10*time.Second-time.Since(start), agent)
+}

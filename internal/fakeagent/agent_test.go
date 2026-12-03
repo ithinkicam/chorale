@@ -751,3 +751,23 @@ func TestAPermissionThatDoesNotWaitLetsTheScriptGoOn(t *testing.T) {
 		t.Errorf("standard error is %q, want %q", got, "adapter going down\n")
 	}
 }
+
+func TestClosingTheOutputEndsTheConnectionButNotTheAgent(t *testing.T) {
+	h := startAgent(t, `{"prompts": [{"steps": [{"reply": "before"}, {"close_output": {}}]}]}`)
+	session := h.ready(t)
+
+	h.promptAsync(session, "close your output")
+
+	select {
+	case <-h.client.Done():
+	case <-time.After(waitLimit):
+		t.Fatal("the connection never closed")
+	}
+	select {
+	case err := <-h.served:
+		t.Errorf("Serve returned %v after the output closed, want the agent still running", err)
+	case code := <-h.exits:
+		t.Errorf("the agent exited with code %d after the output closed, want it still running", code)
+	case <-time.After(200 * time.Millisecond):
+	}
+}

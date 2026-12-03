@@ -51,7 +51,7 @@ func Serve(script *Script, in io.Reader, out io.Writer, opts Options) error {
 	if opts.Exit == nil {
 		opts.Exit = os.Exit
 	}
-	a := &agent{script: script, opts: opts, connected: make(chan struct{})}
+	a := &agent{script: script, opts: opts, out: out, connected: make(chan struct{})}
 	a.conn = acp.NewAgentSideConnection(a, out, io.TeeReader(in, recorder))
 	close(a.connected)
 	<-a.conn.Done()
@@ -69,6 +69,7 @@ func Serve(script *Script, in io.Reader, out io.Writer, opts Options) error {
 type agent struct {
 	script *Script
 	opts   Options
+	out    io.Writer
 	conn   *acp.AgentSideConnection
 	// connected is closed once conn is set, which can be after the first request arrives.
 	connected chan struct{}
@@ -190,6 +191,12 @@ func (a *agent) run(ctx context.Context, session acp.SessionId, steps []Step) (a
 			return "", errExited
 		case StepIgnore:
 			<-a.conn.Done()
+			return "", errExited
+		case StepCloseOutput:
+			if c, ok := a.out.(io.Closer); ok {
+				_ = c.Close() // the connection ends either way
+			}
+			<-ctx.Done()
 			return "", errExited
 		case StepPause:
 			select {

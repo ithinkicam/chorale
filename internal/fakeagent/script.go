@@ -35,6 +35,7 @@ const (
 	StepPause             StepKind = "pause"
 	StepExit              StepKind = "exit"
 	StepIgnore            StepKind = "ignore"
+	StepCloseOutput       StepKind = "close_output"
 )
 
 var promptOnly = map[StepKind]bool{
@@ -245,7 +246,7 @@ func parseStep(kind StepKind, body json.RawMessage) (Step, error) {
 		}
 	case StepExit:
 		err = decodeStrict(body, &step.ExitCode)
-	case StepChildIgnoringTerm, StepIgnore:
+	case StepChildIgnoringTerm, StepIgnore, StepCloseOutput:
 		err = decodeStrict(body, &struct{}{})
 	default:
 		return Step{}, fmt.Errorf("unknown step %q", kind)

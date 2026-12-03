@@ -114,6 +114,11 @@ func TestEveryStepParses(t *testing.T) {
 			want: fakeagent.Step{Kind: fakeagent.StepIgnore},
 		},
 		{
+			name: "close output",
+			step: `{"close_output": {}}`,
+			want: fakeagent.Step{Kind: fakeagent.StepCloseOutput},
+		},
+		{
 			name: "raw update",
 			step: `{"update": {"sessionUpdate": "available_commands_update", "availableCommands": []}}`,
 			want: fakeagent.Step{Kind: fakeagent.StepUpdate, Update: []byte(`{"sessionUpdate": "available_commands_update", "availableCommands": []}`)},
