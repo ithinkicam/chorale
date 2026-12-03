@@ -23,7 +23,7 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 - [x] 2.3 Write unit tests for parsing `claude --version` and comparing it with 2.1.328, including a missing file and unparseable output, and for deciding on `claude auth status --json`: a claude.ai subscription passes, `loggedIn` false with exit status 1 is treated as "not logged in" rather than a command error, "api_key", "oauth_token", "api_key_helper", "third_party", a missing field and output that isn't JSON (including non-zero exit with no valid JSON) each fail with a message naming what was found. Run them and confirm they fail
 - [x] 2.4 Implement the version and login checks, run in the adapter's environment and, for the login, in the project folder. Verify the tests from 2.3 pass
 - [x] 2.5 Write unit tests for the trusted-folder rule against `.claude.json` files in a temporary folder: a listed folder, a folder inside a listed one, a git repository with a `.git` directory inside a listed folder, a git worktree with a regular `.git` file inside a listed folder, a symbolic link inside a listed folder pointing outside it, a symlinked folder matching a canonical path in `.claude.json` (such as `/tmp` and `/private/tmp`), a missing file, an entry with `hasTrustDialogAccepted` false, and a path given with a trailing slash. Run them and confirm they fail
-- [ ] 2.6 Implement the rule, resolving symbolic links and checking `.git` with `os.Lstat`, reading the file and never writing it, and verify the tests from 2.5 pass
+- [x] 2.6 Implement the rule, resolving symbolic links and checking `.git` with `os.Lstat`, reading the file and never writing it, and verify the tests from 2.5 pass
 
 ## 3. The session core
 
