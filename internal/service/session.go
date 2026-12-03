@@ -170,7 +170,7 @@ func (s *Session) endTurn(o TurnOutcome) {
 	s.setState(Event{State: StateReady})
 }
 
-// Cancel asks the adapter to end the current turn, and cancels every waiting permission request.
+// Cancel asks the adapter to end the current turn, then cancels every waiting permission request.
 func (s *Session) Cancel() error {
 	s.mu.Lock()
 	if s.stopping || (s.state != StateWorking && s.state != StateWaitingForApproval) {
@@ -182,12 +182,14 @@ func (s *Session) Cancel() error {
 		return nil
 	}
 	s.cancelling = true
+	s.mu.Unlock()
+	s.deps.Cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, p := range s.pending {
 		s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionCancelled, Request: p.approval.Request})
 	}
 	s.pending = nil
-	s.mu.Unlock()
-	s.deps.Cancel()
 	return nil
 }
 
@@ -274,6 +276,9 @@ func (s *Session) Answer(request, option string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := slices.IndexFunc(s.pending, func(p *pendingRequest) bool { return p.approval.Request == request })
+	if i >= 0 && s.cancelling {
+		return &Error{Code: CodeRequestDone, Message: fmt.Sprintf("The permission request %s was already answered, cancelled or withdrawn.", request)}
+	}
 	if i < 0 {
 		if s.resolved[request] {
 			return &Error{Code: CodeRequestDone, Message: fmt.Sprintf("The permission request %s was already answered, cancelled or withdrawn.", request)}
