@@ -466,6 +466,17 @@ When the adapter exits while its session is not being stopped, the service SHALL
 - **THEN** the client receives a state event "failed" saying Claude Code stopped unexpectedly with exit code 3
 - **AND** within 10 seconds the child process is no longer running
 
+### Requirement: A lost connection fails the session
+
+When the connection to the adapter closes while the adapter keeps running and its session is not being stopped, the session SHALL fail with the message "Chorale lost its connection to Claude Code.". Every waiting request SHALL be withdrawn, and the service SHALL stop the adapter's process group as it does when a session is stopped.
+
+#### Scenario: The adapter closes its output and keeps running
+
+- **GIVEN** a session waiting for approval, whose fake agent's script then closes its standard output and keeps running
+- **WHEN** the connection to the fake agent closes
+- **THEN** the client receives a permission withdrawn event for the waiting request, and a state event "failed" saying "Chorale lost its connection to Claude Code."
+- **AND** within 10 seconds the fake agent is no longer running
+
 ### Requirement: The adapter must start in time
 
 When the adapter doesn't finish `initialize`, `session/new` and setting the starting mode within 30 seconds, the service SHALL stop its process group, and the session SHALL fail with a message saying Claude Code did not start in time.

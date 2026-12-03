@@ -290,7 +290,7 @@ Nothing changes for an existing user. `chorale` with no command behaves as befor
 
 ## Cami's decisions
 
-Cami approved the change and answered the first nine questions below. She answered the last three after the code review. The specs, design and tasks follow her choices, and the original options remain here for the record.
+Cami approved the change and answered the first nine questions below. She answered questions 10 to 12 after the code review, and question 13 after the fourth review. The specs, design and tasks follow her choices, and the original options remain here for the record.
 
 **1. How much of the environment Claude Code gets.** The plan says to remove `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Claude Code also moves off her subscription with `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the cloud provider switches, and others its documentation lists, and the list grows.
 
@@ -370,6 +370,10 @@ Cami approved the change and answered the first nine questions below. She answer
 **12. Claude Code's config folder.** The code review found that the trusted-folder check always read `.claude.json` under `HOME`, though Claude Code reads it from `CLAUDE_CONFIG_DIR` when that is set, and that the session ran in the folder as given rather than the one the check resolved.
 
 **Decision:** Cami chose to read `.claude.json` from `CLAUDE_CONFIG_DIR` when the service's environment sets it, and to use the resolved folder for the login check, the adapter's working folder and `session/new`.
+
+**13. A lost connection to a running adapter.** The fourth code review's testing found that the ACP library queues at most 1,024 notifications from the adapter, and closes the connection when an adapter sends faster than the service handles them. The adapter keeps running, so no exit comes, and the session would stay "working" for good.
+
+**Decision:** Cami chose to treat it like an unexpected exit. The session fails with the message "Chorale lost its connection to Claude Code.", waiting requests are withdrawn, and the adapter's process group is stopped with SIGTERM, then SIGKILL after 5 seconds. When the adapter exits as its connection closes, or a stop is under way, that path writes the final state instead.
 
 ## Test strategy
 

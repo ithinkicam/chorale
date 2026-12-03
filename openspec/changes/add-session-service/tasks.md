@@ -91,6 +91,8 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 - [x] 12.6 Read `.claude.json` from `CLAUDE_CONFIG_DIR` when the service's environment sets it, and use the resolved folder for the login check, the adapter's working folder and `session/new`, and verify the tests from 12.5 pass
 - [x] 12.7 Write tests for the review's findings within the specs: replaying more than 10,000 events, a failed transcript write during a prompt and at the end of a turn, a stop that gives a child handling SIGTERM time to exit, a standard error line longer than 1 MiB, starting a session during shutdown, a cancel whose turn has already ended, an accept loop that fails, an adapter that dies during startup, an ended session's closed outboxes, and `session/new` and `session/set_mode` carrying no `_meta`. Run them and confirm each fails, or show a strengthened test failing against the current code with `go test -overlay`
 - [x] 12.8 Fix each finding, and verify the tests from 12.7 and `make check` pass
+- [ ] 12.9 Teach the fake agent to close its standard output and keep running, and write the end-to-end test "The adapter closes its output and keeps running". Run it and confirm it fails because the session stays in its active state, "waiting for approval" in the test
+- [ ] 12.10 Fail the session when the connection to a running adapter closes, withdraw waiting requests and stop the adapter's process group, letting an exit or a stop already under way write the final state, and verify the test from 12.9 and `make check` pass
 
 ## Workflow follow-up
 
