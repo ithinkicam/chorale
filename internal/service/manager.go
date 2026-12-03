@@ -2,12 +2,23 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/ithinkicam/chorale/internal/acpclient"
 )
+
+// StartTimeout bounds starting the adapter's ACP session, from initialize to the starting mode.
+const StartTimeout = 30 * time.Second
 
 // SessionInfo is how a session appears in the list of sessions.
 type SessionInfo struct {
@@ -17,37 +28,148 @@ type SessionInfo struct {
 	LastSeq int64  `json:"lastSeq"`
 }
 
+// Config is what the manager needs to start sessions.
+type Config struct {
+	// Dir is the service's folder.
+	Dir string
+	// Home is the folder whose .claude.json says which folders are trusted.
+	Home string
+	// Adapter and AdapterArgs are the adapter's command.
+	Adapter     string
+	AdapterArgs []string
+	// Claude is the absolute path of the claude command.
+	Claude string
+	// Env is the service's own environment.
+	Env []string
+	// Log receives the service's log lines. Nil discards them.
+	Log *log.Logger
+	// Now gives the time. Nil means time.Now.
+	Now func() time.Time
+}
+
 type entry struct {
-	session *Session
-	log     *EventLog
-	created time.Time
+	session    *Session
+	log        *EventLog
+	transcript *Transcript
+	adapter    *adapterGroup
+	created    time.Time
 }
 
 // Manager holds the service's sessions and answers the client API's requests about them.
 type Manager struct {
+	cfg Config
+
 	mu       sync.Mutex
 	sessions map[string]*entry
 }
 
 // NewManager returns a manager with no sessions.
-func NewManager() *Manager {
-	return &Manager{sessions: make(map[string]*entry)}
+func NewManager(cfg Config) *Manager {
+	if cfg.Log == nil {
+		cfg.Log = log.New(io.Discard, "", 0)
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	return &Manager{cfg: cfg, sessions: make(map[string]*entry)}
 }
 
-// Start starts a session in folder.
-func (m *Manager) Start(_ context.Context, _ string) (string, error) {
-	return "", errors.New("starting a session is not available in this version")
+// Start checks folder, creates a session there and returns its identifier. The adapter starts in the background.
+func (m *Manager) Start(_ context.Context, folder string) (string, error) {
+	if err := checkFolder(folder); err != nil {
+		return "", err
+	}
+	if err := CheckTrust(m.cfg.Home, folder); err != nil {
+		var untrusted *UntrustedFolderError
+		if errors.As(err, &untrusted) {
+			return "", &Error{Code: CodeUntrusted, Message: err.Error() + "."}
+		}
+		return "", err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range m.sessions {
+		if !e.session.State().final() {
+			return "", &Error{Code: CodeSessionRunning, Message: fmt.Sprintf("A session is already running: %s.", e.session.id)}
+		}
+	}
+	id, err := newSessionID(m.cfg.Now())
+	if err != nil {
+		return "", err
+	}
+	created := m.cfg.Now().UTC()
+	transcript, err := CreateTranscript(m.cfg.Dir, Header{Session: id, Folder: folder, Created: created})
+	if err != nil {
+		return "", fmt.Errorf("the transcript could not be created: %w", err)
+	}
+	e := &entry{log: NewEventLog(id, transcript, m.cfg.Now), transcript: transcript, adapter: &adapterGroup{}, created: created}
+	run := &acpRun{}
+	e.session = newSession(id, folder, e.log, sessionDeps{
+		Prompt:      run.prompt,
+		Cancel:      run.cancel,
+		StopAdapter: e.adapter.stop,
+	})
+	m.sessions[id] = e
+	m.cfg.Log.Printf("%s: starting in %s", id, folder)
+	go m.run(e, run)
+	return id, nil
+}
+
+func (m *Manager) run(e *entry, run *acpRun) {
+	s := e.session
+	ctx := s.Context()
+	env := AdapterEnvironment(m.cfg.Env, m.cfg.Claude)
+	fail := func(err error) {
+		m.cfg.Log.Printf("%s: failed: %v", s.id, err)
+		s.Fail(sentence(err.Error()))
+		e.adapter.stop()
+	}
+	if err := CheckClaudeVersion(ctx, m.cfg.Claude, env); err != nil {
+		fail(err)
+		return
+	}
+	if err := CheckClaudeLogin(ctx, m.cfg.Claude, s.folder, env); err != nil {
+		fail(err)
+		return
+	}
+	proc, err := e.adapter.start(s.id, m.cfg.Adapter, m.cfg.AdapterArgs, s.folder, env, m.cfg.Log)
+	if errors.Is(err, errAdapterStopped) {
+		return
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	go func() {
+		<-proc.exited
+		message, asked := proc.exitMessage()
+		if asked {
+			return
+		}
+		m.cfg.Log.Printf("%s: %s", s.id, message)
+		s.Exited(message)
+	}()
+
+	startCtx, cancel := context.WithTimeout(ctx, StartTimeout)
+	defer cancel()
+	client, info, err := acpclient.Connect(startCtx, proc.stdin, proc.stdout, &handler{session: s, log: m.cfg.Log}, s.folder)
+	if err != nil {
+		if errors.Is(startCtx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("Claude Code's adapter did not start within %v", StartTimeout) //nolint:staticcheck // the message starts with the name Claude Code
+		}
+		fail(err)
+		return
+	}
+	run.set(client)
+	s.Ready(info.ACPSession, info.AdapterVersion)
+	m.cfg.Log.Printf("%s: ready", s.id)
 }
 
 // List returns every session, newest first.
 func (m *Manager) List() []SessionInfo {
-	m.mu.Lock()
-	entries := make([]*entry, 0, len(m.sessions))
-	for _, e := range m.sessions {
-		entries = append(entries, e)
-	}
-	m.mu.Unlock()
-	sort.Slice(entries, func(i, j int) bool {
+	entries := m.entries()
+	sort.SliceStable(entries, func(i, j int) bool {
 		if !entries[i].created.Equal(entries[j].created) {
 			return entries[i].created.After(entries[j].created)
 		}
@@ -115,7 +237,7 @@ func (m *Manager) Unsubscribe(o *Outbox, session string, response []byte) error 
 // Approvals returns every waiting permission request, oldest first.
 func (m *Manager) Approvals() []Approval {
 	approvals := []Approval{}
-	for _, e := range m.entries() {
+	for _, e := range m.oldestFirst() {
 		approvals = append(approvals, e.session.Approvals()...)
 	}
 	return approvals
@@ -123,7 +245,7 @@ func (m *Manager) Approvals() []Approval {
 
 // Answer answers the permission request with option.
 func (m *Manager) Answer(request, option string) error {
-	for _, e := range m.entries() {
+	for _, e := range m.oldestFirst() {
 		err := e.session.Answer(request, option)
 		var serr *Error
 		if errors.As(err, &serr) && serr.Code == CodeNoRequest {
@@ -136,7 +258,13 @@ func (m *Manager) Answer(request, option string) error {
 
 // AdapterProcesses returns the process identifiers of the running adapters.
 func (m *Manager) AdapterProcesses() []int {
-	return nil
+	var pids []int
+	for _, e := range m.entries() {
+		if pid := e.adapter.pid(); pid != 0 {
+			pids = append(pids, pid)
+		}
+	}
+	return pids
 }
 
 func (m *Manager) entries() []*entry {
@@ -146,7 +274,17 @@ func (m *Manager) entries() []*entry {
 	for _, e := range m.sessions {
 		entries = append(entries, e)
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].created.Before(entries[j].created) })
+	return entries
+}
+
+func (m *Manager) oldestFirst() []*entry {
+	entries := m.entries()
+	sort.SliceStable(entries, func(i, j int) bool {
+		if !entries[i].created.Equal(entries[j].created) {
+			return entries[i].created.Before(entries[j].created)
+		}
+		return entries[i].session.id < entries[j].session.id
+	})
 	return entries
 }
 
@@ -158,4 +296,97 @@ func (m *Manager) lookup(session string) (*entry, error) {
 		return nil, &Error{Code: CodeNoSession, Message: fmt.Sprintf("No session has the identifier %s.", session)}
 	}
 	return e, nil
+}
+
+func checkFolder(folder string) error {
+	if !filepath.IsAbs(folder) {
+		return &Error{Code: CodeBadFolder, Message: fmt.Sprintf("The project folder %s is not an absolute path.", folder)}
+	}
+	info, err := os.Stat(folder)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return &Error{Code: CodeBadFolder, Message: fmt.Sprintf("The project folder %s does not exist.", folder)}
+	case err != nil:
+		return &Error{Code: CodeBadFolder, Message: fmt.Sprintf("The project folder %s could not be read: %v.", folder, err)}
+	case !info.IsDir():
+		return &Error{Code: CodeBadFolder, Message: fmt.Sprintf("The project folder %s is not a folder.", folder)}
+	}
+	return nil
+}
+
+func newSessionID(now time.Time) (string, error) {
+	b := make([]byte, 3)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "s-" + now.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b), nil
+}
+
+func sentence(message string) string {
+	if message == "" || message[len(message)-1] == '.' {
+		return message
+	}
+	return message + "."
+}
+
+type acpRun struct {
+	mu     sync.Mutex
+	client *acpclient.Client
+}
+
+func (r *acpRun) set(c *acpclient.Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.client = c
+}
+
+func (r *acpRun) get() *acpclient.Client {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.client
+}
+
+func (r *acpRun) prompt(ctx context.Context, text string) TurnOutcome {
+	c := r.get()
+	if c == nil {
+		return TurnOutcome{Lost: true}
+	}
+	reason, err := c.Prompt(ctx, text)
+	var remote *acpclient.RemoteError
+	switch {
+	case errors.As(err, &remote):
+		return TurnOutcome{Reason: ReasonError, Message: remote.Message}
+	case err != nil:
+		return TurnOutcome{Lost: true}
+	}
+	return TurnOutcome{Reason: reason}
+}
+
+func (r *acpRun) cancel() {
+	c := r.get()
+	if c == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), StopGrace)
+	defer cancel()
+	_ = c.Cancel(ctx) // a lost connection ends the turn on its own
+}
+
+type handler struct {
+	session *Session
+	log     *log.Logger
+}
+
+func (h *handler) Update(acpclient.Update) {}
+
+func (h *handler) RequestPermission(ctx context.Context, p acpclient.Permission) (string, bool) {
+	in := PermissionInput{ToolCall: p.ToolCall, Title: p.Title}
+	for _, o := range p.Options {
+		in.Options = append(in.Options, Option{ID: o.ID, Name: o.Name, Kind: o.Kind})
+	}
+	return h.session.RequestPermission(ctx, in)
+}
+
+func (h *handler) Skipped(kind string) {
+	h.log.Printf("%s: left out an update of kind %s", h.session.id, kind)
 }

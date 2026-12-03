@@ -90,7 +90,15 @@ func serve(cfg serveConfig, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	manager := service.NewManager()
+	manager := service.NewManager(service.Config{
+		Dir:         dir,
+		Home:        home,
+		Adapter:     cfg.adapter,
+		AdapterArgs: cfg.adapterArgs,
+		Claude:      cfg.claude,
+		Env:         os.Environ(),
+		Log:         logger,
+	})
 	server := api.NewServer(manager, api.Options{Version: version.Version, Log: logger, Adapters: manager.AdapterProcesses})
 
 	signals := make(chan os.Signal, 1)
