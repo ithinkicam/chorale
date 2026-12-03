@@ -352,3 +352,34 @@ func assertNothingQueued(t *testing.T, o *Outbox) {
 		t.Errorf("found the frame %s queued, want none", data)
 	}
 }
+
+func TestAnEventSentWithoutRecordingIsNumberedAndSent(t *testing.T) {
+	rec := &failingRecorder{t: t}
+	l := NewEventLog("s-1", rec, fixedClock)
+	if _, err := l.Append(reply("x")); err != nil {
+		t.Fatalf("Append returned %v, want no error", err)
+	}
+	o := NewOutbox()
+	l.Subscribe(o, 0, response(1))
+	nextFrame(t, o)
+	nextFrame(t, o)
+
+	sent := l.Send(Event{Kind: KindState, State: StateFailed, Message: "The transcript couldn't be written."})
+
+	if sent.Seq != 2 || sent.Session != "s-1" {
+		t.Errorf("the sent event is %+v, want event 2 of s-1", sent)
+	}
+	if f := nextFrame(t, o); f.Params.Seq != 2 {
+		t.Errorf("sent %+v, want event 2", f)
+	}
+	if len(rec.recorded) != 1 {
+		t.Errorf("recorded %v, want only event 1", rec.recorded)
+	}
+	late := NewOutbox()
+	l.Subscribe(late, 0, response(2))
+	nextFrame(t, late)
+	nextFrame(t, late)
+	if f := nextFrame(t, late); f.Params.Seq != 2 {
+		t.Errorf("replay sent %+v, want event 2", f)
+	}
+}

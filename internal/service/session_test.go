@@ -15,13 +15,30 @@ const waitLimit = 5 * time.Second
 type recordingSink struct {
 	mu     sync.Mutex
 	events []Event
+	fail   error
 }
 
 func (r *recordingSink) Append(e Event) (Event, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.fail != nil {
+		return Event{}, r.fail
+	}
 	r.events = append(r.events, e)
 	return e, nil
+}
+
+func (r *recordingSink) Send(e Event) Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.events = append(r.events, e)
+	return e
+}
+
+func (r *recordingSink) failWith(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail = err
 }
 
 func (r *recordingSink) all() []Event {
@@ -752,4 +769,43 @@ func TestTheAdapterIsToldToCancelBeforeWaitingRequestsAreCancelled(t *testing.T)
 		t.Errorf("Cancel returned %v, want no error", err)
 	}
 	h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+}
+
+func TestAFailedTranscriptWriteFailsTheSessionAndStopsTheAdapter(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	request, result := h.askPermission("call_1")
+	h.sink.failWith(errors.New("no space left on device"))
+
+	h.s.Report(Event{Kind: KindReply, Text: "never written"})
+
+	select {
+	case <-h.agent.stopCalls:
+	case <-time.After(waitLimit):
+		t.Fatal("the adapter was never stopped")
+	}
+	if r := waitResult(t, result); !r.cancelled {
+		t.Errorf("the waiting request was resolved with %+v, want withdrawn", r)
+	}
+	if got := h.s.State(); got != StateFailed {
+		t.Errorf("state is %q, want %q", got, StateFailed)
+	}
+	events := h.sink.all()
+	var withdrawn bool
+	for _, e := range events {
+		if e.Text == "never written" {
+			t.Errorf("the event that couldn't be written was sent: %+v", e)
+		}
+		if e.Kind == KindPermissionWithdrawn && e.Request == request {
+			withdrawn = true
+		}
+	}
+	if !withdrawn {
+		t.Errorf("no permission_withdrawn for %s among %v", request, h.sink.kinds())
+	}
+	last := events[len(events)-1]
+	if last.Kind != KindState || last.State != StateFailed || !strings.Contains(last.Message, "transcript couldn't be written") || !strings.Contains(last.Message, "no space left on device") {
+		t.Errorf("the last event is %+v, want failed saying the transcript couldn't be written, and why", last)
+	}
+	assertCode(t, h.s.Prompt("again"), CodeWrongState, "failed")
 }
