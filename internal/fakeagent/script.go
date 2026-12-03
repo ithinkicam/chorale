@@ -109,12 +109,13 @@ type PlanEntry struct {
 	Status   string `json:"status"`
 }
 
-// Permission is a permission request the agent sends and waits on.
+// Permission is a permission request the agent sends and, unless NoWait, waits on.
 type Permission struct {
 	ToolCall string   `json:"tool_call"`
 	Title    string   `json:"title"`
 	Kind     string   `json:"kind"`
 	Options  []Option `json:"options"`
+	NoWait   bool     `json:"no_wait"`
 }
 
 // Option is one answer a permission request offers.

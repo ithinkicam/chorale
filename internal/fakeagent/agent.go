@@ -201,7 +201,12 @@ func (a *agent) run(ctx context.Context, session acp.SessionId, steps []Step) (a
 				return "", err
 			}
 		case StepPermission:
-			if _, err := a.conn.RequestPermission(send, permissionRequest(session, step.Permission)); err != nil {
+			request := permissionRequest(session, step.Permission)
+			if step.Permission.NoWait {
+				go func() { _, _ = a.conn.RequestPermission(send, request) }() // nobody waits on the answer
+				continue
+			}
+			if _, err := a.conn.RequestPermission(send, request); err != nil {
 				return "", err
 			}
 		case StepChildIgnoringTerm:

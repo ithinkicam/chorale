@@ -729,3 +729,25 @@ func equalStrings(got, want []string) bool {
 	}
 	return true
 }
+
+func TestAPermissionThatDoesNotWaitLetsTheScriptGoOn(t *testing.T) {
+	h := startAgent(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "call_1", "title": "go test ./...", "no_wait": true, "options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}},
+		{"pause": "500ms"},
+		{"stderr": "adapter going down"},
+		{"exit": 3}
+	]}]}`)
+	session := h.ready(t)
+
+	h.promptAsync(session, "go")
+	req := h.peer.nextPermission(t)
+	if req.params.ToolCall.ToolCallId != "call_1" {
+		t.Errorf("permission is for %q, want %q", req.params.ToolCall.ToolCallId, "call_1")
+	}
+	if code := h.waitExit(t); code != 3 {
+		t.Errorf("exit code is %d, want 3 with the permission still unanswered", code)
+	}
+	if got := h.stderr.String(); got != "adapter going down\n" {
+		t.Errorf("standard error is %q, want %q", got, "adapter going down\n")
+	}
+}
