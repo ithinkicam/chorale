@@ -1,0 +1,718 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+const waitLimit = 5 * time.Second
+
+type recordingSink struct {
+	mu     sync.Mutex
+	events []Event
+}
+
+func (r *recordingSink) Append(e Event) (Event, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.events = append(r.events, e)
+	return e, nil
+}
+
+func (r *recordingSink) all() []Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.events)
+}
+
+func (r *recordingSink) states() []State {
+	var states []State
+	for _, e := range r.all() {
+		if e.Kind == KindState {
+			states = append(states, e.State)
+		}
+	}
+	return states
+}
+
+func (r *recordingSink) kinds() []string {
+	var kinds []string
+	for _, e := range r.all() {
+		kinds = append(kinds, e.Kind)
+	}
+	return kinds
+}
+
+type fakeAgent struct {
+	prompts    chan string
+	outcomes   chan TurnOutcome
+	cancels    chan struct{}
+	stopCalls  chan struct{}
+	stopResume chan struct{}
+	quit       chan struct{}
+}
+
+func newFakeAgent() *fakeAgent {
+	return &fakeAgent{
+		prompts:    make(chan string, 4),
+		outcomes:   make(chan TurnOutcome, 4),
+		cancels:    make(chan struct{}, 4),
+		stopCalls:  make(chan struct{}, 4),
+		stopResume: make(chan struct{}),
+		quit:       make(chan struct{}),
+	}
+}
+
+func (a *fakeAgent) deps() sessionDeps {
+	return sessionDeps{
+		Prompt: func(_ context.Context, text string) TurnOutcome {
+			a.prompts <- text
+			select {
+			case o := <-a.outcomes:
+				return o
+			case <-a.quit:
+				return TurnOutcome{Lost: true}
+			}
+		},
+		Cancel: func() { a.cancels <- struct{}{} },
+		StopAdapter: func() {
+			a.stopCalls <- struct{}{}
+			<-a.stopResume
+		},
+	}
+}
+
+type harness struct {
+	t       *testing.T
+	sink    *recordingSink
+	agent   *fakeAgent
+	s       *Session
+	release sync.Once
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	h := &harness{t: t, sink: &recordingSink{}, agent: newFakeAgent()}
+	h.s = newSession("s-1", "/work/project", h.sink, h.agent.deps())
+	t.Cleanup(h.releaseStop)
+	t.Cleanup(func() { close(h.agent.quit) })
+	return h
+}
+
+func (h *harness) releaseStop() {
+	h.release.Do(func() { close(h.agent.stopResume) })
+}
+
+func (h *harness) ready() {
+	h.t.Helper()
+	h.s.Ready("acp-1", "0.114.0")
+}
+
+func (h *harness) working() {
+	h.t.Helper()
+	h.ready()
+	if err := h.s.Prompt("go"); err != nil {
+		h.t.Fatalf("Prompt returned %v, want no error", err)
+	}
+	h.waitPrompt()
+}
+
+func (h *harness) waitPrompt() string {
+	h.t.Helper()
+	select {
+	case text := <-h.agent.prompts:
+		return text
+	case <-time.After(waitLimit):
+		h.t.Fatal("the agent was never sent the prompt")
+		return ""
+	}
+}
+
+type permissionResult struct {
+	option    string
+	cancelled bool
+}
+
+func (h *harness) askPermission(toolCall string) (string, <-chan permissionResult) {
+	h.t.Helper()
+	before := len(h.s.Approvals())
+	results := make(chan permissionResult, 1)
+	go func() {
+		option, cancelled := h.s.RequestPermission(context.Background(), PermissionInput{
+			ToolCall: toolCall,
+			Title:    "Run " + toolCall,
+			Options: []Option{
+				{ID: "allow", Name: "Allow once", Kind: "allow_once"},
+				{ID: "reject", Name: "Reject", Kind: "reject_once"},
+			},
+		})
+		results <- permissionResult{option: option, cancelled: cancelled}
+	}()
+	deadline := time.Now().Add(waitLimit)
+	for {
+		approvals := h.s.Approvals()
+		if len(approvals) > before {
+			return approvals[len(approvals)-1].Request, results
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatal("the permission request never became pending")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) waitFor(cond func() bool, what string) {
+	h.t.Helper()
+	deadline := time.Now().Add(waitLimit)
+	for !cond() {
+		if time.Now().After(deadline) {
+			h.t.Fatalf("waited for %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) finishTurn(o TurnOutcome) {
+	h.t.Helper()
+	before := len(h.sink.all())
+	h.agent.outcomes <- o
+	if o.Lost {
+		h.settle()
+		return
+	}
+	h.waitFor(func() bool { return len(h.sink.all()) > before }, "the turn to end")
+}
+
+func (h *harness) finishIgnoredTurn(o TurnOutcome) {
+	h.t.Helper()
+	h.agent.outcomes <- o
+	h.settle()
+}
+
+func (h *harness) settle() {
+	h.waitFor(func() bool { return len(h.agent.outcomes) == 0 }, "the session to take the outcome")
+	time.Sleep(50 * time.Millisecond)
+}
+
+func waitResult(t *testing.T, results <-chan permissionResult) permissionResult {
+	t.Helper()
+	select {
+	case r := <-results:
+		return r
+	case <-time.After(waitLimit):
+		t.Fatal("the permission request was never resolved")
+		return permissionResult{}
+	}
+}
+
+func assertCode(t *testing.T, err error, code int, mentions string) {
+	t.Helper()
+	var se *Error
+	if !errors.As(err, &se) {
+		t.Fatalf("returned %v, want a service error with code %d", err, code)
+	}
+	if se.Code != code {
+		t.Errorf("returned code %d (%q), want %d", se.Code, se.Message, code)
+	}
+	if !strings.Contains(se.Message, mentions) {
+		t.Errorf("returned %q, want it to mention %q", se.Message, mentions)
+	}
+}
+
+func assertStates(t *testing.T, sink *recordingSink, want ...State) {
+	t.Helper()
+	if got := sink.states(); !slices.Equal(got, want) {
+		t.Errorf("states are %q, want %q", got, want)
+	}
+}
+
+func TestASessionBeginsStarting(t *testing.T) {
+	h := newHarness(t)
+
+	if got := h.s.State(); got != StateStarting {
+		t.Errorf("state is %q, want %q", got, StateStarting)
+	}
+	events := h.sink.all()
+	if len(events) != 1 || events[0].Kind != KindState || events[0].State != StateStarting || events[0].Session != "s-1" {
+		t.Errorf("events are %+v, want one starting state for s-1", events)
+	}
+}
+
+func TestReadyCarriesTheACPSessionAndAdapterVersion(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+
+	events := h.sink.all()
+	last := events[len(events)-1]
+	if last.State != StateReady || last.ACPSession != "acp-1" || last.AdapterVersion == nil || *last.AdapterVersion != "0.114.0" {
+		t.Errorf("the last event is %+v, want ready with acp-1 and 0.114.0", last)
+	}
+}
+
+func TestAnUnknownAdapterVersionIsEmpty(t *testing.T) {
+	h := newHarness(t)
+	h.s.Ready("acp-1", "")
+
+	last := h.sink.all()[len(h.sink.all())-1]
+	if last.AdapterVersion == nil || *last.AdapterVersion != "" {
+		t.Errorf("the ready event's adapter version is %v, want an empty string that is present", last.AdapterVersion)
+	}
+}
+
+func TestAPromptMakesTheSessionWorking(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+
+	if err := h.s.Prompt("Say hello"); err != nil {
+		t.Fatalf("Prompt returned %v, want no error", err)
+	}
+	if got := h.waitPrompt(); got != "Say hello" {
+		t.Errorf("the agent got %q, want %q", got, "Say hello")
+	}
+	events := h.sink.all()
+	tail := events[len(events)-2:]
+	if tail[0].Kind != KindPrompt || tail[0].Text != "Say hello" || tail[1].State != StateWorking {
+		t.Errorf("the last events are %+v, want the prompt then working", tail)
+	}
+}
+
+func TestTheEndOfATurnMakesTheSessionReady(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.finishTurn(TurnOutcome{Reason: "finished"})
+
+	h.waitFor(func() bool { return h.s.State() == StateReady }, "ready")
+	events := h.sink.all()
+	tail := events[len(events)-2:]
+	if tail[0].Kind != KindTurnEnd || tail[0].Reason != "finished" || tail[1].State != StateReady {
+		t.Errorf("the last events are %+v, want turn_end finished then ready", tail)
+	}
+}
+
+func TestAnAdapterErrorEndsTheTurnAndTheSessionStaysUsable(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.finishTurn(TurnOutcome{Reason: ReasonError, Message: "Usage limit reached"})
+
+	h.waitFor(func() bool { return h.s.State() == StateReady }, "ready")
+	events := h.sink.all()
+	tail := events[len(events)-2:]
+	if tail[0].Kind != KindTurnEnd || tail[0].Reason != ReasonError || tail[0].Message != "Usage limit reached" || tail[1].State != StateReady {
+		t.Errorf("the last events are %+v, want turn_end error with the message then ready", tail)
+	}
+	if err := h.s.Prompt("again"); err != nil {
+		t.Errorf("a prompt after an adapter error returned %v, want no error", err)
+	}
+}
+
+func TestAPermissionRequestWaitsAndIsAnswered(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	request, results := h.askPermission("call_1")
+	if got := h.s.State(); got != StateWaitingForApproval {
+		t.Errorf("state is %q, want %q", got, StateWaitingForApproval)
+	}
+	if err := h.s.Answer(request, "allow"); err != nil {
+		t.Fatalf("Answer returned %v, want no error", err)
+	}
+	if r := waitResult(t, results); r.cancelled || r.option != "allow" {
+		t.Errorf("the request was resolved with %+v, want option allow", r)
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateWaitingForApproval, StateWorking)
+	kinds := h.sink.kinds()
+	if !slices.Contains(kinds, KindPermissionRequest) || !slices.Contains(kinds, KindPermissionAnswered) {
+		t.Errorf("event kinds are %q, want a permission request and its answer", kinds)
+	}
+	if got := len(h.s.Approvals()); got != 0 {
+		t.Errorf("%d approvals still wait, want none", got)
+	}
+}
+
+func TestTheSessionWaitsUntilTheLastRequestIsAnswered(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	first, _ := h.askPermission("call_1")
+	second, _ := h.askPermission("call_2")
+	if err := h.s.Answer(first, "allow"); err != nil {
+		t.Fatalf("Answer returned %v, want no error", err)
+	}
+	if got := h.s.State(); got != StateWaitingForApproval {
+		t.Errorf("state after one of two answers is %q, want %q", got, StateWaitingForApproval)
+	}
+	if err := h.s.Answer(second, "reject"); err != nil {
+		t.Fatalf("Answer returned %v, want no error", err)
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateWaitingForApproval, StateWorking)
+}
+
+func TestApprovalsAreListedOldestFirst(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	first, _ := h.askPermission("call_1")
+	second, _ := h.askPermission("call_2")
+	approvals := h.s.Approvals()
+	if len(approvals) != 2 || approvals[0].Request != first || approvals[1].Request != second {
+		t.Fatalf("approvals are %+v, want %s then %s", approvals, first, second)
+	}
+	if approvals[0].Session != "s-1" || approvals[0].Title != "Run call_1" || len(approvals[0].Options) != 2 {
+		t.Errorf("the first approval is %+v, want s-1's call_1 with two options", approvals[0])
+	}
+	if first == second {
+		t.Errorf("both requests have the identifier %q, want distinct ones", first)
+	}
+}
+
+func TestAnswersAreChecked(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	request, _ := h.askPermission("call_1")
+
+	assertCode(t, h.s.Answer("nope", "allow"), CodeNoRequest, "nope")
+	assertCode(t, h.s.Answer(request, "maybe"), CodeNoOption, "maybe")
+	if err := h.s.Answer(request, "allow"); err != nil {
+		t.Fatalf("Answer returned %v, want no error", err)
+	}
+	assertCode(t, h.s.Answer(request, "allow"), CodeRequestDone, request)
+}
+
+func TestCancellingWhileWaitingKeepsTheStateAndCancelsTheRequests(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	first, firstResult := h.askPermission("call_1")
+	_, secondResult := h.askPermission("call_2")
+
+	if err := h.s.Cancel(); err != nil {
+		t.Fatalf("Cancel returned %v, want no error", err)
+	}
+	for _, results := range []<-chan permissionResult{firstResult, secondResult} {
+		if r := waitResult(t, results); !r.cancelled {
+			t.Errorf("a waiting request was resolved with %+v, want cancelled", r)
+		}
+	}
+	select {
+	case <-h.agent.cancels:
+	case <-time.After(waitLimit):
+		t.Fatal("the agent was never told to cancel")
+	}
+	if got := h.s.State(); got != StateWaitingForApproval {
+		t.Errorf("state while cancelling is %q, want it kept as %q", got, StateWaitingForApproval)
+	}
+	assertCode(t, h.s.Answer(first, "allow"), CodeRequestDone, first)
+
+	h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+	h.waitFor(func() bool { return h.s.State() == StateReady }, "ready")
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateWaitingForApproval, StateReady)
+	cancelled := 0
+	for _, e := range h.sink.all() {
+		if e.Kind == KindPermissionCancelled {
+			cancelled++
+		}
+	}
+	if cancelled != 2 {
+		t.Errorf("found %d permission_cancelled events, want 2", cancelled)
+	}
+	last := h.sink.all()
+	if end := last[len(last)-2]; end.Kind != KindTurnEnd || end.Reason != ReasonCancelled {
+		t.Errorf("the turn ended with %+v, want turn_end cancelled", end)
+	}
+}
+
+func TestTheCancellingWindow(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	if err := h.s.Cancel(); err != nil {
+		t.Fatalf("Cancel returned %v, want no error", err)
+	}
+	if err := h.s.Cancel(); err != nil {
+		t.Errorf("a second Cancel returned %v, want no error", err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if got := len(h.agent.cancels); got != 1 {
+		t.Errorf("the agent was told to cancel %d times, want once", got)
+	}
+
+	option, cancelled := h.s.RequestPermission(context.Background(), PermissionInput{
+		ToolCall: "call_9",
+		Title:    "one more",
+		Options:  []Option{{ID: "allow", Name: "Allow once", Kind: "allow_once"}},
+	})
+	if !cancelled || option != "" {
+		t.Errorf("a request while cancelling was resolved with %q, %v, want cancelled at once", option, cancelled)
+	}
+	if got := len(h.s.Approvals()); got != 0 {
+		t.Errorf("%d approvals wait while cancelling, want none", got)
+	}
+	kinds := h.sink.kinds()
+	if n := len(kinds); n < 2 || kinds[n-2] != KindPermissionRequest || kinds[n-1] != KindPermissionCancelled {
+		t.Errorf("event kinds end %q, want a permission request then its cancellation", kinds)
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking)
+
+	h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+	h.waitFor(func() bool { return h.s.State() == StateReady }, "ready")
+
+	if err := h.s.Prompt("next"); err != nil {
+		t.Fatalf("Prompt returned %v, want no error", err)
+	}
+	h.waitPrompt()
+	h.askPermission("call_10")
+	if got := h.s.State(); got != StateWaitingForApproval {
+		t.Errorf("a request in the next turn left the state %q, want %q", got, StateWaitingForApproval)
+	}
+}
+
+func TestStoppingWhileStartingWinsOverALateStart(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.s.Context()
+
+	done := make(chan error, 1)
+	go func() { done <- h.s.Stop() }()
+	<-h.agent.stopCalls
+	select {
+	case <-ctx.Done():
+	default:
+		t.Error("the session's context is still live while stopping, want it cancelled")
+	}
+	h.s.Ready("acp-1", "0.114.0")
+	h.s.Fail("Claude Code did not start in time")
+	h.releaseStop()
+	if err := <-done; err != nil {
+		t.Fatalf("Stop returned %v, want no error", err)
+	}
+	h.s.Ready("acp-1", "0.114.0")
+	h.s.Fail("too late")
+
+	assertStates(t, h.sink, StateStarting, StateStopped)
+	if got := h.s.State(); got != StateStopped {
+		t.Errorf("state is %q, want %q", got, StateStopped)
+	}
+}
+
+func TestStoppingWhileWaitingWithdrawsTheRequests(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	_, results := h.askPermission("call_1")
+
+	done := make(chan error, 1)
+	go func() { done <- h.s.Stop() }()
+	<-h.agent.stopCalls
+	if r := waitResult(t, results); !r.cancelled {
+		t.Errorf("the waiting request was resolved with %+v, want cancelled", r)
+	}
+	h.releaseStop()
+	if err := <-done; err != nil {
+		t.Fatalf("Stop returned %v, want no error", err)
+	}
+	h.finishIgnoredTurn(TurnOutcome{Reason: "finished"})
+
+	kinds := h.sink.kinds()
+	if !slices.Contains(kinds, KindPermissionWithdrawn) {
+		t.Errorf("event kinds are %q, want a permission_withdrawn", kinds)
+	}
+	if slices.Contains(kinds, KindTurnEnd) {
+		t.Errorf("event kinds are %q, want no turn_end after stopping", kinds)
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateWaitingForApproval, StateStopped)
+	if got := len(h.s.Approvals()); got != 0 {
+		t.Errorf("%d approvals wait after stopping, want none", got)
+	}
+}
+
+func TestConcurrentStopsStopOnce(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+
+	first := make(chan error, 1)
+	go func() { first <- h.s.Stop() }()
+	<-h.agent.stopCalls
+	second := make(chan error, 1)
+	go func() { second <- h.s.Stop() }()
+
+	select {
+	case err := <-second:
+		t.Fatalf("the second Stop returned %v while the first was still stopping, want it to wait", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	h.releaseStop()
+	if err := <-first; err != nil {
+		t.Errorf("the first Stop returned %v, want no error", err)
+	}
+	select {
+	case err := <-second:
+		assertCode(t, err, CodeWrongState, "stopped")
+	case <-time.After(waitLimit):
+		t.Fatal("the second Stop never returned")
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateStopped)
+	if got := len(h.agent.stopCalls); got != 0 {
+		t.Errorf("the adapter was stopped %d more times, want once in all", got)
+	}
+}
+
+func TestATransportErrorAfterAnUnexpectedExitEndsNothing(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	_, results := h.askPermission("call_1")
+
+	h.s.Exited("Claude Code stopped unexpectedly with exit code 3")
+	if r := waitResult(t, results); !r.cancelled {
+		t.Errorf("the waiting request was resolved with %+v, want cancelled", r)
+	}
+	h.finishIgnoredTurn(TurnOutcome{Lost: true})
+
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateWaitingForApproval, StateFailed)
+	events := h.sink.all()
+	if slices.Contains(h.sink.kinds(), KindTurnEnd) {
+		t.Errorf("events are %+v, want no turn_end after the adapter exited", events)
+	}
+	var failed Event
+	for _, e := range events {
+		if e.State == StateFailed {
+			failed = e
+		}
+	}
+	if failed.Message != "Claude Code stopped unexpectedly with exit code 3" {
+		t.Errorf("the failed state says %q, want the exit message", failed.Message)
+	}
+	if !slices.Contains(h.sink.kinds(), KindPermissionWithdrawn) {
+		t.Errorf("event kinds are %q, want a permission_withdrawn", h.sink.kinds())
+	}
+}
+
+func TestATransportErrorWhileStoppingEndsNothing(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	done := make(chan error, 1)
+	go func() { done <- h.s.Stop() }()
+	<-h.agent.stopCalls
+	h.finishTurn(TurnOutcome{Lost: true})
+	h.releaseStop()
+	if err := <-done; err != nil {
+		t.Fatalf("Stop returned %v, want no error", err)
+	}
+
+	if slices.Contains(h.sink.kinds(), KindTurnEnd) {
+		t.Errorf("event kinds are %q, want no turn_end", h.sink.kinds())
+	}
+	assertStates(t, h.sink, StateStarting, StateReady, StateWorking, StateStopped)
+}
+
+func TestALostTurnOnALiveSessionEndsNothing(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.finishTurn(TurnOutcome{Lost: true})
+
+	if slices.Contains(h.sink.kinds(), KindTurnEnd) {
+		t.Errorf("event kinds are %q, want no turn_end for a lost turn", h.sink.kinds())
+	}
+	if got := h.s.State(); got != StateWorking {
+		t.Errorf("state is %q, want it left %q for the exit watcher", got, StateWorking)
+	}
+}
+
+func TestFinalStatesStayFinal(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+	h.s.Fail("Claude Code stopped unexpectedly")
+	h.s.Fail("again")
+	h.s.Exited("and again")
+	h.s.Ready("acp-2", "1.0.0")
+
+	assertStates(t, h.sink, StateStarting, StateReady, StateFailed)
+}
+
+type requestCase struct {
+	name string
+	do   func(s *Session) error
+}
+
+var requests = []requestCase{
+	{"prompt", func(s *Session) error { return s.Prompt("hi") }},
+	{"cancel", func(s *Session) error { return s.Cancel() }},
+}
+
+func TestRequestsInEachState(t *testing.T) {
+	setups := map[State]func(h *harness){
+		StateStarting: func(*harness) {},
+		StateReady:    func(h *harness) { h.ready() },
+		StateWorking:  func(h *harness) { h.working() },
+		StateWaitingForApproval: func(h *harness) {
+			h.working()
+			h.askPermission("call_1")
+		},
+		StateFailed: func(h *harness) { h.s.Fail("broken") },
+		StateStopped: func(h *harness) {
+			h.releaseStop()
+			if err := h.s.Stop(); err != nil {
+				h.t.Fatalf("Stop returned %v, want no error", err)
+			}
+		},
+	}
+	allowed := map[string][]State{
+		"prompt": {StateReady},
+		"cancel": {StateWorking, StateWaitingForApproval},
+	}
+	for state, setup := range setups {
+		for _, req := range requests {
+			t.Run(req.name+" while "+string(state), func(t *testing.T) {
+				h := newHarness(t)
+				setup(h)
+				err := req.do(h.s)
+				if slices.Contains(allowed[req.name], state) {
+					if err != nil {
+						t.Errorf("returned %v, want no error", err)
+					}
+					return
+				}
+				assertCode(t, err, CodeWrongState, string(state))
+			})
+		}
+		t.Run("stop while "+string(state), func(t *testing.T) {
+			h := newHarness(t)
+			setup(h)
+			h.releaseStop()
+			err := h.s.Stop()
+			if state == StateStopped || state == StateFailed {
+				assertCode(t, err, CodeWrongState, string(state))
+				return
+			}
+			if err != nil {
+				t.Errorf("returned %v, want no error", err)
+			}
+		})
+	}
+}
+
+func TestRequestsWhileStoppingAreRefusedNamingTheState(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+
+	done := make(chan error, 1)
+	go func() { done <- h.s.Stop() }()
+	<-h.agent.stopCalls
+
+	assertCode(t, h.s.Prompt("hi"), CodeWrongState, string(StateWorking))
+	assertCode(t, h.s.Cancel(), CodeWrongState, string(StateWorking))
+	if option, cancelled := h.s.RequestPermission(context.Background(), PermissionInput{
+		ToolCall: "call_1", Title: "t", Options: []Option{{ID: "a", Name: "A", Kind: "allow_once"}},
+	}); !cancelled || option != "" {
+		t.Errorf("a request while stopping was resolved with %q, %v, want cancelled", option, cancelled)
+	}
+	h.releaseStop()
+	if err := <-done; err != nil {
+		t.Fatalf("Stop returned %v, want no error", err)
+	}
+	if got := len(h.s.Approvals()); got != 0 {
+		t.Errorf("%d approvals wait, want none", got)
+	}
+}
