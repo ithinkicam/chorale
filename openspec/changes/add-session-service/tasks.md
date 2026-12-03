@@ -51,7 +51,7 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 ## 6. Prompts, events and replay
 
 - [x] 6.1 Write end-to-end tests for "A prompt and its streamed reply", "Thoughts are reported", "A prompt while working is refused", "Wrong state error code", "A prompt that is too long", "Prompt too long error code", "A usage limit ends the turn", "A tool call and its completion", "A plan with two entries", "An unknown session", "Reconnecting misses nothing", "Events that happen during replay", "Unsubscribing stops the events", "Subscribing again starts again", "The turn carries on after the client leaves", "A prompt of 10,000 lines" and "A message that is too big". Run them and confirm they fail
-- [ ] 6.2 Implement `session.prompt`, `session.unsubscribe`, the 1 MiB prompt limit, the 4 MiB read limit on the service and the 8 MiB read limit on the Go client. Verify the tests from 6.1 pass
+- [x] 6.2 Implement `session.prompt`, `session.unsubscribe`, the 1 MiB prompt limit, the 4 MiB read limit on the service and the 8 MiB read limit on the Go client. Verify the tests from 6.1 pass
 
 ## 7. Permission requests and cancelling
 

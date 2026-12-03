@@ -377,7 +377,28 @@ type handler struct {
 	log     *log.Logger
 }
 
-func (h *handler) Update(acpclient.Update) {}
+func (h *handler) Update(u acpclient.Update) {
+	switch u.Kind {
+	case acpclient.KindReply:
+		h.session.Report(Event{Kind: KindReply, Text: u.Text})
+	case acpclient.KindThought:
+		h.session.Report(Event{Kind: KindThought, Text: u.Text})
+	case acpclient.KindToolCall:
+		h.session.Report(Event{
+			Kind:     KindToolCall,
+			ToolCall: u.ToolCall.ID,
+			Title:    u.ToolCall.Title,
+			ToolKind: u.ToolCall.Kind,
+			Status:   u.ToolCall.Status,
+		})
+	case acpclient.KindPlan:
+		entries := make([]PlanEntry, 0, len(u.Plan))
+		for _, e := range u.Plan {
+			entries = append(entries, PlanEntry{Text: e.Text, Status: e.Status})
+		}
+		h.session.Report(Event{Kind: KindPlan, Entries: entries})
+	}
+}
 
 func (h *handler) RequestPermission(ctx context.Context, p acpclient.Permission) (string, bool) {
 	in := PermissionInput{ToolCall: p.ToolCall, Title: p.Title}

@@ -126,8 +126,14 @@ func (s *Session) Exited(message string) {
 	s.Fail(message)
 }
 
+// MaxPromptBytes is the longest prompt a session accepts.
+const MaxPromptBytes = 1 << 20
+
 // Prompt sends text to the adapter as the next turn.
 func (s *Session) Prompt(text string) error {
+	if len(text) > MaxPromptBytes {
+		return &Error{Code: CodePromptTooLong, Message: fmt.Sprintf("The prompt is too long: it is %d bytes, and a prompt can be at most %d bytes.", len(text), MaxPromptBytes)}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopping || s.state != StateReady {
@@ -137,6 +143,16 @@ func (s *Session) Prompt(text string) error {
 	s.setState(Event{State: StateWorking})
 	go func() { s.endTurn(s.deps.Prompt(s.ctx, text)) }()
 	return nil
+}
+
+// Report records something the adapter reported during a turn. It does nothing outside a turn.
+func (s *Session) Report(e Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopping || (s.state != StateWorking && s.state != StateWaitingForApproval) {
+		return
+	}
+	s.append(e)
 }
 
 func (s *Session) endTurn(o TurnOutcome) {
