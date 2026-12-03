@@ -602,6 +602,6 @@ The service SHALL run a real session through the pinned `claude-agent-acp` adapt
 
 - **Checked by hand:** it needs Cami's Claude login, which continuous integration doesn't have.
 - **GIVEN** `chorale serve` started by hand with the real adapter and Cami's `claude`, in a scratch folder she has trusted
-- **WHEN** a small test client starts a session there and sends "Use a shell command to write the word hello to /tmp/chorale-smoke.txt"
-- **THEN** a permission request for that command arrives, because auto mode asks before writing outside the project folder, and the client answers it with an allow option
+- **WHEN** a small test client starts a session there and sends "Delete the file notes.txt in this folder with rm"
+- **THEN** a permission request for that command arrives, because auto mode asks before deleting, and the client answers it with a reject option, so nothing is deleted
 - **AND** a reply arrives, the turn ends with the reason "finished", and the login check reported a claude.ai subscription
