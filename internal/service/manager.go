@@ -32,7 +32,7 @@ type SessionInfo struct {
 type Config struct {
 	// Dir is the service's folder.
 	Dir string
-	// Home is the folder whose .claude.json says which folders are trusted.
+	// Home is the folder whose .claude.json says which folders are trusted, unless Env sets CLAUDE_CONFIG_DIR.
 	Home string
 	// Adapter and AdapterArgs are the adapter's command.
 	Adapter     string
@@ -53,6 +53,7 @@ type entry struct {
 	transcript *Transcript
 	adapter    *adapterGroup
 	created    time.Time
+	folder     string
 }
 
 // Manager holds the service's sessions and answers the client API's requests about them.
@@ -61,6 +62,7 @@ type Manager struct {
 
 	mu       sync.Mutex
 	sessions map[string]*entry
+	closing  bool
 }
 
 // NewManager returns a manager with no sessions.
@@ -79,7 +81,8 @@ func (m *Manager) Start(_ context.Context, folder string) (string, error) {
 	if err := checkFolder(folder); err != nil {
 		return "", err
 	}
-	if err := CheckTrust(m.cfg.Home, folder); err != nil {
+	resolved, err := TrustedFolder(ClaudeConfigFolder(m.cfg.Env, m.cfg.Home), folder)
+	if err != nil {
 		var untrusted *UntrustedFolderError
 		if errors.As(err, &untrusted) {
 			return "", &Error{Code: CodeUntrusted, Message: err.Error() + "."}
@@ -89,6 +92,9 @@ func (m *Manager) Start(_ context.Context, folder string) (string, error) {
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.closing {
+		return "", errors.New("the service is shutting down, so it starts no new session")
+	}
 	for _, e := range m.sessions {
 		if !e.session.State().final() {
 			return "", &Error{Code: CodeSessionRunning, Message: fmt.Sprintf("A session is already running: %s.", e.session.id)}
@@ -103,7 +109,7 @@ func (m *Manager) Start(_ context.Context, folder string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the transcript could not be created: %w", err)
 	}
-	e := &entry{log: NewEventLog(id, transcript, m.cfg.Now), transcript: transcript, adapter: &adapterGroup{}, created: created}
+	e := &entry{log: NewEventLog(id, transcript, m.cfg.Now), transcript: transcript, adapter: &adapterGroup{}, created: created, folder: resolved}
 	run := &acpRun{}
 	e.session = newSession(id, folder, e.log, sessionDeps{
 		Prompt:      run.prompt,
@@ -130,11 +136,11 @@ func (m *Manager) run(e *entry, run *acpRun) {
 		fail(err)
 		return
 	}
-	if err := CheckClaudeLogin(ctx, m.cfg.Claude, s.folder, env); err != nil {
+	if err := CheckClaudeLogin(ctx, m.cfg.Claude, e.folder, env); err != nil {
 		fail(err)
 		return
 	}
-	proc, err := e.adapter.start(s.id, m.cfg.Adapter, m.cfg.AdapterArgs, s.folder, env, m.cfg.Log)
+	proc, err := e.adapter.start(s.id, m.cfg.Adapter, m.cfg.AdapterArgs, e.folder, env, m.cfg.Log)
 	if errors.Is(err, errAdapterStopped) {
 		return
 	}
@@ -150,15 +156,17 @@ func (m *Manager) run(e *entry, run *acpRun) {
 		}
 		m.cfg.Log.Printf("%s: %s", s.id, message)
 		s.Exited(message)
-		proc.endRest()
+		proc.endGroup()
 	}()
 
 	startCtx, cancel := context.WithTimeout(ctx, StartTimeout)
 	defer cancel()
-	client, info, err := acpclient.Connect(startCtx, proc.stdin, proc.stdout, &handler{session: s, log: m.cfg.Log}, s.folder)
+	client, info, err := acpclient.Connect(startCtx, proc.stdin, proc.stdout, &handler{session: s, log: m.cfg.Log}, e.folder)
 	if err != nil {
 		if errors.Is(startCtx.Err(), context.DeadlineExceeded) {
 			err = fmt.Errorf("Claude Code did not start in time: its adapter took longer than %v to start", StartTimeout) //nolint:staticcheck // the message starts with the name Claude Code
+		} else if message, ok := unaskedExit(proc); ok {
+			err = errors.New(message)
 		}
 		fail(err)
 		return
@@ -209,8 +217,11 @@ func (m *Manager) restore(id string) error {
 	return nil
 }
 
-// Shutdown stops every session that hasn't ended, and closes the transcripts.
+// Shutdown refuses new sessions from then on, stops every session that hasn't ended, and closes the transcripts.
 func (m *Manager) Shutdown() {
+	m.mu.Lock()
+	m.closing = true
+	m.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, e := range m.entries() {
 		wg.Go(func() {
@@ -384,6 +395,20 @@ func newSessionID(now time.Time) (string, error) {
 		return "", err
 	}
 	return "s-" + now.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b), nil
+}
+
+// exitWait is how long a failed start waits to learn whether the adapter exited.
+const exitWait = time.Second
+
+// unaskedExit describes the adapter's exit if it exits within exitWait without being asked to.
+func unaskedExit(proc *adapterProcess) (string, bool) {
+	select {
+	case <-proc.exited:
+		message, asked := proc.exitMessage()
+		return message, !asked
+	case <-time.After(exitWait):
+		return "", false
+	}
 }
 
 func sentence(message string) string {

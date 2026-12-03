@@ -79,6 +79,10 @@ func (g *adapterGroup) start(session, path string, args []string, folder string,
 		for lines.Scan() {
 			logger.Printf("%s: adapter: %s", session, lines.Text())
 		}
+		if err := lines.Err(); err != nil {
+			logger.Printf("%s: the adapter's standard error is no longer logged: %v", session, err)
+		}
+		_, _ = io.Copy(io.Discard, stderr) // the adapter must never write to a closed pipe
 	}()
 	go func() {
 		err := cmd.Wait()
@@ -119,27 +123,25 @@ func (g *adapterGroup) stop() {
 	p.mu.Lock()
 	p.stopping = true
 	p.mu.Unlock()
-	pgid := p.cmd.Process.Pid
-	_ = syscall.Kill(-pgid, syscall.SIGTERM) // the group may have exited already
-	select {
-	case <-p.exited:
-	case <-time.After(StopGrace):
-	}
-	_ = syscall.Kill(-pgid, syscall.SIGKILL) // children may outlive the adapter itself
+	p.endGroup()
 	<-p.exited
 }
 
-// endRest stops what is left of an exited adapter's process group, with SIGKILL if SIGTERM
-// hasn't emptied it within StopGrace.
-func (p *adapterProcess) endRest() {
+// endGroup sends SIGTERM to the adapter's process group, and SIGKILL if the adapter hasn't
+// exited and the group emptied within StopGrace.
+func (p *adapterProcess) endGroup() {
 	pgid := p.cmd.Process.Pid
 	if syscall.Kill(-pgid, syscall.SIGTERM) != nil {
 		return
 	}
 	deadline := time.Now().Add(StopGrace)
 	for time.Now().Before(deadline) {
-		if syscall.Kill(-pgid, 0) != nil {
-			return
+		select {
+		case <-p.exited:
+			if syscall.Kill(-pgid, 0) != nil {
+				return
+			}
+		default:
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

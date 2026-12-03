@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// MaxQueuedEvents is how many events an outbox holds unsent before it closes.
+// MaxQueuedEvents is how many live events an outbox holds unsent before it closes.
 const MaxQueuedEvents = 10000
 
 // ErrOutboxClosed is the error Next returns once an outbox is closed.
@@ -30,14 +30,15 @@ type EventLog struct {
 	record  recorder
 	now     func() time.Time
 
-	mu     sync.Mutex
-	events []loggedEvent
-	subs   map[*Outbox]bool
+	mu      sync.Mutex
+	events  []loggedEvent
+	subs    map[*Outbox]bool
+	watched map[*Outbox]bool
 }
 
 // NewEventLog returns an empty log for session that records each event with rec, if rec isn't nil.
 func NewEventLog(session string, rec recorder, now func() time.Time) *EventLog {
-	return &EventLog{session: session, record: rec, now: now, subs: make(map[*Outbox]bool)}
+	return &EventLog{session: session, record: rec, now: now, subs: make(map[*Outbox]bool), watched: make(map[*Outbox]bool)}
 }
 
 // Append numbers e, records it, and sends it to every subscriber. An event that can't be
@@ -103,7 +104,7 @@ func (l *EventLog) keep(e Event, frame []byte) {
 
 // Subscribe queues response on o, unless it is nil, then every event after the number after, then
 // every later event.
-// It replaces any earlier subscription of o.
+// It replaces any earlier subscription of o. Only the later events count towards MaxQueuedEvents.
 func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -111,12 +112,24 @@ func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 		o.PushResponse(response)
 	}
 	for _, le := range l.events[min(max(after, 0), int64(len(l.events))):] {
-		if !o.PushEvent(le.frame) {
+		if !o.push(queued{frame: le.frame}) {
 			delete(l.subs, o)
 			return
 		}
 	}
 	l.subs[o] = true
+	if !l.watched[o] {
+		l.watched[o] = true
+		go l.dropWhenClosed(o)
+	}
+}
+
+func (l *EventLog) dropWhenClosed(o *Outbox) {
+	<-o.Done()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.subs, o)
+	delete(l.watched, o)
 }
 
 // Unsubscribe stops sending events to o, then queues response on it unless it is nil.

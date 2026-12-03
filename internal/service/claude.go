@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // MinClaudeVersion is the oldest Claude Code that the pinned adapter, @agentclientprotocol/claude-agent-acp 0.114.0, can run.
@@ -22,10 +24,34 @@ var loginMethods = map[string]string{ //nolint:gosec // names of login methods, 
 	"third_party":    "a third-party provider",
 }
 
+// CheckTimeout is how long each check before a session may take before it is stopped.
+const CheckTimeout = 15 * time.Second
+
+type slowCheckError struct {
+	check string
+	limit time.Duration
+}
+
+func (e *slowCheckError) Error() string {
+	limit := e.limit.String()
+	if e.limit%time.Second == 0 {
+		limit = fmt.Sprintf("%d seconds", int(e.limit/time.Second))
+	}
+	return fmt.Sprintf("Claude Code's %s did not answer in %s", e.check, limit)
+}
+
 // CheckClaudeVersion runs the claude command at path with --version in the environment env,
-// and fails unless it reports MinClaudeVersion or later.
+// and fails unless it reports MinClaudeVersion or later within CheckTimeout.
 func CheckClaudeVersion(ctx context.Context, path string, env []string) error {
-	out, err := runClaude(ctx, path, "", env, "--version")
+	return checkClaudeVersion(ctx, path, env, CheckTimeout)
+}
+
+func checkClaudeVersion(ctx context.Context, path string, env []string, limit time.Duration) error {
+	out, err := runClaude(ctx, path, "", env, "version check", limit, "--version")
+	var slow *slowCheckError
+	if errors.As(err, &slow) {
+		return err
+	}
 	if err != nil {
 		return commandFailure(path, "--version", err)
 	}
@@ -41,9 +67,18 @@ func CheckClaudeVersion(ctx context.Context, path string, env []string) error {
 }
 
 // CheckClaudeLogin runs the claude command at path with auth status --json in folder and the
-// environment env, and fails unless Claude Code is logged in to a claude.ai subscription.
+// environment env, and fails unless Claude Code is logged in to a claude.ai subscription
+// and says so within CheckTimeout.
 func CheckClaudeLogin(ctx context.Context, path, folder string, env []string) error {
-	out, err := runClaude(ctx, path, folder, env, "auth", "status", "--json")
+	return checkClaudeLogin(ctx, path, folder, env, CheckTimeout)
+}
+
+func checkClaudeLogin(ctx context.Context, path, folder string, env []string, limit time.Duration) error {
+	out, err := runClaude(ctx, path, folder, env, "login check", limit, "auth", "status", "--json")
+	var slow *slowCheckError
+	if errors.As(err, &slow) {
+		return err
+	}
 	var exitErr *exec.ExitError
 	if err != nil && !errors.As(err, &exitErr) {
 		return commandFailure(path, "auth status", err)
@@ -83,11 +118,20 @@ func CheckClaudeLogin(ctx context.Context, path, folder string, env []string) er
 	return nil
 }
 
-func runClaude(ctx context.Context, path, folder string, env []string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // the claude command the service was given
+func runClaude(ctx context.Context, path, folder string, env []string, check string, limit time.Duration, args ...string) ([]byte, error) {
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	cmd := exec.CommandContext(limited, path, args...) //nolint:gosec // the claude command the service was given
 	cmd.Dir = folder
 	cmd.Env = append([]string{}, env...)
-	return cmd.Output()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+	if err != nil && ctx.Err() == nil && errors.Is(limited.Err(), context.DeadlineExceeded) {
+		return out, &slowCheckError{check: check, limit: limit}
+	}
+	return out, err
 }
 
 func commandFailure(path, command string, err error) error {

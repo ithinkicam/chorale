@@ -158,6 +158,9 @@ func (s *Session) Prompt(text string) error {
 		return wrongState(s.state)
 	}
 	s.append(Event{Kind: KindPrompt, Text: text})
+	if s.state.final() {
+		return nil
+	}
 	s.setState(Event{State: StateWorking})
 	go func() { s.endTurn(s.deps.Prompt(s.ctx, text)) }()
 	return nil
@@ -204,6 +207,9 @@ func (s *Session) Cancel() error {
 	s.deps.Cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.cancelling {
+		return nil
+	}
 	for _, p := range s.pending {
 		s.resolve(p, answer{cancelled: true}, Event{Kind: KindPermissionCancelled, Request: p.approval.Request})
 	}
@@ -344,6 +350,9 @@ func (s *Session) resolve(p *pendingRequest, a answer, e Event) {
 }
 
 func (s *Session) setState(e Event) {
+	if s.state.final() {
+		return
+	}
 	e.Kind = KindState
 	s.state = e.State
 	s.append(e)

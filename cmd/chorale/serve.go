@@ -53,14 +53,14 @@ func runServe(args []string, stderr io.Writer) int {
 			return 2
 		}
 	}
-	if err := serve(cfg, stderr); err != nil {
+	if err := serve(cfg); err != nil {
 		_, _ = fmt.Fprintf(stderr, "chorale serve: %v\n", err)
 		return 1
 	}
 	return 0
 }
 
-func serve(cfg serveConfig, stderr io.Writer) error {
+func serve(cfg serveConfig) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -108,21 +108,28 @@ func serve(cfg serveConfig, stderr io.Writer) error {
 	go func() { served <- server.Serve(ln) }()
 	logger.Printf("service %s started on %s with the adapter %s and claude %s", version.Version, sock, cfg.adapter, cfg.claude)
 
-	select {
-	case sig := <-signals:
-		logger.Printf("stopping on %v", sig)
-	case err := <-served:
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "chorale serve: %v\n", err)
-		}
-	}
+	serveErr := waitToStop(signals, served, logger)
 	manager.Shutdown()
 	closeErr := server.Close()
 	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	logger.Printf("service stopped")
-	return closeErr
+	return errors.Join(serveErr, closeErr)
+}
+
+// waitToStop waits for a signal or for the server to stop serving, and returns the server's error.
+func waitToStop(signals <-chan os.Signal, served <-chan error, logger *log.Logger) error {
+	select {
+	case sig := <-signals:
+		logger.Printf("stopping on %v", sig)
+		return nil
+	case err := <-served:
+		if err != nil {
+			logger.Printf("stopping because the server failed: %v", err)
+		}
+		return err
+	}
 }
 
 func privateFolder(dir string) error {

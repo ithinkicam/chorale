@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // UntrustedFolderError is the error CheckTrust returns for a folder Claude Code hasn't trusted.
@@ -18,27 +19,49 @@ func (e *UntrustedFolderError) Error() string {
 	return fmt.Sprintf("Claude Code hasn't trusted %s. Open Claude Code there once and trust it, then start the session again", e.Folder)
 }
 
-// CheckTrust fails with an UntrustedFolderError unless the .claude.json in home trusts folder,
+// ClaudeConfigFolder returns the folder holding Claude Code's .claude.json: CLAUDE_CONFIG_DIR
+// when env sets it, and home otherwise.
+func ClaudeConfigFolder(env []string, home string) string {
+	config := ""
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "CLAUDE_CONFIG_DIR="); ok {
+			config = value
+		}
+	}
+	if config == "" {
+		return home
+	}
+	return config
+}
+
+// CheckTrust fails with an UntrustedFolderError unless the .claude.json in config trusts folder,
 // or a folder above it no further up than its git repository. It never writes .claude.json.
-func CheckTrust(home, folder string) error {
-	trusted, err := trustedFolders(home)
+func CheckTrust(config, folder string) error {
+	_, err := TrustedFolder(config, folder)
+	return err
+}
+
+// TrustedFolder checks folder as CheckTrust does, and returns it with its symbolic links resolved.
+func TrustedFolder(config, folder string) (string, error) {
+	trusted, err := trustedFolders(config)
 	if err != nil {
-		return err
+		return "", err
 	}
-	dir, err := filepath.EvalSymlinks(folder)
+	resolved, err := filepath.EvalSymlinks(folder)
 	if err != nil {
-		return err
+		return "", err
 	}
+	dir := resolved
 	for {
 		if trusted[dir] {
-			return nil
+			return resolved, nil
 		}
 		_, err := os.Lstat(filepath.Join(dir, ".git"))
 		if err == nil {
 			break
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return "", err
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -46,12 +69,12 @@ func CheckTrust(home, folder string) error {
 		}
 		dir = parent
 	}
-	return &UntrustedFolderError{Folder: folder}
+	return "", &UntrustedFolderError{Folder: folder}
 }
 
-func trustedFolders(home string) (map[string]bool, error) {
-	path := filepath.Join(home, ".claude.json")
-	data, err := os.ReadFile(path) //nolint:gosec // .claude.json in the service's own HOME
+func trustedFolders(configDir string) (map[string]bool, error) {
+	path := filepath.Join(configDir, ".claude.json")
+	data, err := os.ReadFile(path) //nolint:gosec // Claude Code's own .claude.json
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]bool{}, nil
 	}
