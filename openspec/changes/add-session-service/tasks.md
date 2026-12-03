@@ -72,7 +72,7 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 
 ## 10. Documents and the checks by hand
 
-- [ ] 10.1 Update `docs/testing.md` to say layer 5 exists, how the fake agent and the fake `claude` are scripted and where their records go, and that the service's end-to-end tests run in `make e2e`. Add a section to `README.md` on running `chorale serve` by hand, with the exact `--adapter` and `--claude` flags, on trusting a project folder first, and on `chorale service install` and `uninstall`. Verify each command in them runs as written, and md-check reports nothing
+- [x] 10.1 Update `docs/testing.md` to say layer 5 exists, how the fake agent and the fake `claude` are scripted and where their records go, and that the service's end-to-end tests run in `make e2e`. Add a section to `README.md` on running `chorale serve` by hand, with the exact `--adapter` and `--claude` flags, on trusting a project folder first, and on `chorale service install` and `uninstall`. Verify each command in them runs as written, and md-check reports nothing
 - [ ] 10.2 With Cami, run the scenario "A smoke test against the real adapter" with a small client in the scratchpad, never committed. Record in `design.md` under "What was checked, and what wasn't" what `claude auth status` reported, whether the adapter worked with no client capabilities, the options it offered for the `ls` permission request, and how long the session took to start. Verify by reading the record back to Cami
 - [ ] 10.3 Only once Cami says to, she runs "Installing and removing the launch agent", with the repo's drive unmounted at login. Record the result in the pull request. Verify by her report
 
