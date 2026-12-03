@@ -144,9 +144,17 @@ func (g *adapterGroup) stop() {
 }
 
 // endGroup sends SIGTERM to the adapter's process group, and SIGKILL if the adapter hasn't
-// exited and the group emptied within StopGrace, then waits up to killWait for it to empty.
+// exited and the group emptied within StopGrace, then waits up to killWait for it to empty. A
+// second call waits for the first to finish.
 func (p *adapterProcess) endGroup() {
-	defer p.endOnce.Do(func() { close(p.ended) })
+	p.endOnce.Do(func() {
+		defer close(p.ended)
+		p.signalGroup()
+	})
+	<-p.ended
+}
+
+func (p *adapterProcess) signalGroup() {
 	pgid := p.cmd.Process.Pid
 	if syscall.Kill(-pgid, syscall.SIGTERM) != nil {
 		return

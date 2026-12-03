@@ -71,9 +71,9 @@ type Session struct {
 	resolved    map[string]bool
 	nextRequest int
 	unrecorded  bool
-	// turn counts the turns started, so a cancel can tell whether its turn has ended.
+	// turn counts the turns started.
 	turn int
-	// failing is the message Fail gives, kept if a write fails while it withdraws requests.
+	// failing is the message Fail gives.
 	failing string
 }
 
@@ -393,6 +393,9 @@ func (s *Session) append(e Event) {
 	}
 	if _, err := s.events.Append(e); err != nil {
 		s.transcriptFailed(err)
+		if e.Kind == KindState && e.State.final() {
+			s.events.Send(e)
+		}
 	}
 }
 

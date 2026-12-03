@@ -164,6 +164,14 @@ func (s *Server) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	go func() {
+		select {
+		case <-o.Done():
+			_ = conn.CloseNow() // the client stopped reading, so its connection ends even mid-write
+		case <-ctx.Done():
+		}
+	}()
+
 	for {
 		kind, data, err := conn.Read(ctx)
 		if err != nil {

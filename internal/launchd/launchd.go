@@ -88,8 +88,7 @@ func (a Agent) Path() string {
 	if a.Node != "" {
 		dirs = append(dirs, filepath.Dir(a.Node))
 	}
-	dirs = append(dirs, filepath.Join(a.Home, ".local", "bin"))
-	for _, dir := range systemPath {
+	for _, dir := range append([]string{filepath.Join(a.Home, ".local", "bin")}, systemPath...) {
 		if !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}

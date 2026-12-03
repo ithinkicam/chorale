@@ -54,8 +54,7 @@ type entry struct {
 	adapter    *adapterGroup
 	created    time.Time
 	folder     string
-	// past is the transcript of a session from an earlier run, whose events are read only when
-	// a client subscribes, and pastSeq is its last event's number.
+	// past is the transcript of a session from an earlier run, and pastSeq is its last event's number.
 	past    string
 	pastSeq int64
 }
@@ -74,6 +73,7 @@ type Manager struct {
 	mu       sync.Mutex
 	sessions map[string]*entry
 	closing  bool
+	runs     sync.WaitGroup
 }
 
 // NewManager returns a manager with no sessions.
@@ -130,7 +130,7 @@ func (m *Manager) Start(_ context.Context, folder string) (string, error) {
 	})
 	m.sessions[id] = e
 	m.cfg.Log.Printf("%s: starting in %s", id, folder)
-	go m.run(e, run)
+	m.runs.Go(func() { m.run(e, run) })
 	return id, nil
 }
 
@@ -226,8 +226,11 @@ func (m *Manager) restore(id string) error {
 	return nil
 }
 
+// shutdownWait bounds each of Shutdown's waits.
+const shutdownWait = StopGrace + killWait + time.Second
+
 // Shutdown refuses new sessions from then on, stops every session that hasn't ended, waits for
-// every adapter's process group to end, and closes the transcripts.
+// every session's start and every adapter's process group to end, and closes the transcripts.
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
 	m.closing = true
@@ -241,9 +244,12 @@ func (m *Manager) Shutdown() {
 		})
 	}
 	wg.Wait()
+	if !waitWithin(&m.runs, shutdownWait) {
+		m.cfg.Log.Printf("a session's start did not end in time")
+	}
 	for _, e := range m.entries() {
 		wg.Go(func() {
-			if !e.adapter.waitEnded(StopGrace + killWait + time.Second) {
+			if !e.adapter.waitEnded(shutdownWait) {
 				m.cfg.Log.Printf("%s: the adapter's process group did not end in time", e.session.id)
 			}
 		})
@@ -256,6 +262,21 @@ func (m *Manager) Shutdown() {
 		if err := e.transcript.Close(); err != nil {
 			m.cfg.Log.Printf("%s: closing the transcript: %v", e.session.id, err)
 		}
+	}
+}
+
+// waitWithin waits up to limit for wg, and reports whether it finished.
+func waitWithin(wg *sync.WaitGroup, limit time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(limit):
+		return false
 	}
 }
 

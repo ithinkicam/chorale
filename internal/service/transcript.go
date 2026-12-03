@@ -83,8 +83,7 @@ func CreateTranscript(serviceDir string, h Header) (*Transcript, error) {
 }
 
 // Record writes one event's line with a single write, and syncs the file after a state or turn end.
-// It closes the file after a failed write, or once the session has stopped or failed, when Close
-// reports any error from closing it.
+// It closes the file after a failed write, or once the session has stopped or failed.
 func (t *Transcript) Record(e Event, line []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -110,7 +109,8 @@ func (t *Transcript) Record(e Event, line []byte) error {
 	return nil
 }
 
-// Close closes the transcript file, unless Record already has.
+// Close closes the transcript file, unless Record already has. It returns any error from that
+// close, or from Record's.
 func (t *Transcript) Close() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
