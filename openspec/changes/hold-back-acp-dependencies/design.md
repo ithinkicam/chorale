@@ -6,7 +6,7 @@ See `proposal.md` for why. Four facts about the current setup shape the approach
 
 First, the `decide` job in `.github/workflows/dependabot-auto-merge.yml` reads `HELD_BACK` from its `env` block, as a folded list of names. It splits the update's `dependency-names` on commas and spaces, and sets `merge=false` if any name equals one in `HELD_BACK`. So a grouped update that includes a held-back name waits as a whole. Adding a name to the list is all the policy needs for a name.
 
-Second, the policy doesn't read the update's directory. `fetch-metadata` offers it as the `directory` output, and the policy step maps only `package-ecosystem`, `update-type` and `dependency-names` into its `env` block.
+Second, the policy knows nothing about which files an update changes. The workflow's only permission is `contents: read`, set at the top of the file, and the `decide` job has no `permissions` block of its own.
 
 Third, `.github/dependabot.yml` groups Go patch and minor updates into `go-minor-and-patch`, and leaves the two Charm packages out through `exclude-patterns`, so each comes in a pull request of its own. Without the same for the ACP library, a minor update to it would land in the Go group, and the whole group would wait for Cami.
 
@@ -14,9 +14,9 @@ Fourth, `scripts/check-dependabot-policy.sh` takes the workflow file's path, ass
 
 ## Goals and non-goals
 
-The goal is that no update to `@agentclientprotocol/claude-agent-acp` or `github.com/coder/acp-go-sdk`, and no update in the adapter's folder, merges without Cami. A held-back update to the ACP library shouldn't hold up the other Go updates.
+The goal is that no update to `@agentclientprotocol/claude-agent-acp` or `github.com/coder/acp-go-sdk`, and no update that changes a file in the adapter's folder, merges without Cami. A held-back update to the ACP library shouldn't hold up the other Go updates.
 
-The non-goals: no Dependabot entry for the adapter's directory, which `add-session-service` adds, and no change to the allow-list, the token or the rulesets. The policy's logic changes only by the directory rule.
+The non-goals: no Dependabot entry for the adapter's directory, which `add-session-service` adds, and no change to the allow-list, the token, the `merge` job or the rulesets. The policy's logic changes only by the folder rule.
 
 ## Decisions
 
@@ -28,103 +28,143 @@ The adapter's name goes in now, though nothing proposes updates to it until `add
 
 `HELD_BACK` matches whole names, so a new major version of a held-back Go module needs its own entry. If the library ever moves to `github.com/coder/acp-go-sdk/v2`, that path gets its own `HELD_BACK` entry and its own exclude pattern, in the same change. The same holds for the `teatest/v2` entry.
 
-### The adapter's folder is held back too
+### The adapter's folder is held back by the files an update changes
 
 A security update can move a package deep in `adapters/claude-agent-acp/package-lock.json` without moving the adapter. `fetch-metadata` then reports that package's name, not the adapter's, so `HELD_BACK` would let it merge, and continuous integration never installs `adapters/` to notice. Cami chose to hold back the whole folder.
 
-The policy step gains three `env` entries:
+The policy decides by the files the pull request changes. Earlier versions of this design took the folder from the branch name, and each round of review found another way a branch name could hide it: an update of several packages, a custom branch-name setting, and a `directories:` entry whose grouped branch is named after the root folder. The list of changed files doesn't depend on how the branch is named or how `dependabot.yml` groups its folders. If an update touches the adapter's folder at all, the list says so.
+
+A new step, `files`, runs after `fetch-metadata` and before the policy:
 
 ```
-DIRECTORY: ${{ steps.metadata.outputs.directory }}
-HEAD_BRANCH: ${{ github.head_ref }}
-HELD_BACK_DIRECTORIES: >-
-  /adapters/claude-agent-acp
+- id: files
+  name: List the changed files
+  env:
+    GH_TOKEN: ${{ github.token }}
+    REPOSITORY: ${{ github.repository }}
+    PR_NUMBER: ${{ github.event.pull_request.number }}
+    CHANGED_COUNT: ${{ github.event.pull_request.changed_files }}
+  run: |
+    list="$RUNNER_TEMP/changed-files"
+    if gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$list.partial"; then
+      count=$(wc -l < "$list.partial" | tr -d ' ')
+      if [[ "$count" == "$CHANGED_COUNT" ]]; then mv "$list.partial" "$list"; fi
+    fi
+    if [[ -f "$list" ]]; then cat "$list"; else echo "The changed files couldn't be read in full."; fi
 ```
 
-Its `run` block gains a loop after the name loop. First it takes the folder from the branch name, right after `dependabot/<ecosystem>`, in bash 3.2 with no external command:
+`gh` is installed on GitHub's Ubuntu runners. The `--paginate` flag follows every page, and `--jq` prints one path per line. The list is kept only if the call succeeds and the number of paths equals the pull request's `changed_files` count. GitHub's list of a pull request's files stops at 3,000, so the count check turns a cut-short list into an unread one. The step never fails on its own: a failed call sits in the `if`, so the policy still runs and decides. The step prints the list, or says it couldn't read it, so the log shows what the policy saw.
+
+The policy step gains one `env` entry:
 
 ```
-branch_dir=""
-if [[ "$HEAD_BRANCH" == dependabot/*/* ]]; then
-  branch_dir="/${HEAD_BRANCH#dependabot/*/}"
+HELD_BACK_FOLDERS: >-
+  adapters/claude-agent-acp
+```
+
+Its `run` block gains this after the name loop:
+
+```
+list="$RUNNER_TEMP/changed-files"
+if [[ -f "$list" ]]; then
+  while IFS= read -r path; do
+    for held in $HELD_BACK_FOLDERS; do
+      if [[ "$path" == "$held/"* ]]; then merge=false; fi
+    done
+  done < "$list"
+else
+  merge=false
 fi
 ```
 
-The shortest-prefix removal drops `dependabot/` and the ecosystem, so `branch_dir` is the rest of the branch with one slash in front. Then, for each entry of `HELD_BACK_DIRECTORIES`, the loop sets `merge=false` if `DIRECTORY` equals the entry, or if `branch_dir` starts with the entry followed by a slash, as in `[[ "$branch_dir" == "$held/"* ]]`.
+The paths the API gives are relative to the repository's root, with no leading slash, so the folder is written the same way. The trailing slash in the match keeps a folder whose name only starts the same way, such as `adapters/claude-agent-acp-old/`, from matching. If the list isn't there, because the call failed or the list came back short, the update waits. The rule adds ways to wait and none to merge, so it can't let through anything the policy already holds back.
 
-The directory match is exact, like the name match. The branch match is anchored to the folder's place in the branch name, so a Go module path that happens to contain `/adapters/claude-agent-acp/`, or a folder such as `/examples/adapters/claude-agent-acp`, doesn't match. The trailing slash keeps a folder whose name only starts the same way, such as `/adapters/claude-agent-acp-old`, from matching. The rule adds ways to wait and none to merge, so it can't let through anything the policy already holds back.
+A grouped update that moves the root lockfile and the adapter's lockfile together, as a `directories:` entry can make, changes a file in the adapter's folder and waits. So does a `multi-` branch, a `target-branch`, or any branch-name setting. None of them needs a rule of its own, and `.github/dependabot.yml` needs no assertion to protect the folder rule.
 
-The branch name is passed through `env`, never written into the `run` block, so a branch name can't inject a command. The `decide` job runs only for Dependabot's pull requests from this repository, so `github.head_ref` is always set and always Dependabot's own branch.
+Nothing from the pull request reaches the `run` blocks except through `env`, so neither a file name nor a branch name can inject a command. The `decide` job runs only for Dependabot's pull requests from this repository, so the pull request number always names one of Dependabot's.
 
-The policy reads the `directory` output of `fetch-metadata`, and the form it takes was read from the source at the pinned commit, `25dd0e34f4fe68f24cc83900b1fe3fe149efef98`, which is v3.1.0. In `src/dependabot/output.ts`, `directory` is the directory of the first updated dependency, and a grouped update has one directory for all of them. In `src/dependabot/update_metadata.ts`, the directory comes from the pull request's branch name, not from `dependabot.yml`. The function `branchNameToDirectoryName` splits the branch name on its delimiter, which is the character after `dependabot`, drops the first two pieces, `dependabot` and the ecosystem, and drops from the end as many pieces as the dependency's name or the group's name splits into. It joins what is left with slashes and puts one slash in front.
+### The `decide` job gets its own least permission
 
-So the output has a leading slash and no trailing slash. An update in the adapter's folder reports `/adapters/claude-agent-acp`, and an update in the root folder reports `/`, because nothing is left between the ecosystem and the name. For example, the branch `dependabot/npm_and_yarn/adapters/claude-agent-acp/anthropic-ai/claude-agent-sdk-0.3.334` splits into six pieces. Dropping the first two and the two pieces of `@anthropic-ai/claude-agent-sdk` leaves `adapters` and `claude-agent-acp`. A grouped branch such as `dependabot/npm_and_yarn/adapters/claude-agent-acp/adapter-minor-and-patch-1a2b3c4d5e` loses one piece for the group's name, and gives the same directory.
+Listing a pull request's files is the REST call `GET /repos/{owner}/{repo}/pulls/{pull_number}/files`. GitHub's documentation names the "Pull requests" read permission for it. The `decide` job gains a `permissions` block of its own:
 
-The derivation goes wrong in the normal case for an update of several packages that isn't a group. Dependabot names such a branch with a `multi-` hash, as `solo_strategy.rb` in `dependabot-core` does whenever an update moves more than one dependency. `fetch-metadata` then drops too many pieces and reports the root folder. The branch `dependabot/npm_and_yarn/adapters/claude-agent-acp/multi-1a2b3c4d5e`, with two dependencies, reports `/`.
+```
+permissions:
+  contents: read
+  pull-requests: read
+```
 
-So the branch rule is what holds such an update back, not an extra. Every Dependabot branch for the folder starts `dependabot/npm_and_yarn/adapters/claude-agent-acp/`, so the folder taken from it starts with `/adapters/claude-agent-acp/` whatever `fetch-metadata` reports. The same holds for a `target-branch` setting, which adds a piece after the folder. `fetch-metadata` then reports `/adapters/claude-agent-acp/<branch>`, which the exact match misses and the branch rule catches.
+A job's `permissions` block replaces the workflow's for that job, so it repeats `contents: read`, which the job has now, and adds `pull-requests: read`. Both are read-only. The workflow-level `contents: read` stays as it is, so the `merge` job, which uses its own token, is unchanged.
 
-That the reported directory is exactly `/adapters/claude-agent-acp` on a live run, and that the branch name has that form, are unconfirmed until Dependabot opens its first pull request in the folder. The `decide` job's log line gains the directory and the branch, so the lead can read them there, and the follow-up list says so.
+The repository is public, and a public pull request's files can be read without the extra permission. Granting it anyway keeps the hold-back working if the repository ever turns private. Without it a private repository's call would fail, and every Dependabot update would wait: safe, but auto-merge would stop. `fetch-metadata` runs in the same job and already holds the job's token, so it gains read access to pull requests too. That is read-only, on a public repository, and it can't approve or merge anything.
 
 ### The ACP library leaves the Go group
 
 `github.com/coder/acp-go-sdk` is added to the `exclude-patterns` of `go-minor-and-patch`, after the two Charm packages. Its updates then come one per pull request, and the group keeps auto-merging. The exclude pattern is only a convenience. If it were missing, the library's update would come in the group and the whole group would wait, which is safe but slow. So this change doesn't add a check of `dependabot.yml`.
 
-The adapter needs no exclude pattern here. It will live in its own directory, `adapters/claude-agent-acp/`, with its own Dependabot entry, so its updates never share a pull request with the root `package.json`. How that entry groups its updates is for `add-session-service` to decide, and `HELD_BACK_DIRECTORIES` holds them back either way.
+The adapter needs no exclude pattern here. How `add-session-service` writes the adapter's Dependabot entry, as an entry of its own or as part of a `directories:` list, and how it groups the updates, is for that change to decide. The folder rule holds back any update that changes a file in the folder either way.
 
-### The policy check learns the names and the folder
+### The policy check runs the new step and learns the names and the folder
 
-The loop in `scripts/check-dependabot-policy.sh` that asserts each held-back name is in `HELD_BACK` gains the two new names. A second assertion reads `HELD_BACK_DIRECTORIES` from the `env` block the same way and checks that it names `/adapters/claude-agent-acp`. The loop that checks each `env` variable's mapping gains `DIRECTORY`, which must be `${{ steps.metadata.outputs.directory }}`. A separate assertion checks that `HEAD_BRANCH` is `${{ github.head_ref }}`. So the check fails if either name or the folder is removed, or if the policy stops reading the directory or the branch.
+The loop in `scripts/check-dependabot-policy.sh` that asserts each held-back name is in `HELD_BACK` gains the two new names. A second assertion reads `HELD_BACK_FOLDERS` from the policy step's `env` block the same way and checks that it names `adapters/claude-agent-acp`.
 
-The script gains a second argument, the path of the Dependabot configuration, and the `Makefile` passes it `.github/dependabot.yml`. A new assertion fails if that file has a `pull-request-branch-name` key anywhere, because the folder hold-back reads the folder from the branch name. The current file has no such key, so the assertion passes on it, and it is shown to fail on a scratch copy that sets one.
+New assertions on the `decide` job check that it has a step with id `files` before the step with id `policy`; that the `files` step maps `GH_TOKEN` to `${{ github.token }}`, `REPOSITORY` to `${{ github.repository }}`, `PR_NUMBER` to `${{ github.event.pull_request.number }}` and `CHANGED_COUNT` to `${{ github.event.pull_request.changed_files }}`; and that the job's `permissions` block holds exactly `contents: read` and `pull-requests: read`.
 
-The script's `decide` function gains two arguments, the directory and the branch name, which it passes to the policy as `DIRECTORY` and `HEAD_BRANCH`, together with `HELD_BACK_DIRECTORIES` as read from the workflow. Every existing case runs in the root folder, `/`, the only folder with a Dependabot entry on `main`, on a root-folder branch, `dependabot/go_modules/golang.org/x/text-0.99.0`. So no existing case changes what it tests.
+The script runs the `files` step's `run` block before the policy's on every case. It puts a stand-in `gh` first on the `PATH`. The stand-in fails unless its arguments are exactly `api --paginate repos/example/chorale/pulls/7/files --jq .[].filename`, and otherwise prints the case's changed files. The script sets `REPOSITORY`, `PR_NUMBER` and `CHANGED_COUNT` to match, and gives each case a fresh `RUNNER_TEMP`. A case can also make the stand-in fail, or give a `CHANGED_COUNT` larger than its list. So the check covers the call's arguments, pagination among them, the count check, and the file both steps share, not only the policy.
 
-Ten new cases join the others. The script's rule is that each must-wait case waits for one reason only. So each name case is a patch update in the root folder, which an update of a name not held back would merge, and each folder case names a package that isn't held back. Every npm case uses the spelling `npm_and_yarn`, the one Dependabot's branch names use.
+If the `files` step is missing, the script reports it once and still runs the policy on every case, so the test-first run shows every case that fails. The script's usage comment gains a line saying it also runs the `files` step against a stand-in `gh` and checks the job's permissions.
 
-1. Must wait: the adapter alone, as an `npm_and_yarn` patch update in `/`.
-2. Must wait: the adapter in a group, as an `npm_and_yarn` patch update in `/` that also names `@fission-ai/openspec`.
-3. Must wait: the ACP library alone, as a `go_modules` patch update in `/`.
-4. Must wait: the ACP library in a group, as a `go_modules` patch update in `/` that also names `golang.org/x/text`.
-5. Must wait: an `npm_and_yarn` patch update of `@anthropic-ai/claude-agent-sdk` with the directory `/adapters/claude-agent-acp`, on a root-folder branch, so it waits on the directory alone.
-6. Must merge: the same update of `@anthropic-ai/claude-agent-sdk` in `/`, on a root-folder branch.
-7. Must wait: an `npm_and_yarn` patch update naming `@anthropic-ai/claude-agent-sdk, zod` with the directory `/`, on the branch `dependabot/npm_and_yarn/adapters/claude-agent-acp/multi-1a2b3c4d5e`, so it waits on the branch alone.
-8. Must merge: the same update with the directory `/`, on the root-folder branch `dependabot/npm_and_yarn/multi-1a2b3c4d5e`.
-9. Must wait: an `npm_and_yarn` patch update of `zod` with the directory `/adapters/claude-agent-acp/develop`, on the branch `dependabot/npm_and_yarn/adapters/claude-agent-acp/develop/zod-4.6.8`, the shape a `target-branch` setting gives, so it waits on the branch alone.
-10. Must merge: a `go_modules` patch update of `github.com/example/adapters/claude-agent-acp/client` with the directory `/`, on the branch `dependabot/go_modules/github.com/example/adapters/claude-agent-acp/client-0.1.0`, whose module path contains the folder's name.
+Every existing case changes only root files that fit its ecosystem, such as `go.mod` and `go.sum`, so no existing case changes what it tests.
 
-The library's grouped case can't happen once the exclude pattern is in place, but the policy shouldn't rely on the grouping, so it is tested anyway. The sixth, eighth and tenth cases show the folder rule doesn't reach past its folder.
+Ten new cases join the others. The script's rule is that each must-wait case waits for one reason only. So each name case is a patch update that changes only root files, which an update of a name not held back would merge, and each folder case names a package that isn't held back. Every npm case uses the spelling `npm_and_yarn`.
+
+1. Must wait: the adapter alone, as an `npm_and_yarn` patch update changing `package.json` and `package-lock.json`.
+2. Must wait: the adapter in a group, as the same kind of update that also names `@fission-ai/openspec`.
+3. Must wait: the ACP library alone, as a `go_modules` patch update changing `go.mod` and `go.sum`.
+4. Must wait: the ACP library in a group, as the same kind of update that also names `golang.org/x/text`.
+5. Must wait: an `npm_and_yarn` patch update of `@anthropic-ai/claude-agent-sdk` changing only `adapters/claude-agent-acp/package.json` and `adapters/claude-agent-acp/package-lock.json`.
+6. Must wait: an `npm_and_yarn` patch update of `zod` changing `package-lock.json` and `adapters/claude-agent-acp/package-lock.json` together.
+7. Must merge: the same update of `zod` changing only `package.json` and `package-lock.json`.
+8. Must merge: the same update of `zod` changing only `adapters/claude-agent-acp-old/package.json`.
+9. Must wait: the root-only update of case 7, with the stand-in `gh` failing.
+10. Must wait: the root-only update of case 7, with the list holding only `package-lock.json` and `CHANGED_COUNT` set to 2.
+
+The library's grouped case can't happen once the exclude pattern is in place, but the policy shouldn't rely on the grouping, so it is tested anyway. The seventh and eighth cases show the folder rule doesn't reach past its folder. The tenth case is this design's addition to the cases the brief named, and it covers the count check.
 
 ### The documents name all five and the folder
 
-`AGENTS.md` says Cami approves "the three held-back dependencies" and names them. It changes to five, adds the two ACP names and the adapter's folder, and gives the reason in a sentence: both are below version 1, so their minor updates can break, and only the real adapter tests a change to either of them.
+`AGENTS.md` says Cami approves "the three held-back dependencies" and names them. It changes to five, adds the two ACP names and every update that changes a file in the adapter's folder, and gives the reason in a sentence: both are below version 1, so their minor updates can break, and only the real adapter tests a change to either of them.
 
-`docs/repository.md` opens its paragraph on held-back dependencies with "Three dependencies are held back, and each comes in a pull request of its own." That sentence is rewritten, because the adapter's updates don't come one per pull request through an exclude pattern. It becomes: five dependencies are held back, and so is every update in the adapter's folder. The three it already names and the ACP library each come in a pull request of their own, through the groups' exclude patterns, and the adapter's folder has its own Dependabot entry, which `add-session-service` adds. The list of conditions above it gains a fifth, that the update isn't in a held-back folder.
+`docs/repository.md` opens its paragraph on held-back dependencies with "Three dependencies are held back, and each comes in a pull request of its own." That sentence is rewritten, because the adapter's updates don't come one per pull request through an exclude pattern. It becomes: five dependencies are held back, and so is every update that changes a file in the adapter's folder. The three it already names and the ACP library each come in a pull request of their own, through the groups' exclude patterns, and the adapter's folder gets its Dependabot entry from `add-session-service`. The list of conditions above it gains a fifth, that the update changes no file in a held-back folder, and that its changed files could be read in full.
 
-A new paragraph after it gives the reason for the ACP dependencies. Both are below version 1. The fake agent shares the ACP library with the client, so a change to the library's wire format passes `make check`, and only the real adapter tests it. A security update deep in the adapter's lockfile names another package, which is why the whole folder waits. The paragraph also says that `fetch-metadata` reports the folder as `/adapters/claude-agent-acp` for an update of one package or a group. For an update of several packages that isn't a group, Dependabot names the branch with a `multi-` hash, `fetch-metadata` reports the root folder, and the branch rule is what holds it back. It says that no Dependabot entry may set `pull-request-branch-name`, because the folder hold-back reads the folder from the branch name. And it says that a new major path of a held-back Go module needs its own `HELD_BACK` entry and its own exclude pattern.
+Two short paragraphs follow it. The first gives the reason for the ACP dependencies. Both are below version 1. The fake agent shares the ACP library with the client, so a change to the library's wire format passes `make check`, and only the real adapter tests it. A security update deep in the adapter's lockfile names another package, which is why the whole folder waits.
+
+The second says how the folder rule works. The `decide` job lists the pull request's changed files through the GitHub API with its own token, which is why the job has `pull-requests: read`. Any path under `adapters/claude-agent-acp/` makes the update wait, whatever its branch is called, and so does a list that can't be read in full. It also says that a new major path of a held-back Go module needs its own `HELD_BACK` entry and its own exclude pattern.
+
+The section's sentence about `scripts/check-dependabot-policy.sh` gains that it also runs the `files` step against a stand-in `gh` and checks the `decide` job's permissions.
 
 Under "Updates that wait for Cami", the list of held-back dependencies becomes five, and the adapter's folder joins it. A new paragraph lists the by-hand checks before Cami is asked. For any update in the adapter's folder, the agent reads the release notes, runs `make check` on the pull request's branch, runs `npm audit signatures` in `adapters/claude-agent-acp/`, checks the adapter's README again for the minimum Claude Code version, and runs the by-hand smoke test. For an update to the ACP library, it reads the release notes, runs `make check`, and runs the smoke test.
 
-The header comment of `.github/dependabot.yml` already says the dependencies left out of the groups wait for Cami, which stays true. The workflow's header comment says that the dependencies named in `HELD_BACK` wait, and gains the updates in a folder named in `HELD_BACK_DIRECTORIES`.
+The header comment of `.github/dependabot.yml` already says the dependencies left out of the groups wait for Cami, which stays true. The workflow's header comment says that the dependencies named in `HELD_BACK` wait. It gains the updates that change a file in a folder named in `HELD_BACK_FOLDERS`, and that the `decide` job reads the changed files with its own read-only token.
 
 ## Test strategy
 
 None of the test layers in `docs/testing.md` covers repository tooling, since they test Chorale itself. The cover here is the fixture check `scripts/check-dependabot-policy.sh`, which `make lint` runs, as in the change that introduced it.
 
-- Holding back both dependencies, alone and in a group, and holding back the adapter's folder by directory and by branch, are covered by the seven new must-wait cases. They are run against the current workflow first and seen to fail, each reporting `merge=true, want merge=false`. The check also fails because `HELD_BACK` doesn't name either dependency, because the workflow has no `HELD_BACK_DIRECTORIES` naming the folder, and because neither `DIRECTORY` nor `HEAD_BRANCH` is mapped. Changing the workflow makes them pass.
-- The three new must-merge cases pass against the current workflow, since nothing there holds back a folder yet. That they can fail is shown on scratch copies of the workflow, described next.
-- That the check fails if any part of the change is undone is shown on copies of the workflow in a scratch directory, never by editing the repo's file. There are nine copies. One drops the adapter's name, and one drops the library's. One drops the folder from `HELD_BACK_DIRECTORIES`. One drops the `DIRECTORY` mapping, and one drops the `HEAD_BRANCH` mapping.
+- Holding back both dependencies, alone and in a group, holding back the adapter's folder, and waiting on an unread or short list are covered by the eight new must-wait cases. They are run against the current workflow first and seen to fail, each reporting `merge=true, want merge=false`. The check also fails because `HELD_BACK` doesn't name either dependency, because there is no `HELD_BACK_FOLDERS` naming the folder, because there is no `files` step with its four mappings, and because the `decide` job has no `permissions` block. Changing the workflow makes them pass.
+- The two new must-merge cases pass against the current workflow, since nothing there holds back a folder yet. That they can fail is shown on scratch copies of the workflow, described next.
+- That the check fails if any part of the change is undone is shown on copies of the workflow in a scratch directory, never by editing the repo's file. Each must fail on what it undoes and nothing else, and the output goes in the commit that changes the workflow.
 
-  One drops the directory comparison from the `run` block, and one drops the branch comparison. One adds `/` to `HELD_BACK_DIRECTORIES` alongside the adapter's folder, not in its place, which makes every must-merge case wait. The last matches the folder anywhere in the branch name instead of right after the ecosystem, which must fail on the tenth case. Each must fail on what it undoes and nothing else, and the output goes in the commit that changes the workflow.
-- The `pull-request-branch-name` assertion passes on the real `.github/dependabot.yml`. It is shown to fail on a scratch copy of that file that sets the key, and the output goes in the commit that adds the assertion.
+  The copies for the policy: one drops the adapter's name, and one drops the library's. One drops the folder from `HELD_BACK_FOLDERS`. One drops the folder comparison from the `run` block. One drops the trailing slash from the comparison, which must fail on the eighth case. One merges when the list is missing, instead of waiting, which must fail on the ninth and tenth cases.
+
+  The copies for the `files` step: one drops `--paginate`, which the stand-in `gh` refuses, so every must-merge case waits. One drops the count check, which must fail on the tenth case. One drops each of its four mappings, one copy each. One moves the step after the policy. One drops `pull-requests: read` from the job's permissions.
 - The exclude pattern and the documents have no automated check. The exclude pattern is read by Dependabot on GitHub, and its effect is checked after the merge, on the first update to the library that Dependabot opens. The documents are checked against the writing rules in `AGENTS.md`.
 
 ## Risks and trade-offs
 
-Every update to either dependency, and every update in the adapter's folder, now needs Cami's decision and a by-hand smoke test. The adapter released 0.114.0 on 2026-12-01 and moves fast, so this may come weekly. That is the cost Cami accepted in choosing the hold-back. The weekly schedule with its seven-day cooldown keeps it to at most one version update per dependency each week. Security updates ignore both, so the folder can bring more.
+Every update to either dependency, and every update that changes a file in the adapter's folder, now needs Cami's decision and a by-hand smoke test. The adapter released 0.114.0 on 2026-12-01 and moves fast, so this may come weekly. That is the cost Cami accepted in choosing the hold-back. The weekly schedule with its seven-day cooldown keeps it to at most one version update per dependency each week. Security updates ignore both, so the folder can bring more.
 
-If `fetch-metadata` ever reports the adapter under a name other than its scoped npm name, the name rule would miss it, though the folder rule still holds any update in the adapter's folder. The first adapter update after `add-session-service` adds its entry shows the reported name and directory in the `decide` job's log line. Until then both are unconfirmed, and the lead checks that line on the first adapter pull request.
+If `fetch-metadata` ever reports the adapter under a name other than its scoped npm name, the name rule would miss it, though the folder rule still holds any update that changes the adapter's files. The first adapter update after `add-session-service` adds its entry shows the reported name in the `decide` job's log line, and the changed files in the `files` step's log. Until then both are unconfirmed, and the lead checks them on the first adapter pull request.
 
-`fetch-metadata` works the directory out from the branch name, and for an update of several dependencies that isn't a group, the directory can come out as `/`. That case is closed: the policy also waits when the branch name contains `/adapters/claude-agent-acp/`, whatever directory is reported. How Dependabot names the branch of a security update that moves several packages in one folder is still unconfirmed, so the follow-up list keeps the live check of the log line.
+The folder rule now depends on a call to the GitHub API. If the call fails, because of an outage, a rate limit or a missing permission, every Dependabot update waits until the job is re-run. That fails safe, and re-running the `decide` job clears it. That the call works with the job's token and `pull-requests: read` is confirmed only by the first live run, so the follow-up list checks it.
 
-Both folder rules read the folder from the branch name, so a branch that didn't name the folder the default way would hide it from every rule. A Dependabot entry that sets `pull-request-branch-name`, for example with `separator: "-"`, does exactly that: the branch becomes `dependabot-npm_and_yarn-adapters-claude-agent-acp-zod-4.6.8`, `fetch-metadata` reports `/adapters/claude/agent/acp`, and the update merges. So no Dependabot entry may set `pull-request-branch-name`. `docs/repository.md` says so, and the fixture check fails if `.github/dependabot.yml` sets it.
+The policy reads the changed files when the `decide` job runs, on `opened`, `synchronize` and `reopened`. When Dependabot rebases or recreates a pull request, it pushes, which is a `synchronize`, so the job runs again on the new files. An approval and auto-merge already given stay in place after such a push, as they do now. But the `merge` job only runs when the policy says to merge, and if a later push adds a file in the adapter's folder, the new run sets `merge=false` and doesn't take back the earlier auto-merge. Dependabot doesn't move an update into another folder on a rebase, so this needs a pull request whose files change folder between pushes, which Dependabot doesn't make. The name rule has the same exposure now, and this change doesn't widen it.
