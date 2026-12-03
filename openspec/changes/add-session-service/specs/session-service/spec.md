@@ -103,7 +103,7 @@ When the service receives SIGTERM or SIGINT, it SHALL stop any running session a
 
 ### Requirement: Starting a session
 
-`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with client capabilities that offer nothing: an empty `auth` and an empty `fs`, and no `_meta`, then `session/new`, then one `session/set_mode` with "auto". When that succeeds, the state SHALL become "ready"; if `session/set_mode` fails, the session SHALL fail with the adapter's message.
+`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with client capabilities that offer nothing and no `_meta`, then `session/new`, then one `session/set_mode` with "auto". When that succeeds, the state SHALL become "ready"; if `session/set_mode` fails, the session SHALL fail with the adapter's message.
 
 #### Scenario: Starting a session in a project folder
 
