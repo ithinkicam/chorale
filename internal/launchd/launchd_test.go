@@ -448,3 +448,14 @@ func TestUninstallingAnAgentThatIsNotLoadedRemovesItsFile(t *testing.T) {
 		t.Errorf("the launch agent's file is still there: %v", err)
 	}
 }
+
+func TestThePathNamesNodesFolderOnceWhenItIsLocalBin(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, ".local", "bin")
+	a := launchd.Agent{Home: home, Node: filepath.Join(local, "node")}
+
+	want := strings.Join(append([]string{local}, systemFolders...), ":")
+	if a.Path() != want {
+		t.Errorf("PATH is %s, want %s", a.Path(), want)
+	}
+}

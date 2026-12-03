@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"io"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -129,5 +131,44 @@ func TestAnAdaptersGroupIsListedUntilItHasEnded(t *testing.T) {
 	}
 	if got := g.pid(); got != 0 {
 		t.Errorf("after its group ended, the adapter was listed as %d, want 0", got)
+	}
+}
+
+func TestEndingAGroupTwiceSignalsItOnce(t *testing.T) {
+	dir := t.TempDir()
+	terms := filepath.Join(dir, "terms")
+	ready := filepath.Join(dir, "ready")
+	g := &adapterGroup{}
+	script := `(trap 'echo term >> '"'` + terms + `'" TERM; touch '` + ready + `'; while :; do sleep 0.05; done) & exit 0`
+	p, err := g.start("s-1", "/bin/sh", []string{"-c", script}, dir, nil, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("start returned %v, want no error", err)
+	}
+	_ = p.stdin.Close() // the adapter reads nothing here
+	go func() { _, _ = io.Copy(io.Discard, p.stdout) }()
+	<-p.exited
+	deadline := time.Now().Add(waitLimit)
+	for _, err := os.Stat(ready); err != nil; _, err = os.Stat(ready) {
+		if time.Now().After(deadline) {
+			t.Fatal("the child never started")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		p.endGroup()
+	}()
+	time.Sleep(300 * time.Millisecond)
+	p.endGroup()
+	<-first
+
+	data, err := os.ReadFile(terms)
+	if err != nil {
+		t.Fatalf("reading the SIGTERMs the child received: %v", err)
+	}
+	if n := strings.Count(string(data), "term"); n != 1 {
+		t.Errorf("the child received SIGTERM %d times, want once", n)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -547,5 +548,37 @@ func TestSubscribingFromZeroSendsASessionOfMoreThanTenThousandEvents(t *testing.
 		if e := nextEvent(t, c); e.Seq != want {
 			t.Fatalf("received event %d, want %d", e.Seq, want)
 		}
+	}
+}
+
+func TestAClientThatStopsReadingIsDisconnected(t *testing.T) {
+	reply := `{"reply": "` + strings.Repeat("x", 1000) + `"}`
+	var steps []string
+	for i := range service.MaxQueuedEvents + 100 {
+		if i%200 == 0 {
+			steps = append(steps, `{"pause": "50ms"}`)
+		}
+		steps = append(steps, reply)
+	}
+	env, c, id := readySession(t, `{"prompts": [{"steps": [`+strings.Join(steps, ",")+`]}]}`)
+	stalled := rawConnect(t, env)
+	rawSend(t, stalled, fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"session.subscribe","params":{"session":%q,"after":%d}}`, id, lastSeq(t, c, id)))
+
+	mustPrompt(t, c, id, "go")
+	eventsUntilReady(t, c)
+
+	status := []byte(`{"jsonrpc":"2.0","id":2,"method":"service.status"}`)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		err := stalled.Write(ctx, websocket.MessageText, status)
+		cancel()
+		if err != nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the client that stopped reading is still connected after %d live events were queued for it", service.MaxQueuedEvents+100)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

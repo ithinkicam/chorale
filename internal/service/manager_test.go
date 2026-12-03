@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -104,13 +105,17 @@ func TestAPermissionRequestTheAdapterCancelsGoesBackToWorking(t *testing.T) {
 }
 
 func writePastTranscript(t *testing.T, dir string, lines ...string) string {
-	const id = "s-past"
+	t.Helper()
+	return writeTranscriptAt(t, dir, "s-past", fixedClock(), lines...)
+}
+
+func writeTranscriptAt(t *testing.T, dir, id string, created time.Time, lines ...string) string {
 	t.Helper()
 	path := TranscriptPath(dir, id)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatalf("creating the session folder: %v", err)
 	}
-	header, err := json.Marshal(Header{Session: id, Folder: "/work/project", Created: fixedClock()})
+	header, err := json.Marshal(Header{Session: id, Folder: "/work/project", Created: created})
 	if err != nil {
 		t.Fatalf("encoding the header: %v", err)
 	}
@@ -226,26 +231,52 @@ func TestAFileAmongTheSessionsIsSkippedOnRestart(t *testing.T) {
 }
 
 func TestSubscribingToAPastSessionHoldsNothingAfterItsReplay(t *testing.T) {
+	const replies = 2000
+	lines := []string{eventLine(t, Event{Seq: 1, Kind: KindState, State: StateStarting})}
+	for i := range replies {
+		lines = append(lines, eventLine(t, Event{Seq: int64(i + 2), Kind: KindReply, Text: strings.Repeat("x", 1000)}))
+	}
+	lines = append(lines, eventLine(t, Event{Seq: replies + 2, Kind: KindState, State: StateStopped}))
 	dir := t.TempDir()
-	writePastTranscript(t, dir,
-		eventLine(t, Event{Seq: 1, Kind: KindState, State: StateStarting}),
-		eventLine(t, Event{Seq: 2, Kind: KindState, State: StateStopped}),
-	)
+	path := writePastTranscript(t, dir, lines...)
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("reading the transcript's size: %v", err)
+	}
 	m := NewManager(Config{Dir: dir, Now: fixedClock})
 	m.Restore()
 	o := NewOutbox()
 	t.Cleanup(o.Close)
-	before := runtime.NumGoroutine()
+	goroutines := runtime.NumGoroutine()
+	heap := heapInUse()
 
 	for range 20 {
 		if err := m.Subscribe(o, "s-past", 0, nil); err != nil {
 			t.Fatalf("Subscribe returned %v, want no error", err)
 		}
+		for range replies + 2 {
+			ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+			_, err := o.Next(ctx)
+			cancel()
+			if err != nil {
+				t.Fatalf("the replay ended early: %v", err)
+			}
+		}
 	}
 
-	if grew := runtime.NumGoroutine() - before; grew >= 5 {
-		t.Errorf("20 subscriptions to a past session left %d more goroutines running, want none", grew)
+	if grew := runtime.NumGoroutine() - goroutines; grew >= 5 {
+		t.Errorf("20 subscriptions to a past session left %d more goroutines running, want fewer than 5", grew)
 	}
+	if grew := int64(heapInUse()) - int64(heap); grew > info.Size() {
+		t.Errorf("20 subscriptions to a past session of %d bytes left %d more bytes in use, want less than one copy", info.Size(), grew)
+	}
+}
+
+func heapInUse() uint64 {
+	runtime.GC()
+	var stats runtime.MemStats
+	runtime.ReadMemStats(&stats)
+	return stats.HeapAlloc
 }
 
 func TestShutdownWaitsForAFailedSessionsProcessGroupToEnd(t *testing.T) {
@@ -288,5 +319,57 @@ func readPID(t *testing.T, path string) int {
 			t.Fatalf("no process identifier in %s", path)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestShutdownWaitsForAClaudeCheckToBeStopped(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolving the temporary folder: %v", err)
+	}
+	folder := filepath.Join(home, "project")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatalf("creating %s: %v", folder, err)
+	}
+	config := `{"projects": {"` + folder + `": {"hasTrustDialogAccepted": true}}}`
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(config), 0o600); err != nil {
+		t.Fatalf("writing .claude.json: %v", err)
+	}
+	pidFile := filepath.Join(home, "claude.pid")
+	claude := filepath.Join(home, "claude")
+	if err := os.WriteFile(claude, []byte("#!/bin/sh\necho $$ > '"+pidFile+"'\nsleep 30\n"), 0o700); err != nil {
+		t.Fatalf("writing the slow claude: %v", err)
+	}
+	m := NewManager(Config{Dir: filepath.Join(home, "service"), Home: home, Adapter: filepath.Join(home, "missing"), Claude: claude})
+	if _, err := m.Start(context.Background(), folder); err != nil {
+		t.Fatalf("Start returned %v, want no error", err)
+	}
+	check := readPID(t, pidFile)
+	t.Cleanup(func() { _ = syscall.Kill(check, syscall.SIGKILL) }) // the test's own leftover
+
+	m.Shutdown()
+
+	if syscall.Kill(check, 0) == nil {
+		t.Errorf("Shutdown returned while the claude check, process %d, was still there", check)
+	}
+}
+
+func TestSessionsAreListedNewestFirstWithTiesByIdentifier(t *testing.T) {
+	dir := t.TempDir()
+	stopped := eventLine(t, Event{Seq: 1, Kind: KindState, State: StateStopped})
+	earlier := fixedClock().Add(-time.Hour)
+	writeTranscriptAt(t, dir, "s-b", earlier, stopped)
+	writeTranscriptAt(t, dir, "s-c", fixedClock(), stopped)
+	writeTranscriptAt(t, dir, "s-a", fixedClock(), stopped)
+	m := NewManager(Config{Dir: dir, Now: fixedClock})
+	m.Restore()
+
+	var got []string
+	for _, info := range m.List() {
+		got = append(got, info.Session)
+	}
+
+	if want := []string{"s-a", "s-c", "s-b"}; !slices.Equal(got, want) {
+		t.Errorf("the sessions are listed as %v, want %v", got, want)
 	}
 }

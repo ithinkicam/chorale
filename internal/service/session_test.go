@@ -1086,3 +1086,73 @@ func TestAFailedWriteWhileFailingKeepsTheFailuresOwnMessage(t *testing.T) {
 		t.Errorf("the last event is %+v, want failed saying Claude Code stopped unexpectedly with exit code 3.", last)
 	}
 }
+
+type breakingFile struct {
+	countingFile
+	breakWrite, breakSync bool
+}
+
+func (b *breakingFile) Write(p []byte) (int, error) {
+	if b.breakWrite {
+		return 0, errors.New("no space left on device")
+	}
+	return b.countingFile.Write(p)
+}
+
+func (b *breakingFile) Sync() error {
+	if b.breakSync {
+		return errors.New("input/output error")
+	}
+	return b.countingFile.Sync()
+}
+
+func TestAFinalStateThatCantBeWrittenStillReachesClients(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		write bool
+		state State
+	}{
+		{"failed, write", true, StateFailed},
+		{"failed, sync", false, StateFailed},
+		{"stopped, write", true, StateStopped},
+		{"stopped, sync", false, StateStopped},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tr, _ := newTranscript(t)
+			file := &breakingFile{}
+			tr.file = file
+			l := NewEventLog("s-1", tr, fixedClock)
+			agent := newFakeAgent()
+			close(agent.stopResume)
+			t.Cleanup(func() { close(agent.quit) })
+			go func() {
+				for range agent.stopCalls {
+				}
+			}()
+			s := newSession("s-1", "/work/project", l, agent.deps())
+			s.Ready("acp-1", "0.114.0")
+			o := NewOutbox()
+			t.Cleanup(o.Close)
+			l.Subscribe(o, 0, nil)
+			file.breakWrite, file.breakSync = tt.write, !tt.write
+
+			if tt.state == StateFailed {
+				s.Fail("Claude Code stopped unexpectedly with exit code 3.")
+			} else if err := s.Stop(); err != nil {
+				t.Fatalf("Stop returned %v, want no error", err)
+			}
+
+			for {
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				frame, err := o.Next(ctx)
+				cancel()
+				if err != nil {
+					t.Fatalf("no state event %q reached the client: %v", tt.state, err)
+				}
+				if strings.Contains(string(frame), `"state":"`+string(tt.state)+`"`) {
+					return
+				}
+			}
+		})
+	}
+}
