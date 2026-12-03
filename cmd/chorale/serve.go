@@ -1,0 +1,157 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/ithinkicam/chorale/internal/api"
+	"github.com/ithinkicam/chorale/internal/service"
+	"github.com/ithinkicam/chorale/internal/version"
+)
+
+type adapterArgs []string
+
+func (a *adapterArgs) String() string { return strings.Join(*a, " ") }
+
+func (a *adapterArgs) Set(v string) error {
+	*a = append(*a, v)
+	return nil
+}
+
+type serveConfig struct {
+	adapter     string
+	adapterArgs []string
+	claude      string
+}
+
+func runServe(args []string, stderr io.Writer) int {
+	flags := flag.NewFlagSet("chorale serve", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	var cfg serveConfig
+	var extra adapterArgs
+	flags.StringVar(&cfg.adapter, "adapter", "", "the absolute path of the adapter executable")
+	flags.Var(&extra, "adapter-arg", "an argument for the adapter, repeatable")
+	flags.StringVar(&cfg.claude, "claude", "", "the absolute path of the claude command")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	cfg.adapterArgs = extra
+	for _, f := range []struct{ name, value string }{{"--adapter", cfg.adapter}, {"--claude", cfg.claude}} {
+		if !filepath.IsAbs(f.value) {
+			_, _ = fmt.Fprintf(stderr, "chorale serve: %s must be an absolute path\n", f.name)
+			return 2
+		}
+	}
+	if err := serve(cfg, stderr); err != nil {
+		_, _ = fmt.Fprintf(stderr, "chorale serve: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func serve(cfg serveConfig, stderr io.Writer) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(home, "Library", "Application Support", "Chorale")
+	sock := filepath.Join(dir, "serve.sock")
+	if err := api.CheckSocketPath(sock); err != nil {
+		return err
+	}
+	if err := privateFolder(dir); err != nil {
+		return err
+	}
+	lock, err := service.AcquireLock(filepath.Join(dir, "serve.lock"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Release() }() // the system releases it at exit anyway
+
+	logFile, err := openLog(filepath.Join(home, "Library", "Logs", "Chorale"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = logFile.Close() }() // every line was written already
+	logger := log.New(logFile, "", log.LstdFlags)
+
+	ln, err := listen(sock)
+	if err != nil {
+		return err
+	}
+	manager := service.NewManager()
+	server := api.NewServer(manager, api.Options{Version: version.Version, Log: logger, Adapters: manager.AdapterProcesses})
+
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(ln) }()
+	logger.Printf("service %s started on %s with the adapter %s and claude %s", version.Version, sock, cfg.adapter, cfg.claude)
+
+	select {
+	case sig := <-signals:
+		logger.Printf("stopping on %v", sig)
+	case err := <-served:
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "chorale serve: %v\n", err)
+		}
+	}
+	closeErr := server.Close()
+	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	logger.Printf("service stopped")
+	return closeErr
+}
+
+func privateFolder(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return os.Chmod(dir, 0o700) //nolint:gosec // a folder needs its search bit
+}
+
+func openLog(dir string) (*os.File, error) {
+	if err := privateFolder(dir); err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, "serve.log")
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600) //nolint:gosec // the log in the service's own folder
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close() // the chmod's error is the one to report
+		return nil, err
+	}
+	return f, nil
+}
+
+func listen(sock string) (*net.UnixListener, error) {
+	if err := os.Remove(sock); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	old := unix.Umask(0o177)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	unix.Umask(old)
+	if err != nil {
+		return nil, err
+	}
+	ln.SetUnlinkOnClose(false)
+	if err := os.Chmod(sock, 0o600); err != nil {
+		_ = ln.Close() // the chmod's error is the one to report
+		return nil, err
+	}
+	return ln, nil
+}

@@ -66,12 +66,15 @@ func (l *EventLog) Append(e Event) (Event, error) {
 	return e, nil
 }
 
-// Subscribe queues response on o, then every event after the number after, then every later event.
+// Subscribe queues response on o, unless it is nil, then every event after the number after, then
+// every later event.
 // It replaces any earlier subscription of o.
 func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	o.PushResponse(response)
+	if response != nil {
+		o.PushResponse(response)
+	}
 	for _, le := range l.events[min(max(after, 0), int64(len(l.events))):] {
 		if !o.PushEvent(le.frame) {
 			delete(l.subs, o)
@@ -81,12 +84,14 @@ func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 	l.subs[o] = true
 }
 
-// Unsubscribe stops sending events to o, then queues response on it.
+// Unsubscribe stops sending events to o, then queues response on it unless it is nil.
 func (l *EventLog) Unsubscribe(o *Outbox, response []byte) {
 	l.mu.Lock()
 	delete(l.subs, o)
 	l.mu.Unlock()
-	o.PushResponse(response)
+	if response != nil {
+		o.PushResponse(response)
+	}
 }
 
 // LastSeq returns the number of the last event, or 0 when there is none.

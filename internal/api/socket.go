@@ -8,7 +8,7 @@ const MaxSocketPathBytes = 103
 // CheckSocketPath fails if path is too long for a Unix socket.
 func CheckSocketPath(path string) error {
 	if len(path) > MaxSocketPathBytes {
-		return fmt.Errorf("the socket path %s is %d bytes, longer than the %d bytes a Unix socket allows", path, len(path), MaxSocketPathBytes)
+		return fmt.Errorf("the socket path %s is too long: it is %d bytes, and a Unix socket allows %d", path, len(path), MaxSocketPathBytes)
 	}
 	return nil
 }

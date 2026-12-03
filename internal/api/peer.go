@@ -17,21 +17,27 @@ var ErrFromAdapter = errors.New("the connection comes from Claude Code's adapter
 // CheckPeer fails unless the process at the other end of conn belongs to this user and doesn't
 // descend from any of the adapters' processes.
 func CheckPeer(conn *net.UnixConn, adapters []int) error {
+	_, err := peerProcess(conn, adapters)
+	return err
+}
+
+// peerProcess checks the peer as CheckPeer does, and returns its process identifier.
+func peerProcess(conn *net.UnixConn, adapters []int) (int, error) {
 	uid, pid, err := peerCredentials(conn)
 	if err != nil {
-		return fmt.Errorf("could not read the connecting process: %w", err)
+		return 0, fmt.Errorf("could not read the connecting process: %w", err)
 	}
 	if err := checkUser(uid, os.Getuid()); err != nil {
-		return err
+		return pid, fmt.Errorf("process %d: %w", pid, err)
 	}
 	descends, err := descendsFrom(pid, adapters, parentProcess)
 	if err != nil {
-		return fmt.Errorf("could not trace the connecting process %d: %w", pid, err)
+		return pid, fmt.Errorf("could not trace the connecting process %d: %w", pid, err)
 	}
 	if descends {
-		return ErrFromAdapter
+		return pid, fmt.Errorf("process %d: %w", pid, ErrFromAdapter)
 	}
-	return nil
+	return pid, nil
 }
 
 func checkUser(peer, own int) error {
