@@ -198,6 +198,22 @@ func TestTheAdapterNeverAnswers(t *testing.T) {
 	waitGone(t, serviceWait, readRecord(t, env).PID)
 }
 
+func TestAnAdapterThatDiesDuringStartupStoppedUnexpectedly(t *testing.T) {
+	for _, point := range []string{"initialize", "new_session", "set_mode"} {
+		t.Run(point, func(t *testing.T) {
+			env := newServiceEnv(t)
+			env.Script = `{"` + point + `": [{"exit": 3}]}`
+			folder := projectFolder(t)
+			env.TrustFolders(t, folder)
+			env.StartService(t)
+
+			_, failed := startAndWait(t, env.Connect(t), folder, service.StateFailed)
+
+			assertFailedSaying(t, failed, "Claude Code stopped unexpectedly", "exit code 3")
+		})
+	}
+}
+
 func TestStoppingASessionStopsItsChildProcesses(t *testing.T) {
 	env, c, id := readySession(t, childScript)
 	agent, child := agentAndChild(t, env)
@@ -225,6 +241,22 @@ func TestAnUnexpectedExitStopsTheAdaptersChildProcesses(t *testing.T) {
 
 	assertFailedSaying(t, failed, "Claude Code stopped unexpectedly", "exit code 3")
 	waitGone(t, 10*time.Second-time.Since(start), agent, child)
+}
+
+func TestStoppingASessionGivesItsChildProcessesTimeToExit(t *testing.T) {
+	env, c, id := readySession(t, `{"new_session": [{"child_slow_term": "1s"}]}`)
+	agent, child := agentAndChild(t, env)
+
+	start := time.Now()
+	if err := stopSession(t, c, id); err != nil {
+		t.Fatalf("session.stop returned %v, want {}", err)
+	}
+	waitGone(t, 10*time.Second-time.Since(start), agent, child)
+	waitForState(t, c, service.StateStopped)
+
+	if got := readRecord(t, env).Terminated; !slices.Contains(got, child) {
+		t.Errorf("the children that finished handling SIGTERM are %v, want %d among them", got, child)
+	}
 }
 
 func TestStoppingASessionWithdrawsWaitingRequests(t *testing.T) {

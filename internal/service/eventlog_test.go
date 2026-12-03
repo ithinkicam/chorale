@@ -383,3 +383,79 @@ func TestAnEventSentWithoutRecordingIsNumberedAndSent(t *testing.T) {
 		t.Errorf("replay sent %+v, want event 2", f)
 	}
 }
+
+func TestReplayingMoreEventsThanTheLimitKeepsTheOutboxOpen(t *testing.T) {
+	l := NewEventLog("s-1", nil, fixedClock)
+	total := MaxQueuedEvents + 50
+	for range total {
+		if _, err := l.Append(reply("x")); err != nil {
+			t.Fatalf("Append returned %v", err)
+		}
+	}
+	o := NewOutbox()
+
+	l.Subscribe(o, 0, response(1))
+
+	select {
+	case <-o.Done():
+		t.Fatalf("replaying %d events closed the outbox, want it open", total)
+	default:
+	}
+	if f := nextFrame(t, o); f.ID == nil || *f.ID != 1 {
+		t.Fatalf("the first frame is %+v, want the response", f)
+	}
+	for want := int64(1); want <= int64(total); want++ {
+		if f := nextFrame(t, o); f.Params.Seq != want {
+			t.Fatalf("frame %d holds event %d, want %d", want, f.Params.Seq, want)
+		}
+	}
+}
+
+func TestLiveEventsAfterAReplayStillCountTowardsTheLimit(t *testing.T) {
+	l := NewEventLog("s-1", nil, fixedClock)
+	for range 100 {
+		if _, err := l.Append(reply("x")); err != nil {
+			t.Fatalf("Append returned %v", err)
+		}
+	}
+	o := NewOutbox()
+	l.Subscribe(o, 0, nil)
+
+	for range MaxQueuedEvents {
+		if _, err := l.Append(reply("y")); err != nil {
+			t.Fatalf("Append returned %v", err)
+		}
+	}
+	select {
+	case <-o.Done():
+		t.Fatalf("the outbox closed at %d live events, want it open", MaxQueuedEvents)
+	default:
+	}
+	if _, err := l.Append(reply("z")); err != nil {
+		t.Fatalf("Append returned %v", err)
+	}
+	select {
+	case <-o.Done():
+	default:
+		t.Fatalf("the outbox is open with %d live events queued, want it closed", MaxQueuedEvents+1)
+	}
+}
+
+func TestAClosedOutboxLeavesASessionWithNoNextEvent(t *testing.T) {
+	l := NewEventLog("s-1", nil, fixedClock)
+	if _, err := l.Append(Event{Kind: KindState, State: StateStopped}); err != nil {
+		t.Fatalf("Append returned %v", err)
+	}
+	o := NewOutbox()
+	l.Subscribe(o, 0, nil)
+
+	o.Close()
+
+	deadline := time.Now().Add(waitLimit)
+	for l.subscribers() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the ended session still holds %d subscribers after their outbox closed, want none", l.subscribers())
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

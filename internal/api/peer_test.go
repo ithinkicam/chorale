@@ -131,3 +131,36 @@ func TestCheckPeerRefusesADescendantOfTheAdapter(t *testing.T) {
 		t.Errorf("CheckPeer for a child of the adapter returned %v, want ErrFromAdapter", err)
 	}
 }
+
+func TestAPeerInAnAdaptersProcessGroupIsRefused(t *testing.T) {
+	table := processTable{1: 0, 50: 1, 100: 50, 101: 100, 400: 1, 500: 1}
+	groups := processTable{100: 100, 101: 100, 400: 100, 500: 500, 50: 50}
+	tests := []struct {
+		name string
+		peer int
+		want bool
+	}{
+		{"a child of the adapter", 101, true},
+		{"a job left behind in the adapter's group", 400, true},
+		{"a process in a group of its own", 500, false},
+		{"the adapter's parent", 50, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := fromAdapter(tt.peer, []int{100}, table.parent, groups.parent)
+			if err != nil {
+				t.Fatalf("fromAdapter returned %v, want no error", err)
+			}
+			if got != tt.want {
+				t.Errorf("fromAdapter(%d) is %v, want %v", tt.peer, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheGroupCheckFailsWhenTheGroupCantBeRead(t *testing.T) {
+	table := processTable{1: 0, 400: 1}
+	if _, err := fromAdapter(400, []int{100}, table.parent, processTable{}.parent); err == nil {
+		t.Error("fromAdapter returned no error for an unreadable process group, want one")
+	}
+}

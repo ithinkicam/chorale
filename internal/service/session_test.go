@@ -809,3 +809,85 @@ func TestAFailedTranscriptWriteFailsTheSessionAndStopsTheAdapter(t *testing.T) {
 	}
 	assertCode(t, h.s.Prompt("again"), CodeWrongState, "failed")
 }
+
+func assertStaysFailed(t *testing.T, h *harness) {
+	t.Helper()
+	select {
+	case <-h.agent.stopCalls:
+	case <-time.After(waitLimit):
+		t.Fatal("the adapter was never stopped")
+	}
+	if got := h.s.State(); got != StateFailed {
+		t.Errorf("state is %q, want %q", got, StateFailed)
+	}
+	states := h.sink.states()
+	if last := states[len(states)-1]; last != StateFailed {
+		t.Errorf("the states sent are %v, want them to end with failed", states)
+	}
+}
+
+func TestAFailedTranscriptWriteOfAPromptLeavesTheSessionFailed(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+	h.sink.failWith(errors.New("no space left on device"))
+
+	_ = h.s.Prompt("go") // the outcome is the session's state
+
+	assertStaysFailed(t, h)
+	select {
+	case text := <-h.agent.prompts:
+		t.Errorf("the adapter was sent the prompt %q after the session failed, want nothing", text)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestAFailedTranscriptWriteAtTheEndOfATurnLeavesTheSessionFailed(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.sink.failWith(errors.New("no space left on device"))
+
+	h.agent.outcomes <- TurnOutcome{Reason: "finished"}
+	h.waitFor(func() bool { return slices.Contains(h.sink.states(), StateFailed) }, "the session to fail")
+	h.settle()
+
+	assertStaysFailed(t, h)
+}
+
+func TestACancelWhoseTurnHasEndedLeavesTheNextTurnAlone(t *testing.T) {
+	agent := newFakeAgent()
+	deps := agent.deps()
+	var later func()
+	deps.Cancel = func() { later() }
+	h := &harness{t: t, sink: &recordingSink{}, agent: agent}
+	h.s = newSession("s-1", "/work/project", h.sink, deps)
+	t.Cleanup(h.releaseStop)
+	t.Cleanup(func() { close(agent.quit) })
+	h.working()
+
+	var request string
+	var result <-chan permissionResult
+	later = func() {
+		h.finishTurn(TurnOutcome{Reason: ReasonCancelled})
+		if err := h.s.Prompt("again"); err != nil {
+			t.Errorf("the next Prompt returned %v, want no error", err)
+		}
+		h.waitPrompt()
+		request, result = h.askPermission("call_2")
+	}
+
+	if err := h.s.Cancel(); err != nil {
+		t.Fatalf("Cancel returned %v, want no error", err)
+	}
+
+	if got := h.s.Approvals(); len(got) != 1 || got[0].Request != request {
+		t.Errorf("the waiting requests are %+v, want the next turn's %s", got, request)
+	}
+	select {
+	case r := <-result:
+		t.Errorf("the next turn's request was resolved with %+v, want it still waiting", r)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if got := h.s.State(); got != StateWaitingForApproval {
+		t.Errorf("state is %q, want %q", got, StateWaitingForApproval)
+	}
+}

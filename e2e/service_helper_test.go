@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 const maxSocketPathBytes = 103
@@ -67,6 +68,11 @@ func (e *serviceEnv) SocketPath() string {
 
 func (e *serviceEnv) TrustFolders(t *testing.T, folders ...string) {
 	t.Helper()
+	trustFoldersIn(t, e.Home, folders...)
+}
+
+func trustFoldersIn(t *testing.T, dir string, folders ...string) {
+	t.Helper()
 
 	projects := make(map[string]claudeProject, len(folders))
 	for _, folder := range folders {
@@ -76,7 +82,7 @@ func (e *serviceEnv) TrustFolders(t *testing.T, folders ...string) {
 	if err != nil {
 		t.Fatalf("encoding .claude.json: %v", err)
 	}
-	path := filepath.Join(e.Home, ".claude.json")
+	path := filepath.Join(dir, ".claude.json")
 	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
 		t.Fatalf("writing %s: %v", path, err)
 	}
@@ -121,6 +127,15 @@ func (f *fakeClaudeEnv) SetAuthStatusJSON(t *testing.T, raw string) {
 
 	path := filepath.Join(f.dir, "auth_status.json")
 	if err := os.WriteFile(path, []byte(raw+"\n"), 0o600); err != nil {
+		t.Fatalf("writing %s: %v", path, err)
+	}
+}
+
+func (f *fakeClaudeEnv) SetAuthStatusDelay(t *testing.T, delay time.Duration) {
+	t.Helper()
+
+	path := filepath.Join(f.dir, "auth_status_delay.txt")
+	if err := os.WriteFile(path, []byte(delay.String()+"\n"), 0o600); err != nil {
 		t.Fatalf("writing %s: %v", path, err)
 	}
 }

@@ -55,3 +55,25 @@ func TestAnExitIsNoticedWhileAGrandchildHoldsStandardError(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestALineLongerThanTheLogLimitLeavesStandardErrorOpen(t *testing.T) {
+	logged := &syncLog{}
+	g := &adapterGroup{}
+	script := `head -c 2000000 /dev/zero | tr '\0' x >&2; echo >&2; echo still writing >&2; exit 4`
+	p, err := g.start("s-1", "/bin/sh", []string{"-c", script}, t.TempDir(), nil, log.New(logged, "", 0))
+	if err != nil {
+		t.Fatalf("start returned %v, want no error", err)
+	}
+	t.Cleanup(g.stop)
+	_ = p.stdin.Close()                                  // the adapter reads nothing here
+	go func() { _, _ = io.Copy(io.Discard, p.stdout) }() // drained so the adapter never blocks
+
+	select {
+	case <-p.exited:
+	case <-time.After(waitLimit):
+		t.Fatal("the adapter never exited")
+	}
+	if message, _ := p.exitMessage(); message != "Claude Code stopped unexpectedly with exit code 4." {
+		t.Errorf("the adapter ended %q, want exit code 4 after writing everything", message)
+	}
+}

@@ -289,3 +289,51 @@ func TestTrustNeverWritesClaudeJSON(t *testing.T) {
 		t.Errorf(".claude.json's permissions are %v, want them unchanged as 0600", got)
 	}
 }
+
+func TestClaudeCodesConfigFolderComesFromItsVariable(t *testing.T) {
+	for _, tt := range []struct {
+		env  []string
+		want string
+	}{
+		{nil, "/Users/test"},
+		{[]string{"TERM=xterm", "CLAUDE_CONFIG_DIR=/Users/test/.config/claude"}, "/Users/test/.config/claude"},
+		{[]string{"CLAUDE_CONFIG_DIR="}, "/Users/test"},
+		{[]string{"CLAUDE_CONFIG_DIR=/a", "CLAUDE_CONFIG_DIR=/b"}, "/b"},
+	} {
+		if got := service.ClaudeConfigFolder(tt.env, "/Users/test"); got != tt.want {
+			t.Errorf("with the environment %q the config folder is %s, want %s", tt.env, got, tt.want)
+		}
+	}
+}
+
+func TestTrustIsReadFromTheFolderGiven(t *testing.T) {
+	f := newTrustFixture(t)
+	project := f.dir(t, "project")
+	config := filepath.Join(f.base, "config")
+	if err := os.Mkdir(config, 0o700); err != nil {
+		t.Fatalf("creating %s: %v", config, err)
+	}
+	data := `{"projects": {"` + project + `": {"hasTrustDialogAccepted": true}}}`
+	if err := os.WriteFile(filepath.Join(config, ".claude.json"), []byte(data), 0o600); err != nil {
+		t.Fatalf("writing the config folder's .claude.json: %v", err)
+	}
+
+	assertTrusted(t, config, project)
+	assertUntrusted(t, f.home, project)
+}
+
+func TestTheTrustedFolderIsTheResolvedOne(t *testing.T) {
+	f := newTrustFixture(t)
+	project := f.dir(t, "project")
+	f.trust(t, map[string]bool{project: true})
+	link := filepath.Join(f.base, "link")
+	if err := os.Symlink(project, link); err != nil {
+		t.Fatalf("linking %s: %v", link, err)
+	}
+
+	got, err := service.TrustedFolder(f.home, link)
+
+	if err != nil || got != project {
+		t.Errorf("TrustedFolder(%q) returned %q and %v, want %q", link, got, err, project)
+	}
+}

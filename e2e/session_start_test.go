@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ithinkicam/chorale/internal/api"
 	"github.com/ithinkicam/chorale/internal/fakeagent"
@@ -194,7 +195,8 @@ func TestStartingASessionInAProjectFolder(t *testing.T) {
 		t.Errorf("initialize sent protocol %d, capabilities %v and _meta %s, want 1, an empty auth and fs only, and no _meta", init.ProtocolVersion, caps, init.Meta)
 	}
 	var newSession struct {
-		Cwd string `json:"cwd"`
+		Cwd  string          `json:"cwd"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(rec.Received("session/new")[0].Params, &newSession); err != nil {
 		t.Fatalf("decoding session/new: %v", err)
@@ -202,14 +204,21 @@ func TestStartingASessionInAProjectFolder(t *testing.T) {
 	if newSession.Cwd != folder {
 		t.Errorf("session/new named the folder %s, want %s", newSession.Cwd, folder)
 	}
+	if newSession.Meta != nil {
+		t.Errorf("session/new sent the _meta %s, want none", newSession.Meta)
+	}
 	var setMode struct {
-		ModeID string `json:"modeId"`
+		ModeID string          `json:"modeId"`
+		Meta   json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(rec.Received("session/set_mode")[0].Params, &setMode); err != nil {
 		t.Fatalf("decoding session/set_mode: %v", err)
 	}
 	if setMode.ModeID != "auto" {
 		t.Errorf("session/set_mode asked for %q, want auto", setMode.ModeID)
+	}
+	if setMode.Meta != nil {
+		t.Errorf("session/set_mode sent the _meta %s, want none", setMode.Meta)
 	}
 }
 
@@ -399,6 +408,77 @@ func TestNoLoginIsRefused(t *testing.T) {
 	_, failed := startAndWait(t, c, folder, service.StateFailed)
 	assertFailedSaying(t, failed, "Claude Code is not logged in")
 	assertNoAgentStarted(t, env)
+}
+
+func TestTheLoginCheckDoesntAnswer(t *testing.T) {
+	env, c, folder := runningService1(t)
+	env.Claude.SetAuthStatusDelay(t, time.Minute)
+
+	id := mustStartSession(t, c, folder)
+	subscribe(t, c, id, 0)
+	failed := waitForStateWithin(t, c, service.StateFailed, 20*time.Second)
+
+	assertFailedSaying(t, failed, "Claude Code's login check did not answer in 15 seconds")
+	assertNoAgentStarted(t, env)
+}
+
+func TestTrustIsReadFromClaudeCodesConfigFolder(t *testing.T) {
+	env := newServiceEnv(t)
+	folder := projectFolder(t)
+	config := t.TempDir()
+	trustFoldersIn(t, config, folder)
+	env.Env = append(env.Env, "CLAUDE_CONFIG_DIR="+config)
+	env.StartService(t)
+
+	startAndWait(t, env.Connect(t), folder, service.StateReady)
+}
+
+func TestTrustInHOMEDoesntCountWhenClaudeCodesConfigFolderIsSet(t *testing.T) {
+	env := newServiceEnv(t)
+	folder := projectFolder(t)
+	env.TrustFolders(t, folder)
+	config := t.TempDir()
+	trustFoldersIn(t, config)
+	env.Env = append(env.Env, "CLAUDE_CONFIG_DIR="+config)
+	env.StartService(t)
+
+	_, err := startSession(t, env.Connect(t), folder)
+
+	assertRemoteError(t, err, service.CodeUntrusted, "hasn't trusted")
+	assertNoAgentStarted(t, env)
+}
+
+func TestASessionStartedThroughASymbolicLinkRunsInTheResolvedFolder(t *testing.T) {
+	env, c, folder := runningService1(t)
+	link := filepath.Join(t.TempDir(), "project-link")
+	if err := os.Symlink(folder, link); err != nil {
+		t.Fatalf("linking %s to %s: %v", link, folder, err)
+	}
+
+	startAndWait(t, c, link, service.StateReady)
+
+	var logins []string
+	for _, call := range env.Claude.RecordedCalls(t) {
+		if len(call.Args) > 0 && call.Args[0] == "auth" {
+			logins = append(logins, call.Dir)
+		}
+	}
+	if len(logins) != 1 || logins[0] != folder {
+		t.Errorf("the login check ran in %q, want once in %s", logins, folder)
+	}
+	rec := readRecord(t, env)
+	if rec.Dir != folder {
+		t.Errorf("the fake agent ran in %s, want %s", rec.Dir, folder)
+	}
+	var newSession struct {
+		Cwd string `json:"cwd"`
+	}
+	if err := json.Unmarshal(rec.Received("session/new")[0].Params, &newSession); err != nil {
+		t.Fatalf("decoding session/new: %v", err)
+	}
+	if newSession.Cwd != folder {
+		t.Errorf("session/new named the folder %s, want %s", newSession.Cwd, folder)
+	}
 }
 
 func billingEnv() ([]string, map[string]string) {

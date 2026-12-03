@@ -290,3 +290,42 @@ func TestTheLoginCheckRunsInTheProjectFolderWithTheGivenEnvironment(t *testing.T
 		t.Errorf("the fake claude was run with %q, want %q", got, "auth status --json")
 	}
 }
+
+func writeSlowClaude(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 30\necho 2.1.334\n"), 0o700); err != nil {
+		t.Fatalf("writing the slow claude: %v", err)
+	}
+	return path
+}
+
+func TestTheChecksBeforeASessionHaveAFifteenSecondLimit(t *testing.T) {
+	if service.CheckTimeout != 15*time.Second {
+		t.Errorf("the checks' limit is %v, want 15s", service.CheckTimeout)
+	}
+}
+
+func TestAVersionCheckThatDoesNotAnswerIsStopped(t *testing.T) {
+	path := writeSlowClaude(t)
+	start := time.Now()
+
+	err := service.CheckClaudeVersionWithin(testContext(t), path, nil, 300*time.Millisecond)
+
+	assertErrorSays(t, err, "Claude Code's version check did not answer in 300ms")
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("the check took %v, want it stopped soon after its 300ms limit", took)
+	}
+}
+
+func TestALoginCheckThatDoesNotAnswerIsStopped(t *testing.T) {
+	path := writeSlowClaude(t)
+	start := time.Now()
+
+	err := service.CheckClaudeLoginWithin(testContext(t), path, t.TempDir(), nil, 300*time.Millisecond)
+
+	assertErrorSays(t, err, "Claude Code's login check did not answer in 300ms")
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("the check took %v, want it stopped soon after its 300ms limit", took)
+	}
+}

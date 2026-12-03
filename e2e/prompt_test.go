@@ -1,8 +1,11 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -489,4 +492,60 @@ func TestAMessageThatIsTooBig(t *testing.T) {
 		t.Errorf("session.list holds %+v, want the session still ready with 2 events", got)
 	}
 	callStatus(t, env.Connect(t))
+}
+
+func TestSubscribingFromZeroSendsASessionOfMoreThanTenThousandEvents(t *testing.T) {
+	const session = "s-20261202-130000-abcdef"
+	env := newServiceEnv(t)
+	folder := projectFolder(t)
+	dir := filepath.Dir(transcriptPath(env, session))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("creating %s: %v", dir, err)
+	}
+	for _, d := range []string{env.ServiceFolder(), filepath.Dir(dir), dir} {
+		if err := os.Chmod(d, 0o700); err != nil {
+			t.Fatalf("making %s private: %v", d, err)
+		}
+	}
+	at := time.Date(2026, 12, 2, 13, 0, 0, 0, time.UTC)
+	header, err := json.Marshal(map[string]any{"session": session, "folder": folder, "created": at})
+	if err != nil {
+		t.Fatalf("encoding the header: %v", err)
+	}
+	version := "0.114.0"
+	events := []service.Event{
+		{Kind: service.KindState, State: service.StateStarting},
+		{Kind: service.KindState, State: service.StateReady, ACPSession: "acp-1", AdapterVersion: &version},
+		{Kind: service.KindPrompt, Text: "go"},
+		{Kind: service.KindState, State: service.StateWorking},
+	}
+	for range service.MaxQueuedEvents + 100 {
+		events = append(events, service.Event{Kind: service.KindReply, Text: "x"})
+	}
+	events = append(events, service.Event{Kind: service.KindState, State: service.StateStopped})
+	var data bytes.Buffer
+	data.Write(append(header, '\n'))
+	for i := range events {
+		events[i].Seq = int64(i + 1)
+		events[i].Session = session
+		events[i].Time = at
+		line, err := json.Marshal(events[i])
+		if err != nil {
+			t.Fatalf("encoding event %d: %v", i+1, err)
+		}
+		data.Write(append(line, '\n'))
+	}
+	if err := os.WriteFile(transcriptPath(env, session), data.Bytes(), 0o600); err != nil {
+		t.Fatalf("writing the transcript: %v", err)
+	}
+	env.StartService(t)
+
+	c := env.Connect(t)
+	subscribe(t, c, session, 0)
+
+	for want := int64(1); want <= int64(len(events)); want++ {
+		if e := nextEvent(t, c); e.Seq != want {
+			t.Fatalf("received event %d, want %d", e.Seq, want)
+		}
+	}
 }

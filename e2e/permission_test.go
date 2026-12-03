@@ -254,3 +254,36 @@ func TestACommandClaudeRunsCantAnswerAPermissionRequest(t *testing.T) {
 		t.Errorf("the fake agent has the answers %+v, want none", got)
 	}
 }
+
+func TestABackgroundJobClaudeLeavesBehindCantAnswerAPermissionRequest(t *testing.T) {
+	env, c, _, request := waitingSession(t, `{"prompts": [{"steps": [
+		{"child_answering": {"socket": "{{socket}}", "option": "allow", "detached": true}},
+		`+askStep+`
+	]}]}`)
+
+	deadline := time.Now().Add(serviceWait)
+	var rec *fakeagent.Record
+	for {
+		rec = readRecord(t, env)
+		if len(rec.Answers) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the detached child never reported how its answer went")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	got := rec.Answers[0]
+	if got.Parent == rec.PID || got.Group != rec.PID {
+		t.Errorf("the child ran with the parent %d in the group %d, want it outside the agent %d's tree and inside its group", got.Parent, got.Group, rec.PID)
+	}
+	if got.Outcome != "closed" {
+		t.Errorf("the child's answer ended %+v, want its connection closed", got)
+	}
+	if got := approvals(t, c); len(got) != 1 || got[0].Request != request.Request {
+		t.Errorf("approvals.list holds %+v, want the request still waiting", got)
+	}
+	if got := rec.Responses(); len(got) != 0 {
+		t.Errorf("the fake agent has the answers %+v, want none", got)
+	}
+}

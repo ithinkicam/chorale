@@ -51,6 +51,127 @@ func fakeAgentBinary(t *testing.T) string {
 	return binPath
 }
 
+func TestASlowChildFinishesHandlingSIGTERMBeforeItExits(t *testing.T) {
+	bin := fakeAgentBinary(t)
+	tmp := shortTempDir(t)
+	record := filepath.Join(tmp, "record")
+	scriptPath := writeScript(t, tmp, map[string]any{
+		"record":      record,
+		"new_session": []any{map[string]any{"child_slow_term": "300ms"}},
+	})
+	cmd := exec.Command(bin, scriptPath)
+	cmd.Dir = tmp
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("opening the agent's standard input: %v", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatalf("opening the agent's standard output: %v", err)
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("starting the fake agent: %v", err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }) // the group may already be gone
+	client := acp.NewClientSideConnection(nopClient{}, stdin, stdout)
+	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	defer cancel()
+	if _, err := client.Initialize(ctx, acp.InitializeRequest{ProtocolVersion: acp.ProtocolVersionNumber}); err != nil {
+		t.Fatalf("initialize returned %v, want no error", err)
+	}
+	if _, err := client.NewSession(ctx, acp.NewSessionRequest{Cwd: tmp, McpServers: []acp.McpServer{}}); err != nil {
+		t.Fatalf("session/new returned %v, want no error", err)
+	}
+	rec, err := fakeagent.ReadRecord(record)
+	if err != nil || len(rec.Children) != 1 || rec.Children[0].Kind != "slow_term" {
+		t.Fatalf("the record holds the children %+v (%v), want one slow_term", rec, err)
+	}
+	child := rec.Children[0].PID
+
+	start := time.Now()
+	if err := syscall.Kill(child, syscall.SIGTERM); err != nil {
+		t.Fatalf("sending SIGTERM to the child %d: %v", child, err)
+	}
+	for syscall.Kill(child, 0) == nil {
+		if time.Since(start) > waitLimit {
+			t.Fatalf("the child %d is still running %v after SIGTERM", child, waitLimit)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if took := time.Since(start); took < 300*time.Millisecond {
+		t.Errorf("the child exited %v after SIGTERM, want at least 300ms", took)
+	}
+	rec, err = fakeagent.ReadRecord(record)
+	if err != nil || len(rec.Terminated) != 1 || rec.Terminated[0] != child {
+		t.Errorf("the record holds the finished children %v (%v), want %d", rec.Terminated, err, child)
+	}
+}
+
+func TestADetachedAnsweringChildLeavesTheTreeButNotTheGroup(t *testing.T) {
+	bin := fakeAgentBinary(t)
+	tmp := shortTempDir(t)
+	server := startAnswerServer(t, filepath.Join(tmp, "serve.sock"), false)
+	record := filepath.Join(tmp, "record")
+	scriptPath := writeScript(t, tmp, map[string]any{
+		"record": record,
+		"new_session": []any{
+			map[string]any{"child_answering": map[string]any{"socket": server.socket, "option": "allow", "detached": true}},
+		},
+	})
+
+	cmd := exec.Command(bin, scriptPath)
+	cmd.Dir = tmp
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("opening the agent's standard input: %v", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatalf("opening the agent's standard output: %v", err)
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("starting the fake agent: %v", err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }) // the group may already be gone
+
+	client := acp.NewClientSideConnection(nopClient{}, stdin, stdout)
+	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	defer cancel()
+	if _, err := client.Initialize(ctx, acp.InitializeRequest{ProtocolVersion: acp.ProtocolVersionNumber}); err != nil {
+		t.Fatalf("initialize returned %v, want no error", err)
+	}
+	if _, err := client.NewSession(ctx, acp.NewSessionRequest{Cwd: tmp, McpServers: []acp.McpServer{}}); err != nil {
+		t.Fatalf("session/new returned %v, want no error", err)
+	}
+	server.waitAnswer(t)
+
+	var rec *fakeagent.Record
+	deadline := time.Now().Add(waitLimit)
+	for {
+		rec, err = fakeagent.ReadRecord(record)
+		if err == nil && len(rec.Answers) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the detached child never recorded its answer: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	got := rec.Answers[0]
+	if got.Outcome != "answered" {
+		t.Errorf("the detached child's answer ended %+v, want answered", got)
+	}
+	if len(rec.Children) != 1 || got.Parent == cmd.Process.Pid || got.Parent == rec.Children[0].PID {
+		t.Errorf("the detached child's parent is %d, with the agent %d and its children %+v, want a parent outside the agent's tree", got.Parent, cmd.Process.Pid, rec.Children)
+	}
+	if got.Group != cmd.Process.Pid {
+		t.Errorf("the detached child's process group is %d, want the agent's %d", got.Group, cmd.Process.Pid)
+	}
+}
+
 func TestTheCommandRunsItsScriptWithChildrenStandardErrorAndExit(t *testing.T) {
 	bin := fakeAgentBinary(t)
 	tmp := shortTempDir(t)
