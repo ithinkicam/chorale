@@ -53,12 +53,19 @@ The service SHALL accept a connection only from a process running as the same us
 
 ### Requirement: Claude's own processes can't answer for Cami
 
-The service SHALL refuse a connection from a process that is the adapter or descends from it, such as a command Claude runs or a hook, and say so in the log. A process that has left the adapter's process tree, by detaching itself, isn't covered.
+The service SHALL refuse a connection from a process that is the adapter, descends from it, or is in the adapter's process group, such as a command Claude runs, a background job it leaves behind, or a hook, and say so in the log. A process that moves itself into a new process group or session isn't covered.
 
 #### Scenario: A command Claude runs can't answer a permission request
 
 - **GIVEN** a session waiting for approval, whose fake agent's script then starts a child process that connects to the service's socket and calls `approvals.answer` for the waiting request
 - **WHEN** the child process connects
+- **THEN** the service closes that connection
+- **AND** the request is still listed by `approvals.list`, and the fake agent has had no answer
+
+#### Scenario: A background job Claude leaves behind can't answer a permission request
+
+- **GIVEN** a session waiting for approval, whose fake agent's script then starts a process that leaves the adapter's process tree but stays in its process group, and then connects to the service's socket and calls `approvals.answer` for the waiting request
+- **WHEN** that process connects
 - **THEN** the service closes that connection
 - **AND** the request is still listed by `approvals.list`, and the fake agent has had no answer
 
@@ -137,7 +144,7 @@ The project folder SHALL be an absolute path to a folder that exists. Otherwise 
 
 ### Requirement: The project folder must be trusted
 
-The service SHALL start a session only where `projects` in `~/.claude.json` trusts the resolved folder or an ancestor up to its `.git` root (directory, regular file or symbolic link), with `hasTrustDialogAccepted` true. Otherwise `session.start` SHALL fail, naming the folder and telling Cami to open Claude Code there once and trust it.
+The service SHALL start a session only where `projects` in `.claude.json` trusts the resolved folder or an ancestor up to its `.git` root (directory, regular file or symbolic link), with `hasTrustDialogAccepted` true. Otherwise `session.start` SHALL fail, naming the folder and telling Cami to open Claude Code there once and trust it.
 
 #### Scenario: An untrusted folder is refused
 
@@ -169,6 +176,34 @@ The service SHALL start a session only where `projects` in `~/.claude.json` trus
 - **GIVEN** a running service, a folder that `.claude.json` trusts, an untrusted folder outside it, and a symbolic link inside the trusted folder pointing to the untrusted folder
 - **WHEN** a client starts a session in the symbolic link's path
 - **THEN** the request fails with an error that says Claude Code hasn't trusted the folder
+
+### Requirement: Trust is read where Claude Code keeps it
+
+When the service's environment sets `CLAUDE_CONFIG_DIR`, the trusted-folder check SHALL read `.claude.json` from that folder instead of `HOME`.
+
+#### Scenario: Trust is read from Claude Code's config folder
+
+- **GIVEN** a running service whose environment sets `CLAUDE_CONFIG_DIR` to a folder whose `.claude.json` trusts a project folder, and whose `HOME` has no `.claude.json`
+- **WHEN** a client starts a session in that project folder
+- **THEN** the session reaches the state "ready"
+
+#### Scenario: Trust in HOME doesn't count when Claude Code's config folder is set
+
+- **GIVEN** a running service whose `HOME` has a `.claude.json` that trusts a project folder, and whose environment sets `CLAUDE_CONFIG_DIR` to a folder whose `.claude.json` doesn't list it
+- **WHEN** a client starts a session in that project folder
+- **THEN** the request fails with an error that says Claude Code hasn't trusted the folder
+- **AND** no fake agent was started
+
+### Requirement: A session runs in the folder that was checked
+
+The service SHALL use the resolved project folder, the one the trusted-folder check read, for the login check, the adapter's working folder and `session/new`.
+
+#### Scenario: A session started through a symbolic link runs in the resolved folder
+
+- **GIVEN** a running service, a folder that `.claude.json` trusts, and a symbolic link elsewhere that points to it
+- **WHEN** a client starts a session in the symbolic link's path
+- **THEN** the session reaches the state "ready"
+- **AND** the fake `claude`'s login check, the fake agent and its `session/new` all ran in the resolved folder
 
 ### Requirement: One session at a time
 
@@ -228,6 +263,17 @@ Before starting the adapter, the service SHALL run `claude auth status --json` i
 - **GIVEN** a running service given a fake `claude` whose `auth status` writes JSON with `loggedIn` false to standard output and exits with status 1
 - **WHEN** a client starts a session
 - **THEN** the client receives a state event "failed" saying Claude Code is not logged in
+- **AND** no fake agent was started
+
+### Requirement: The checks before a session have a time limit
+
+The service SHALL give `claude --version` and `claude auth status --json` 15 seconds each. If either hasn't finished by then, the service SHALL stop it, and the session SHALL fail with a message in words naming the check, and start no adapter.
+
+#### Scenario: The login check doesn't answer
+
+- **GIVEN** a running service given a fake `claude` whose `auth status` doesn't answer
+- **WHEN** a client starts a session
+- **THEN** within 20 seconds the client receives a state event "failed" saying Claude Code's login check did not answer in 15 seconds
 - **AND** no fake agent was started
 
 ### Requirement: The adapter inherits the service's environment

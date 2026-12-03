@@ -106,6 +106,8 @@ So before each session the service runs `claude auth status --json` in the proje
 
 If `loggedIn` is false, the service refuses the session as not logged in rather than returning a raw exit status 1 error. On Cami's Mac, `auth status` reports a dummy `ANTHROPIC_API_KEY` as "api_key", `ANTHROPIC_AUTH_TOKEN` as "oauth_token", `CLAUDE_CODE_USE_BEDROCK` as "third_party" with the provider "bedrock", and an `apiKeyHelper` in the project's settings as "api_key_helper". Each of those is refused. The field names and values are unconfirmed as a stable format, and the exact exit code when signed out on 2.1.334 is unconfirmed against Cami's binary. So the check is a small parser with its own unit tests, and the smoke test checks it against the real CLI.
 
+Following Cami's decision on question 11, `claude --version` and `claude auth status --json` each get 15 seconds. A check that hasn't finished by then is stopped, and the session fails with a message in words naming it, such as "Claude Code's login check did not answer in 15 seconds." Either could hang, for example on a token refresh over a dead network, and without a limit the session would sit in "starting" with no message.
+
 The check has a known gap. A key set in a project's `.claude/settings.json` `env` block didn't change what `auth status` reported, and any `env` block in a trusted project's `.claude/settings.local.json` or in user-level `~/.claude/settings.json` has the same blind spot. Whether a session in that folder would use the key is unconfirmed.
 
 The design covers project settings through the trusted-folder check below, so untrusted repositories' `.claude/settings.json` and `.claude/settings.local.json` never run. User-level `~/.claude/settings.json` and settings in folders Cami has already trusted are her own files under her account, so keeping billing overrides out of them rests with her rather than untrusted repositories.
@@ -122,9 +124,11 @@ The service never logs an environment, its own or the adapter's.
 
 A session started through the Agent SDK never shows Claude Code's trust dialog. Claude Code's documentation, under "What runs before you trust a folder", says that in an untrusted folder an SDK session still uses the project's hooks, its `env` block and `apiKeyHelper`, and connects its `.mcp.json` servers without asking. A cloned repository could then run its own commands, or move the session onto someone else's API key, the moment the session starts.
 
-So, following question 7's recommendation, the service refuses a session in a folder Claude Code hasn't trusted. It first resolves symbolic links on the project folder with `filepath.EvalSymlinks`, so a symbolic link inside a trusted parent pointing outside cannot inherit trust from that parent. It reads `projects` in `~/.claude.json` under the service's `HOME` without writing the file, and normalizes each existing project key with `filepath.EvalSymlinks` (falling back to `filepath.Clean` when a stored path no longer exists) so paths through symbolic links such as `/tmp` and `/private/tmp` match.
+So, following question 7's recommendation, the service refuses a session in a folder Claude Code hasn't trusted. It first resolves symbolic links on the project folder with `filepath.EvalSymlinks`, so a symbolic link inside a trusted parent pointing outside cannot inherit trust from that parent. It reads `projects` in `.claude.json` without writing the file. Following Cami's decision on question 12, that file is in `CLAUDE_CONFIG_DIR` when the service's environment sets it, because Claude Code then keeps its global config there, and in the service's `HOME` otherwise. The check normalizes each existing project key with `filepath.EvalSymlinks` (falling back to `filepath.Clean` when a stored path no longer exists) so paths through symbolic links such as `/tmp` and `/private/tmp` match.
 
 The service then walks upward from the resolved project folder. At each folder, if `projects` lists it with `hasTrustDialogAccepted` true, the session is allowed. Otherwise, if `.git` exists in that folder via `os.Lstat`, whether as a directory, a regular file in a git worktree or submodule, or a symbolic link, trust stops at that repository root and the session is refused. That git-root rule was read from Claude Code 2.1.321's code and is unconfirmed for later versions and for symlinked worktrees, so its unit tests name it, and the smoke test checks one folder. Cami trusts a folder by opening Claude Code there once.
+
+The check returns the resolved folder, and the service uses that folder, not the one the client gave, for the login check, the adapter's working folder and `session/new`. So a symbolic link changed between the check and the start can't move the session somewhere the check never looked. The session's listing and transcript header keep the folder as the client gave it.
 
 ### The socket and who can reach it
 
@@ -132,7 +136,7 @@ The service listens on `~/Library/Application Support/Chorale/serve.sock`. At ev
 
 Each connection's peer is read with the platform's own call, behind build tags, because `check (linux)` is a required check that nobody can bypass, and Linux has different calls. On macOS that is `LOCAL_PEERCRED` with `unix.GetsockoptXucred` for the user, and `LOCAL_PEERPID` for the process. On Linux it is `SO_PEERCRED` with `unix.GetsockoptUcred`, which carries both. A connection from another user is closed. Both files are built and tested on their own platform in continuous integration.
 
-Following question 9's recommendation, a connection from the adapter or any process descended from it is closed too. The service walks the peer's parent chain, through `sysctl` on macOS and `/proc` on Linux, and refuses it if the adapter's process appears. That keeps a command Claude runs, or a hook, from answering Cami's permission requests through the socket. A process that detaches itself, so that its parent becomes `launchd`, escapes the check. Whether Claude's sandbox lets its commands reach the socket at all is unconfirmed.
+Following question 9's recommendation, a connection from the adapter or any process descended from it is closed too. The service walks the peer's parent chain, through `sysctl` on macOS and `/proc` on Linux, and refuses it if the adapter's process appears. Following Cami's decision on question 10, it also refuses a peer whose process group, read with `getpgid` on the peer's process identifier, is an adapter's process group. That keeps a command Claude runs, a hook, or a background job left running after its shell exits, from answering Cami's permission requests through the socket. A non-interactive shell leaves its background jobs in its own process group, so only a process that calls `setsid` or `setpgid` itself still gets past the check. Whether Claude's sandbox lets its commands reach the socket at all is unconfirmed.
 
 macOS limits a socket path to 104 bytes including the final zero byte, so 103 usable, while Linux allows 107. The service checks the length itself, against 103 on both platforms, so the limit is the same everywhere and tested on both. Cami's path is about 65 bytes. A temporary folder from `t.TempDir()` can be longer than the limit, so the end-to-end tests make a short `HOME` under `/tmp`.
 
@@ -174,7 +178,7 @@ Every frame sent to a client, both JSON-RPC responses and `session.event` notifi
 
 `session.unsubscribe` takes the session's lock, removes the client from the session's subscribers so no further events for that session can be queued, releases the lock, and queues its `{}` response onto the same FIFO outgoing queue. Any event queued before the lock was taken is sent before that response, and zero events for that session can follow it.
 
-A session never waits for a client: adding a frame to a subscriber's queue never blocks on the socket. If a client's queue passes 10,000 events, because the client has stopped reading, the service closes that connection. The client reconnects and replays from its last number, so it loses nothing.
+A session never waits for a client: adding a frame to a subscriber's queue never blocks on the socket. If a client's queue passes 10,000 live events, because the client has stopped reading, the service closes that connection. Replayed events don't count against the limit, because a long session can hold far more than 10,000 events, and subscribing from 0 must send all of them. The client reconnects and replays from its last number, so it loses nothing.
 
 A live session keeps its events in memory. A session from an earlier run is listed from its transcript's header and last state, and its events are read from the file only when a client subscribes to it, so the service's memory doesn't grow with every transcript ever kept.
 
@@ -286,7 +290,7 @@ Nothing changes for an existing user. `chorale` with no command behaves as befor
 
 ## Cami's decisions
 
-Cami approved the change and answered all nine questions below. The specs, design and tasks follow her choices, and the original options remain here for the record.
+Cami approved the change and answered the first nine questions below. She answered the last three after the code review. The specs, design and tasks follow her choices, and the original options remain here for the record.
 
 **1. How much of the environment Claude Code gets.** The plan says to remove `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. Claude Code also moves off her subscription with `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the cloud provider switches, and others its documentation lists, and the list grows.
 
@@ -354,6 +358,18 @@ Cami approved the change and answered all nine questions below. The specs, desig
 2. The second accepts any process running as her.
 
 **Decision:** Cami chose the first option, the recommended one.
+
+**10. The peer's process group.** The code review found that a command Claude runs in the background, such as `nohup some-client &`, is handed to `launchd` once its shell exits, and so passes the check on the adapter's process tree.
+
+**Decision:** Cami chose to refuse a peer whose process group is the adapter's process group too. Only a process that calls `setsid` or `setpgid` itself still gets past, and the design says so.
+
+**11. A time limit on the checks before a session.** The code review found that `claude --version` and `claude auth status --json` had no time limit, so a check that hung would leave the session in "starting" with no message.
+
+**Decision:** Cami chose a limit of 15 seconds for each. The session fails with a message in words naming the check.
+
+**12. Claude Code's config folder.** The code review found that the trusted-folder check always read `.claude.json` under `HOME`, though Claude Code reads it from `CLAUDE_CONFIG_DIR` when that is set, and that the session ran in the folder as given rather than the one the check resolved.
+
+**Decision:** Cami chose to read `.claude.json` from `CLAUDE_CONFIG_DIR` when the service's environment sets it, and to use the resolved folder for the login check, the adapter's working folder and `session/new`.
 
 ## Test strategy
 
