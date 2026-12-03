@@ -103,14 +103,14 @@ When the service receives SIGTERM or SIGINT, it SHALL stop any running session a
 
 ### Requirement: Starting a session
 
-`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with empty client capabilities and no `_meta`, then `session/new`, then one `session/set_mode` with "auto". When that succeeds, the state SHALL become "ready"; if `session/set_mode` fails, the session SHALL fail with the adapter's message.
+`session.start` SHALL create the session, record its "starting" state, and return its identifier without waiting for the adapter. The service SHALL then start the adapter in the project folder, and send `initialize` for protocol version 1 with client capabilities that offer nothing: an empty `auth` and an empty `fs`, and no `_meta`, then `session/new`, then one `session/set_mode` with "auto". When that succeeds, the state SHALL become "ready"; if `session/set_mode` fails, the session SHALL fail with the adapter's message.
 
 #### Scenario: Starting a session in a project folder
 
 - **GIVEN** a running service and a trusted project folder that exists
 - **WHEN** a client starts a session in that folder and subscribes to it from 0
 - **THEN** the fake agent's working folder is the project folder
-- **AND** the fake agent received exactly `initialize` with protocol version 1 and client capabilities `{}`, then `session/new` with the project folder, then `session/set_mode` with the mode "auto", and nothing else
+- **AND** the fake agent received exactly `initialize` with protocol version 1 and client capabilities that offer nothing, an empty `auth` and an empty `fs` with no other member and no `_meta`, then `session/new` with the project folder, then `session/set_mode` with the mode "auto", and nothing else
 - **AND** the client receives state events "starting" and then "ready", and the "ready" event names the ACP session identifier and the adapter's version
 
 ### Requirement: The service never changes the login, the provider or the mode
