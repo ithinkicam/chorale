@@ -13,15 +13,16 @@ import (
 const waitLimit = 5 * time.Second
 
 type recordingSink struct {
-	mu     sync.Mutex
-	events []Event
-	fail   error
+	mu      sync.Mutex
+	events  []Event
+	fail    error
+	failsOn func(Event) bool
 }
 
 func (r *recordingSink) Append(e Event) (Event, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.fail != nil {
+	if r.fail != nil && (r.failsOn == nil || r.failsOn(e)) {
 		return Event{}, r.fail
 	}
 	r.events = append(r.events, e)
@@ -39,6 +40,12 @@ func (r *recordingSink) failWith(err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.fail = err
+}
+
+func (r *recordingSink) failOn(match func(Event) bool, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail, r.failsOn = err, match
 }
 
 func (r *recordingSink) all() []Event {
@@ -212,6 +219,7 @@ func (h *harness) finishIgnoredTurn(o TurnOutcome) {
 }
 
 func (h *harness) settle() {
+	h.t.Helper()
 	h.waitFor(func() bool { return len(h.agent.outcomes) == 0 }, "the session to take the outcome")
 	time.Sleep(50 * time.Millisecond)
 }
@@ -831,7 +839,7 @@ func TestAFailedTranscriptWriteOfAPromptLeavesTheSessionFailed(t *testing.T) {
 	h.ready()
 	h.sink.failWith(errors.New("no space left on device"))
 
-	_ = h.s.Prompt("go") // the outcome is the session's state
+	assertCode(t, h.s.Prompt("go"), CodeWrongState, "failed")
 
 	assertStaysFailed(t, h)
 	select {
@@ -889,5 +897,126 @@ func TestACancelWhoseTurnHasEndedLeavesTheNextTurnAlone(t *testing.T) {
 	}
 	if got := h.s.State(); got != StateWaitingForApproval {
 		t.Errorf("state is %q, want %q", got, StateWaitingForApproval)
+	}
+}
+
+func isKind(kind string) func(Event) bool {
+	return func(e Event) bool { return e.Kind == kind }
+}
+
+func assertNothingAfterFailed(t *testing.T, events []Event) {
+	t.Helper()
+	i := slices.IndexFunc(events, func(e Event) bool { return e.Kind == KindState && e.State == StateFailed })
+	if i < 0 {
+		t.Fatalf("the events sent are %v, want a failed state among them", events)
+	}
+	if after := events[i+1:]; len(after) > 0 {
+		t.Errorf("the session sent %+v after it failed, want nothing", after)
+	}
+}
+
+func assertResolvedOnce(t *testing.T, events []Event, requests ...string) {
+	t.Helper()
+	for _, request := range requests {
+		var kinds []string
+		for _, e := range events {
+			if e.Request == request && e.Kind != KindPermissionRequest {
+				kinds = append(kinds, e.Kind)
+			}
+		}
+		if len(kinds) > 1 {
+			t.Errorf("the request %s was resolved as %v, want it resolved once", request, kinds)
+		}
+	}
+}
+
+func within(t *testing.T, what string, f func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f()
+	}()
+	select {
+	case <-done:
+	case <-time.After(waitLimit):
+		t.Fatalf("%s never returned", what)
+	}
+}
+
+func TestAFailedTranscriptWriteWhileCancellingResolvesEachRequestOnce(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	first, _ := h.askPermission("call_1")
+	second, _ := h.askPermission("call_2")
+	go func() {
+		for range h.agent.cancels {
+		}
+	}()
+	h.sink.failOn(isKind(KindPermissionCancelled), errors.New("no space left on device"))
+
+	within(t, "Cancel", func() { _ = h.s.Cancel() })
+
+	events := h.sink.all()
+	assertNothingAfterFailed(t, events)
+	assertResolvedOnce(t, events, first, second)
+	if got := h.s.Approvals(); len(got) != 0 {
+		t.Errorf("the waiting requests are %+v, want none", got)
+	}
+}
+
+func TestAFailedTranscriptWriteWhileFailingResolvesEachRequestOnce(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	first, _ := h.askPermission("call_1")
+	second, _ := h.askPermission("call_2")
+	h.sink.failOn(isKind(KindPermissionWithdrawn), errors.New("no space left on device"))
+
+	within(t, "Fail", func() { h.s.Fail("Claude Code stopped unexpectedly with exit code 3.") })
+
+	events := h.sink.all()
+	assertNothingAfterFailed(t, events)
+	assertResolvedOnce(t, events, first, second)
+	if got := h.s.Approvals(); len(got) != 0 {
+		t.Errorf("the waiting requests are %+v, want none", got)
+	}
+}
+
+func TestAPermissionRequestThatCantBeWrittenIsCancelled(t *testing.T) {
+	h := newHarness(t)
+	h.working()
+	h.sink.failOn(isKind(KindPermissionRequest), errors.New("no space left on device"))
+
+	var cancelled bool
+	within(t, "RequestPermission", func() {
+		_, cancelled = h.s.RequestPermission(context.Background(), PermissionInput{
+			ToolCall: "call_1",
+			Title:    "Run call_1",
+			Options:  []Option{{ID: "allow", Name: "Allow once", Kind: "allow_once"}},
+		})
+	})
+
+	if !cancelled {
+		t.Error("RequestPermission answered an option, want cancelled")
+	}
+	if got := h.s.Approvals(); len(got) != 0 {
+		t.Errorf("the waiting requests are %+v, want none", got)
+	}
+	assertStaysFailed(t, h)
+	assertNothingAfterFailed(t, h.sink.all())
+}
+
+func TestAPromptWhoseWorkingStateCantBeWrittenIsNotSent(t *testing.T) {
+	h := newHarness(t)
+	h.ready()
+	h.sink.failOn(func(e Event) bool { return e.Kind == KindState && e.State == StateWorking }, errors.New("input/output error"))
+
+	assertCode(t, h.s.Prompt("go"), CodeWrongState, "failed")
+
+	assertStaysFailed(t, h)
+	select {
+	case text := <-h.agent.prompts:
+		t.Errorf("the adapter was sent the prompt %q after the session failed, want nothing", text)
+	case <-time.After(100 * time.Millisecond):
 	}
 }

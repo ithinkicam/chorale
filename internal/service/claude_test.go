@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -291,13 +292,38 @@ func TestTheLoginCheckRunsInTheProjectFolderWithTheGivenEnvironment(t *testing.T
 	}
 }
 
-func writeSlowClaude(t *testing.T) string {
+// writeSlowClaude writes a claude that waits on a child process, and returns its path and the
+// file where it writes the child's process identifier.
+func writeSlowClaude(t *testing.T) (string, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 30\necho 2.1.334\n"), 0o700); err != nil {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "claude")
+	pidFile := filepath.Join(dir, "child.pid")
+	script := "#!/bin/sh\nsleep 30 &\necho $! > '" + pidFile + "'\nwait\necho 2.1.334\n"
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatalf("writing the slow claude: %v", err)
 	}
-	return path
+	return path, pidFile
+}
+
+func assertChildGone(t *testing.T, pidFile string) {
+	t.Helper()
+	data, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatalf("reading the child's process identifier: %v", err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		t.Fatalf("the child's process identifier is %q: %v", data, err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			_ = syscall.Kill(pid, syscall.SIGKILL) // the test's own leftover
+			t.Fatalf("the check's child process %d still runs after the check was stopped", pid)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func TestTheChecksBeforeASessionHaveAFifteenSecondLimit(t *testing.T) {
@@ -307,7 +333,7 @@ func TestTheChecksBeforeASessionHaveAFifteenSecondLimit(t *testing.T) {
 }
 
 func TestAVersionCheckThatDoesNotAnswerIsStopped(t *testing.T) {
-	path := writeSlowClaude(t)
+	path, pidFile := writeSlowClaude(t)
 	start := time.Now()
 
 	err := service.CheckClaudeVersionWithin(testContext(t), path, nil, 300*time.Millisecond)
@@ -316,10 +342,11 @@ func TestAVersionCheckThatDoesNotAnswerIsStopped(t *testing.T) {
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("the check took %v, want it stopped soon after its 300ms limit", took)
 	}
+	assertChildGone(t, pidFile)
 }
 
 func TestALoginCheckThatDoesNotAnswerIsStopped(t *testing.T) {
-	path := writeSlowClaude(t)
+	path, pidFile := writeSlowClaude(t)
 	start := time.Now()
 
 	err := service.CheckClaudeLoginWithin(testContext(t), path, t.TempDir(), nil, 300*time.Millisecond)
@@ -328,4 +355,5 @@ func TestALoginCheckThatDoesNotAnswerIsStopped(t *testing.T) {
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("the check took %v, want it stopped soon after its 300ms limit", took)
 	}
+	assertChildGone(t, pidFile)
 }

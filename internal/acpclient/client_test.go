@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -497,5 +498,45 @@ func assertUpdates(t *testing.T, got, want []acpclient.Update) {
 		if g.Kind != w.Kind || g.Text != w.Text || g.ToolCall != w.ToolCall || !slices.Equal(g.Plan, w.Plan) {
 			t.Errorf("update %d is %+v, want %+v", i, g, w)
 		}
+	}
+}
+
+type breakableWriter struct {
+	mu     sync.Mutex
+	w      io.Writer
+	broken error
+}
+
+func (b *breakableWriter) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.broken != nil {
+		return 0, b.broken
+	}
+	return b.w.Write(p)
+}
+
+func (b *breakableWriter) breakWith(err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.broken = err
+}
+
+func TestAPromptThatCantBeSentIsNotARemoteError(t *testing.T) {
+	a := startAgent(t, `{"prompts": [{"steps": [{"reply": "never sent"}]}]}`)
+	w := &breakableWriter{w: a.in}
+	c, _, err := acpclient.Connect(testContext(t), w, a.out, a.h, a.folder)
+	if err != nil {
+		t.Fatalf("Connect returned %v, want no error", err)
+	}
+	w.breakWith(syscall.EPIPE)
+
+	_, err = c.Prompt(testContext(t), "go")
+	if err == nil {
+		t.Fatal("Prompt returned no error after its request couldn't be written, want one")
+	}
+	var remote *acpclient.RemoteError
+	if errors.As(err, &remote) {
+		t.Errorf("Prompt returned the RemoteError %v, want a transport error", err)
 	}
 }

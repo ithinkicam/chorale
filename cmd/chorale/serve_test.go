@@ -5,10 +5,15 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/ithinkicam/chorale/internal/api"
+	"github.com/ithinkicam/chorale/internal/service"
 )
 
 func TestServeNeedsAbsolutePathsForItsCommands(t *testing.T) {
@@ -48,5 +53,29 @@ func TestASignalStopsTheServiceWithoutAnError(t *testing.T) {
 
 	if err := waitToStop(signals, make(chan error), log.New(io.Discard, "", 0)); err != nil {
 		t.Errorf("waitToStop returned %v, want nil after SIGTERM", err)
+	}
+}
+
+func TestAServiceWhoseServerFailsStopsWithItsError(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "serve-")
+	if err != nil {
+		t.Fatalf("creating a folder short enough for a socket: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) }) // a temporary folder of the test's own
+	sock := filepath.Join(dir, "serve.sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatalf("listening on %s: %v", sock, err)
+	}
+	if err := ln.Close(); err != nil {
+		t.Fatalf("closing the listener: %v", err)
+	}
+	manager := service.NewManager(service.Config{Dir: dir})
+	server := api.NewServer(manager, api.Options{})
+
+	err = serveUntilStopped(server, ln, manager, sock, make(chan os.Signal), log.New(io.Discard, "", 0))
+
+	if err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Errorf("serveUntilStopped returned %v, want the server's error", err)
 	}
 }

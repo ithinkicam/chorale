@@ -195,6 +195,7 @@ func (r *runningService) Kill(t *testing.T) {
 }
 
 func (r *runningService) terminate(t *testing.T) {
+	t.Helper()
 	if r.Exited() {
 		return
 	}

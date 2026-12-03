@@ -126,6 +126,7 @@ type countingFile struct {
 	writes   int
 	syncs    int
 	failNext bool
+	closes   int
 }
 
 func (c *countingFile) Write(p []byte) (int, error) {
@@ -141,7 +142,10 @@ func (c *countingFile) Sync() error {
 	return nil
 }
 
-func (c *countingFile) Close() error { return nil }
+func (c *countingFile) Close() error {
+	c.closes++
+	return nil
+}
 
 func TestEachEventIsOneWriteAndStatesAndTurnEndsAreSynced(t *testing.T) {
 	tr, _ := newTranscript(t)
@@ -419,5 +423,47 @@ func TestALongTranscriptIsListedAcrossManyChunks(t *testing.T) {
 	}
 	if len(events) != 3001 || events[1].State != StateReady || events[3000].State != StateStopped {
 		t.Errorf("read %d events, want 3001 ending in stopped", len(events))
+	}
+}
+
+func TestATranscriptIsClosedOnceItsSessionEnds(t *testing.T) {
+	for _, state := range []State{StateStopped, StateFailed} {
+		t.Run(string(state), func(t *testing.T) {
+			tr, _ := newTranscript(t)
+			file := &countingFile{}
+			tr.file = file
+			e := Event{Seq: 1, Kind: KindState, State: state}
+			line, err := json.Marshal(e)
+			if err != nil {
+				t.Fatalf("encoding %+v: %v", e, err)
+			}
+
+			if err := tr.Record(e, line); err != nil {
+				t.Fatalf("Record returned %v, want no error", err)
+			}
+			if file.closes != 1 {
+				t.Errorf("the file was closed %d times after the %s state, want once", file.closes, state)
+			}
+			if err := tr.Close(); err != nil {
+				t.Errorf("Close returned %v, want no error", err)
+			}
+			if file.closes != 1 {
+				t.Errorf("the file was closed %d times after Close, want once", file.closes)
+			}
+		})
+	}
+}
+
+func TestATranscriptIsClosedOnceAWriteFails(t *testing.T) {
+	tr, _ := newTranscript(t)
+	file := &countingFile{failNext: true}
+	tr.file = file
+
+	if err := tr.Record(reply("a"), []byte(`{"kind":"reply"}`)); err == nil {
+		t.Fatal("Record returned no error, want the write's")
+	}
+
+	if file.closes != 1 {
+		t.Errorf("the file was closed %d times after a failed write, want once", file.closes)
 	}
 }
