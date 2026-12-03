@@ -213,6 +213,10 @@ func (a *agent) run(ctx context.Context, session acp.SessionId, steps []Step) (a
 			if err := a.startIgnoringChild(); err != nil {
 				return "", err
 			}
+		case StepChildSlowTerm:
+			if err := a.startSlowChild(step.Pause); err != nil {
+				return "", err
+			}
 		case StepChildAnswering:
 			if err := a.startAnsweringChild(step.Answer); err != nil {
 				return "", err

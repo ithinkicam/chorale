@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -26,6 +27,8 @@ const ChildFlag = "--child"
 const (
 	childIgnoringTerm = "ignoring_term"
 	childAnswering    = "answering"
+	childDetaching    = "detaching"
+	childSlowTerm     = "slow_term"
 
 	answerPoll    = 50 * time.Millisecond
 	answerTimeout = 30 * time.Second
@@ -43,6 +46,18 @@ func (a *agent) startIgnoringChild() error {
 	if err != nil {
 		return err
 	}
+	return a.startReadyChild(childIgnoringTerm, cmd)
+}
+
+func (a *agent) startSlowChild(delay time.Duration) error {
+	cmd, err := a.childCommand(childSlowTerm, a.script.Record, delay.String())
+	if err != nil {
+		return err
+	}
+	return a.startReadyChild(childSlowTerm, cmd)
+}
+
+func (a *agent) startReadyChild(kind string, cmd *exec.Cmd) error {
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -53,13 +68,17 @@ func (a *agent) startIgnoringChild() error {
 	line, err := bufio.NewReader(stdout).ReadString('\n')
 	go func() { _ = cmd.Wait() }() // the child's exit status means nothing to the script
 	if err != nil || strings.TrimSpace(line) != "ready" {
-		return fmt.Errorf("the child ignoring SIGTERM did not start: %q: %w", line, err)
+		return fmt.Errorf("the child %s did not start: %q: %w", kind, line, err)
 	}
-	return a.recordChild(childIgnoringTerm, cmd.Process.Pid)
+	return a.recordChild(kind, cmd.Process.Pid)
 }
 
 func (a *agent) startAnsweringChild(answer *Answer) error {
-	cmd, err := a.childCommand(childAnswering, a.script.Record, answer.Socket, answer.Option)
+	kind := childAnswering
+	if answer.Detached {
+		kind = childDetaching
+	}
+	cmd, err := a.childCommand(kind, a.script.Record, answer.Socket, answer.Option)
 	if err != nil {
 		return err
 	}
@@ -67,7 +86,7 @@ func (a *agent) startAnsweringChild(answer *Answer) error {
 		return err
 	}
 	go func() { _ = cmd.Wait() }() // the child records its own outcome
-	return a.recordChild(childAnswering, cmd.Process.Pid)
+	return a.recordChild(kind, cmd.Process.Pid)
 }
 
 func (a *agent) recordChild(kind string, pid int) error {
@@ -80,6 +99,16 @@ func RunChild(args []string) int {
 	case len(args) == 1 && args[0] == childIgnoringTerm:
 		return ignoreTerm()
 	case len(args) == 4 && args[0] == childAnswering:
+		return answerThroughService(args[1], args[2], args[3])
+	case len(args) == 3 && args[0] == childSlowTerm:
+		return slowTerm(args[1], args[2])
+	case len(args) == 4 && args[0] == childDetaching:
+		return detach(args[1:])
+	case len(args) == 5 && args[0] == childAnswering:
+		parent, err := strconv.Atoi(args[4])
+		if err != nil || !waitForNewParent(parent) {
+			return 1
+		}
 		return answerThroughService(args[1], args[2], args[3])
 	}
 	fmt.Fprintf(os.Stderr, "fakeagent: unknown child %q\n", args)
@@ -96,8 +125,54 @@ func ignoreTerm() int {
 	}
 }
 
+func slowTerm(record, delay string) int {
+	wait, err := time.ParseDuration(delay)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fakeagent: %v\n", err)
+		return 2
+	}
+	terms := make(chan os.Signal, 1)
+	signal.Notify(terms, syscall.SIGTERM)
+	if _, err := fmt.Println("ready"); err != nil {
+		return 1
+	}
+	<-terms
+	time.Sleep(wait)
+	if err := appendLine(filepath.Join(record, finishedFile), os.Getpid()); err != nil {
+		fmt.Fprintf(os.Stderr, "fakeagent: recording the exit: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func detach(args []string) int {
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fakeagent: locating executable: %v\n", err)
+		return 1
+	}
+	cmd := exec.Command(exe, append(append([]string{ChildFlag, childAnswering}, args...), strconv.Itoa(os.Getpid()))...) //nolint:gosec // the fake agent's own program
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintf(os.Stderr, "fakeagent: starting the detached child: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func waitForNewParent(parent int) bool {
+	deadline := time.Now().Add(answerTimeout)
+	for os.Getppid() == parent {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(answerPoll)
+	}
+	return true
+}
+
 func answerThroughService(record, socket, option string) int {
-	result := AnswerResult{PID: os.Getpid()}
+	group, _ := syscall.Getpgid(0) // zero is recorded if the group can't be read
+	result := AnswerResult{PID: os.Getpid(), Parent: os.Getppid(), Group: group}
 	connected, err := answer(socket, option)
 	switch {
 	case err == nil:

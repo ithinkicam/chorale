@@ -18,6 +18,7 @@ const (
 	messagesFile = "messages.jsonl"
 	childrenFile = "children.jsonl"
 	answersFile  = "answers.jsonl"
+	finishedFile = "terminated.jsonl"
 )
 
 // Record is what a fake agent and its children wrote to their record folder.
@@ -29,6 +30,8 @@ type Record struct {
 	Messages []Message         `json:"-"`
 	Children []Child           `json:"-"`
 	Answers  []AnswerResult    `json:"-"`
+	// Terminated holds the children that finished handling SIGTERM before they exited.
+	Terminated []int `json:"-"`
 }
 
 // Message is one ACP message the agent received, as it crossed the pipe.
@@ -51,6 +54,8 @@ type Child struct {
 // Outcome is "answered", "closed" or "failed".
 type AnswerResult struct {
 	PID     int    `json:"pid"`
+	Parent  int    `json:"parent"`
+	Group   int    `json:"group"`
 	Outcome string `json:"outcome"`
 	Error   string `json:"error,omitempty"`
 }
@@ -81,6 +86,16 @@ func ReadRecord(dir string) (*Record, error) {
 			return err
 		}
 		rec.Children = append(rec.Children, c)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := readLines(filepath.Join(dir, finishedFile), func(line []byte) error {
+		var pid int
+		if err := json.Unmarshal(line, &pid); err != nil {
+			return err
+		}
+		rec.Terminated = append(rec.Terminated, pid)
 		return nil
 	}); err != nil {
 		return nil, err

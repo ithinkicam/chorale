@@ -29,6 +29,7 @@ const (
 	StepError             StepKind = "error"
 	StepStop              StepKind = "stop"
 	StepChildIgnoringTerm StepKind = "child_ignoring_term"
+	StepChildSlowTerm     StepKind = "child_slow_term"
 	StepChildAnswering    StepKind = "child_answering"
 	StepStderr            StepKind = "stderr"
 	StepPause             StepKind = "pause"
@@ -133,8 +134,9 @@ type Error struct {
 
 // Answer is what a child answering a permission request connects to and chooses.
 type Answer struct {
-	Socket string `json:"socket"`
-	Option string `json:"option"`
+	Socket   string `json:"socket"`
+	Option   string `json:"option"`
+	Detached bool   `json:"detached"`
 }
 
 // ReadScript reads and checks the script in the file at path.
@@ -236,7 +238,7 @@ func parseStep(kind StepKind, body json.RawMessage) (Step, error) {
 		if err = decodeStrict(body, step.Answer); err == nil && !filepath.IsAbs(step.Answer.Socket) {
 			err = fmt.Errorf("socket %q is not absolute", step.Answer.Socket)
 		}
-	case StepPause:
+	case StepPause, StepChildSlowTerm:
 		var text string
 		if err = decodeStrict(body, &text); err == nil {
 			step.Pause, err = time.ParseDuration(text)

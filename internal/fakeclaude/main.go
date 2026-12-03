@@ -3,10 +3,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type recordedCall struct {
@@ -54,6 +57,10 @@ func run(args []string, stdout, stderr *os.File) int {
 		return 0
 
 	case len(args) >= 2 && args[0] == "auth" && args[1] == "status":
+		if err := pause(root, "auth_status_delay.txt"); err != nil {
+			_, _ = fmt.Fprintf(stderr, "fakeclaude: reading the delay: %v\n", err)
+			return 2
+		}
 		data, err := root.ReadFile("auth_status.json")
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "fakeclaude: reading auth status: %v\n", err)
@@ -70,6 +77,22 @@ func run(args []string, stdout, stderr *os.File) int {
 		_, _ = fmt.Fprintf(stderr, "fakeclaude: unexpected arguments %v\n", args)
 		return 2
 	}
+}
+
+func pause(root *os.Root, name string) error {
+	data, err := root.ReadFile(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	delay, err := time.ParseDuration(strings.TrimSpace(string(data)))
+	if err != nil {
+		return err
+	}
+	time.Sleep(delay)
+	return nil
 }
 
 func readEnv() map[string]string {
