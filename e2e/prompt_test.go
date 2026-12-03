@@ -16,7 +16,7 @@ import (
 func readySession(t *testing.T, script string) (*serviceEnv, *api.Client, string) {
 	t.Helper()
 	env := newServiceEnv(t)
-	env.Script = script
+	env.Script = strings.ReplaceAll(script, "{{socket}}", env.SocketPath())
 	folder := projectFolder(t)
 	env.TrustFolders(t, folder)
 	env.StartService(t)

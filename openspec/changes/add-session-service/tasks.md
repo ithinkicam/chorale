@@ -55,7 +55,7 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 
 ## 7. Permission requests and cancelling
 
-- [ ] 7.1 Write end-to-end tests for "A permission request waits and is answered", "An unknown request", "Unknown permission request error code", "An option the request does not have", "Unknown permission option error code", "A request answered twice", "Two clients see the same answer", "Cancelling a turn with a request waiting", "A request that arrives after cancelling", "Cancelling a ready session is refused" and "A command Claude runs can't answer a permission request". Run them and confirm they fail
+- [x] 7.1 Write end-to-end tests for "A permission request waits and is answered", "An unknown request", "Unknown permission request error code", "An option the request does not have", "Unknown permission option error code", "A request answered twice", "Two clients see the same answer", "Cancelling a turn with a request waiting", "A request that arrives after cancelling", "Cancelling a ready session is refused" and "A command Claude runs can't answer a permission request". Run them and confirm they fail
 - [ ] 7.2 Implement the pending requests with their reply channels, `approvals.list` (ordered oldest first), `approvals.answer`, `session.cancel` with the cancelled outcome for each waiting request and for any that arrives while cancelling (without emitting a transient "working" state), and the permission events. Verify the tests from 7.1 pass
 
 ## 8. Supervising, stopping and transcripts
