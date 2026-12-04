@@ -46,7 +46,7 @@ These are turned on in the repo's settings:
 These run as workflows in `.github/workflows/`:
 
 1. `codeql.yml` runs CodeQL on the Go code and on the workflow files, on every pull request, on pushes to `main`, and every Monday. Its findings appear on the pull request and on the repo's security page. They don't block merging.
-2. `dependency-review.yml` fails a pull request that adds a package with a known vulnerability of any severity. It is a required check.
+2. `dependency-review.yml` fails a pull request that adds a package with a known vulnerability of any severity. It is a required check. It allows one advisory, GHSA-x3ff-w252-2g7j, by Cami's decision. That advisory is in `@stablelib/ed25519` 1.x. Version 2.1.0 fixes it, but `standardwebhooks`, which brings it in, accepts only 1.x. The adapter brings in `standardwebhooks` through the Anthropic SDK, which uses it only to verify incoming webhooks, and nothing at runtime loads that SDK.
 3. `scorecard.yml` runs OpenSSF Scorecard on pushes to `main` and every Monday. It publishes the results to the OpenSSF API and to the security page. It doesn't block merging.
 4. `make vulncheck`, inside `make check`, runs `govulncheck` on every pull request through `check.yml`.
 
@@ -66,7 +66,7 @@ The setting that lets GitHub Actions create and approve pull requests is off, an
 
 ## Dependabot
 
-`.github/dependabot.yml` asks for version updates every week, for Go modules, GitHub Actions and npm. Within each, patch and minor updates come grouped in one pull request. Major updates come one per pull request.
+`.github/dependabot.yml` asks for version updates every week, for Go modules, GitHub Actions and npm. Within each, patch and minor updates come grouped in one pull request. Major updates come one per pull request. The adapter's folder, `adapters/claude-agent-acp/`, has an npm entry of its own with no group, and its updates wait for Cami.
 
 Each ecosystem has a cooldown of seven days, so Dependabot doesn't propose a version until it has been public for a week. Most malicious releases are found and pulled within days. Security updates ignore the cooldown, because they move to the patched version a reviewed advisory names.
 

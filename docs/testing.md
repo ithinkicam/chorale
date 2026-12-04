@@ -1,6 +1,6 @@
 # Chorale: testing
 
-This is the standard every change follows. Layers 1 to 4, the scenario check and `make check` exist. Layers 5 and 6 arrive with the service in milestone 1 and with `chorale-listen` in milestone 2.
+This is the standard every change follows. Layers 1 to 5, the scenario check and `make check` exist. Layer 6 arrives with `chorale-listen` in milestone 2.
 
 ## The rule
 
@@ -74,9 +74,17 @@ These tests also enforce three accessibility rules:
 
 ### 5. End-to-end tests with a scripted agent
 
-Real agents are slow and unpredictable, so tests use a fake one: a small program that speaks ACP and follows a script, such as "reply with this text, then ask permission to run this command". End-to-end tests start the real service and the real terminal app against the fake agent, and check the whole path: prompts, streamed replies, permission prompts, terminal handoff, and reconnects.
+Real agents are slow and unpredictable, so tests use a fake one: a small program that speaks ACP and follows a script, such as "reply with this text, then ask permission to run this command". End-to-end tests start the real service, `chorale serve`, against the fake agent and a fake `claude`, connect to its socket as a client, and check the whole path: starting sessions, prompts, streamed replies, permission requests, cancelling, stopping, and transcripts that survive a restart. The terminal app joins these tests with the session screen.
 
-A small number of smoke tests run against the real Claude Code, Codex and Antigravity adapters. They are run by hand, not in continuous integration, because they need Cami's logins.
+These tests live in `e2e/` beside the terminal-level tests, and run with `make e2e`. Each run builds `chorale`, the fake agent and the fake `claude` fresh from the current code. Each service test gets its own temporary `HOME` under `/tmp`, short enough for the service's socket path, so the service's folder, socket, log and transcripts are its own.
+
+The fake agent is `internal/fakeagent`, built from `internal/fakeagent/cmd/fakeagent`. Its one argument is the path of a JSON script, which the tests pass with `chorale serve --adapter-arg`. The script says what the agent does at each point: when it is initialized, when a session starts, when the mode is set, and for each prompt in turn. Each point is a list of steps, such as a reply, a tool call, a permission request, a pause, an error, a line on standard error, a child process, or an exit. A prompt can also list the steps it runs once it is cancelled. The step kinds are in `internal/fakeagent/script.go`.
+
+The fake agent writes what happened to the record folder its script names. `agent.json` holds its process identifier, working folder, arguments and environment. `messages.jsonl` holds every ACP message it sent and received, `children.jsonl` the child processes it started, and `answers.jsonl` how its children's attempts to answer a permission request went. Tests read the folder with `fakeagent.ReadRecord`.
+
+The fake `claude` is `internal/fakeclaude`. Each test gets its own copy in its own folder, and the copy reads its script from files beside it. `version.txt` is what it prints for `claude --version`, and `auth_status.json` is what it prints for `claude auth status`, exiting with status 1 when that says the user is logged out. It records each call in `calls.jsonl` in the same folder, with its arguments, working folder and environment, and the environment of its last call in `env.json`.
+
+A small number of smoke tests run against real adapters, starting with Claude Code's. They are run by hand, not in continuous integration, because they need Cami's logins.
 
 ### 6. Speech and phone tests
 
@@ -91,7 +99,7 @@ This check arrives with the first fixed-colour theme in milestone 1. Every fixed
 ```
 make build      # build bin/chorale, stamped with the git version
 make test       # unit, snapshot and interaction tests
-make e2e        # terminal-level tests
+make e2e        # terminal-level and service end-to-end tests
 make lint       # golangci-lint version check, gofmt, go vet, golangci-lint and actionlint
 make vulncheck  # govulncheck on its fixture, then on Chorale
 make golden     # rewrite golden files, on purpose only

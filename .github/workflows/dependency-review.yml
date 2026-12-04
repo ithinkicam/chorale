@@ -24,3 +24,11 @@ jobs:
           persist-credentials: false
 
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # @stablelib/ed25519 1.x. The fix is in 2.1.0, but standardwebhooks
+          # accepts only 1.x. It comes in through the adapter, the Claude
+          # Agent SDK, the Anthropic SDK and standardwebhooks, which only
+          # verifies incoming webhooks, and nothing at runtime loads it.
+          # Remove this once the adapter's lockfile holds no version of
+          # @stablelib/ed25519 up to 2.0.2.
+          allow-ghsas: GHSA-x3ff-w252-2g7j
