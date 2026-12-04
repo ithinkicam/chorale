@@ -4,12 +4,16 @@ This is the standard every change follows. Layers 1 to 5, the scenario check and
 
 ## The rule
 
-All development is test first, including the interface. For each behaviour:
+Every new or changed test or check is seen to fail, for the reason you expect, before it is committed. The failure must be an assertion or the check's own failure message, never a build or compile error, and the failing output goes in the commit message.
 
-1. Write a test that describes it.
-2. Run the test and watch it fail, for the reason you expect.
+A test named after a spec scenario is test first, including the interface. For each scenario:
+
+1. Write a test that describes it, with the smallest stub that lets it compile.
+2. Run the test and watch it fail on its assertion, for the reason you expect.
 3. Write the smallest code that makes it pass.
 4. Tidy the code with the test still passing.
+
+Any other test may be written in the same step as its code. Show it failing against a broken copy instead, through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, with the changed files kept outside the repo.
 
 A change is not done until `make check` passes. Tests are never skipped, disabled or loosened to get a change through. If a test is wrong, fixing it is its own small step, with the reason written in the commit.
 
