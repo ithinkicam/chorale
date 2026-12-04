@@ -78,7 +78,7 @@ The pure parts of the service are built and unit-tested first, in groups 2 and 3
 
 ## 11. Finish
 
-- [ ] 11.1 Run `make check` and `openspec validate --strict --all`, and verify both pass, with every scenario in this change covered except the two checked by hand, which the scenario check lists
+- [x] 11.1 Run `make check` and `openspec validate --strict --all`, and verify both pass, with every scenario in this change covered except the two checked by hand, which the scenario check lists
 - [ ] 11.2 Update `STATE.md`: the service is built, how to run it, and that the third change, the session screen, is next. Verify it names the third change
 
 ## 12. After the code review
