@@ -58,7 +58,7 @@ Merge commits, squash merges and rebase merges are all allowed. Auto-merge is al
 
 `.github/CODEOWNERS` names Cami as the owner of everything, so she is asked to review every contributor's pull request. Her approval is required for those through "Protect main", not through code owner review.
 
-The lead merges our own pull requests with `gh pr merge <number> --admin --merge --match-head-commit <reviewed commit>`, once two agreeing agent reviews and the other conditions in `AGENTS.md` hold. `--merge` keeps the branch's commits, and `--match-head-commit` stops a push made after the reviews from slipping in.
+The lead merges our own pull requests with `gh pr merge <number> --admin --merge --match-head-commit <reviewed commit>`, once the reviews its tier needs agree and the other conditions in `AGENTS.md` hold. `--merge` keeps the branch's commits, and `--match-head-commit` stops a push made after the reviews from slipping in.
 
 The lead's `gh` login has the `repo` scope but not `workflow`. GitHub refuses a push that changes a workflow file from such a token, but merging is different in practice. The lead has merged pull request 10, which changed `check.yml` and `codeql.yml`, from this login. If GitHub ever refuses such a merge, the lead brings the pull request to Cami, rather than asking for a wider token.
 
