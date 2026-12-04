@@ -8,11 +8,13 @@ The `harden-repository` change is merged, in pull request 4. It added CodeQL, `g
 
 Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-editor`, is built: the prompt box is a real editor, with typing, moving by character, word and row, keyboard selection shown in inverse video, deleting, undo and redo, soft wrapping, bracketed paste, copy and cut through OSC 52, and the real terminal cursor at the insertion point. The keys are listed in `docs/keys.md`. It is archived, and its behaviour is in `openspec/specs/prompt-editor/spec.md`. With no agent yet, Enter keeps the prompt and says that no agent is connected.
 
+The second change, `add-session-service`, is built and archived. `chorale serve` is a background service that runs one Claude Code session at a time through the `claude-agent-acp` adapter, on Cami's claude.ai subscription and only in a folder she has trusted. Clients reach it with JSON-RPC over a WebSocket on a Unix socket at `~/Library/Application Support/Chorale/serve.sock`. `chorale service install` makes it a launch agent that runs from its own copies, so the repo's drive needn't be mounted. Its behaviour is in `openspec/specs/session-service/spec.md`, and the README gives the commands to run it by hand or install it. The terminal app doesn't use the service yet.
+
 ## Next steps
 
 1. Cami types and edits a prompt in `cmux` at her usual font size and says whether it feels like a normal text box.
-2. Propose the second change of milestone 1: the background service, `chorale serve`, and its connection to Claude Code.
-3. Then the third change: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
+2. Add the adapter's folder, `adapters/claude-agent-acp/`, to Dependabot. The hold-back is on `main`, so its updates wait for Cami.
+3. Propose the third change of milestone 1: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
 
 ## Follow-ups from harden-repository
 
