@@ -242,7 +242,7 @@ The phone pairs the same way and sees sessions on both Macs. When the M4 is asle
 
 ## Process
 
-Chorale is built with OpenSpec, a spec-driven development tool. Every new or changed test or check is seen to fail on an assertion before it is committed, and every test named after a spec scenario, including the interface tests, is written and seen to fail before its code. Each piece of work is an OpenSpec change, apart from the descriptive documents `AGENTS.md` names: a proposal, delta specs with testable scenarios, a design, and tasks, all under `openspec/changes/`. Cami reviews the proposal and specs before code is written. When a change is done, archiving it merges its specs into `openspec/specs/`, which then describe how Chorale behaves.
+Chorale is built with OpenSpec, a spec-driven development tool. Every new or changed test or check is seen to fail before it is committed, and tests named after spec scenarios, including the interface tests, are written first. `AGENTS.md` gives the rules in full. Each piece of work is an OpenSpec change, apart from the descriptive documents `AGENTS.md` names: a proposal, delta specs with testable scenarios, a design, and tasks, all under `openspec/changes/`. Cami reviews the proposal and specs before code is written. When a change is done, archiving it merges its specs into `openspec/specs/`, which then describe how Chorale behaves.
 
 Each milestone below becomes one or more OpenSpec changes. The working rules are in `AGENTS.md`, and the test layers, including interface snapshot tests and mouse interaction tests, are in `docs/testing.md`.
 
