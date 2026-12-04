@@ -8,7 +8,7 @@ The package comes in through `@anthropic-ai/claude-agent-sdk`, then `@anthropic-
 
 1. `dependency-review.yml` allows GHSA-x3ff-w252-2g7j alone, through the action's `allow-ghsas` input, with the reason in a comment beside it.
 2. `docs/repository.md` says the check allows that one advisory, and why.
-3. `STATE.md` gains a follow-up: remove the exception once `standardwebhooks` or the Anthropic SDK accepts a fixed `@stablelib/ed25519`, or the adapter no longer brings it in.
+3. `STATE.md` gains a follow-up: remove the exception once no version up to 2.0.2 of `@stablelib/ed25519` is left in the adapter's lockfile, which happens when `standardwebhooks` or the Anthropic SDK accepts a fixed version or the adapter stops bringing it in.
 
 ## Capabilities
 
