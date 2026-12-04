@@ -54,7 +54,7 @@ This runs the linters, `govulncheck`, every test layer, the scenario check and O
 
 ## 5. Make a change
 
-Work starts as an OpenSpec change, as `AGENTS.md` describes. Open an agent in the repo and propose one with the `openspec-propose` skill. Once it has had its reviews and you've approved it, apply it with the `openspec-apply-change` skill. In Claude Code, these are `/openspec-propose` and `/openspec-apply-change`. In Codex, use `$` instead of `/`. In Antigravity CLI, use `/`.
+`AGENTS.md` describes which work starts as an OpenSpec change. Open an agent in the repo and propose one with the `openspec-propose` skill. Once it has had its reviews and you've approved it, apply it with the `openspec-apply-change` skill. In Claude Code, these are `/openspec-propose` and `/openspec-apply-change`. In Codex, use `$` instead of `/`. In Antigravity CLI, use `/`.
 
 The agent works on a branch, through `tasks.md`, following the test rules in `AGENTS.md`. It opens a pull request when it's done, because `main` only accepts pull requests. The rules it follows are in `AGENTS.md`, and the code style is in `docs/style.md`. How the repo itself is set up on GitHub, including the required checks and Dependabot, is in `docs/repository.md`. Claude Code reads the rules through `CLAUDE.md`.
 
