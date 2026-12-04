@@ -66,9 +66,9 @@ The lead merges with `gh pr merge <number> --admin --merge --match-head-commit <
 
 The admin bypass skips the whole "Protect main" pull request rule. That is the approval, the rule that every review thread is resolved, and the rules on stale approvals. It doesn't skip the "Required checks" ruleset, which nobody can bypass, and it doesn't allow a force-push or deleting `main`. Agents never change a ruleset or a repository setting, so only Cami can turn the required checks off.
 
-Cami still approves a contributor's pull request, a major dependency update, and any update to the three held-back dependencies. Those are `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden` and `dependabot/fetch-metadata`. Agents never merge one of these on their own, and bring Cami a summary instead.
+Cami still approves a contributor's pull request, a major dependency update, any update to the five held-back dependencies, and every update that changes a file in the adapter's folder, `adapters/claude-agent-acp/`. The held-back dependencies are `github.com/charmbracelet/x/exp/teatest/v2`, `github.com/charmbracelet/x/exp/golden`, `dependabot/fetch-metadata`, `@agentclientprotocol/claude-agent-acp` and `github.com/coder/acp-go-sdk`. The two ACP dependencies are both below version 1, so their minor updates can break, and only the real adapter tests a change to either of them. Agents never merge one of these on their own, and bring Cami a summary instead.
 
-Dependabot's patch and minor updates for Go modules and npm merge on their own once the checks pass. Updates to GitHub Actions are held back from auto-merge. The lead merges an Actions patch or minor update by hand, under the same rule as our own pull requests, with the reviewers reading its release notes. A major Actions update waits for Cami.
+Dependabot's patch and minor updates for Go modules and npm, apart from the held-back ones above, merge on their own once the checks pass. Updates to GitHub Actions are held back from auto-merge. The lead merges an Actions patch or minor update by hand, under the same rule as our own pull requests, with the reviewers reading its release notes. A major Actions update waits for Cami.
 
 Never force-push, and never push to `main` directly.
 

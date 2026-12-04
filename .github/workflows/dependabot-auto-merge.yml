@@ -1,9 +1,12 @@
 # Auto-merges Dependabot's patch and minor updates for Go modules and npm
 # once every required check passes. Other ecosystems, GitHub Actions among
 # them, are held back, so the token never needs the Workflows permission.
-# Majors, unknown update types and the dependencies named in HELD_BACK wait
-# for Cami. The merge job turns on auto-merge before it approves, so a
-# failure leaves no approval behind. The token lives only in that job, which
+# Majors, unknown update types, the dependencies named in HELD_BACK, and
+# updates that change a file in a folder named in HELD_BACK_FOLDERS wait
+# for Cami. The decide job lists the changed files with its own read-only
+# token, and an update whose files it can't read in full waits. The merge
+# job turns on auto-merge before it approves, so a failure leaves no
+# approval behind. The token lives only in that job, which
 # runs no actions, so no third-party code shares a runner with it.
 # scripts/check-dependabot-policy.sh tests the policy. See docs/repository.md.
 name: dependabot-auto-merge
@@ -21,11 +24,29 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       merge: ${{ steps.policy.outputs.merge }}
     steps:
       - id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - id: files
+        name: List the changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_COUNT: ${{ github.event.pull_request.changed_files }}
+        run: |
+          list="$RUNNER_TEMP/changed-files"
+          if gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$list.partial"; then
+            count=$(wc -l < "$list.partial" | tr -d ' ')
+            if [[ "$count" -gt 0 && "$count" == "$CHANGED_COUNT" ]]; then mv "$list.partial" "$list"; fi
+          fi
+          if [[ -f "$list" ]]; then cat "$list"; else echo "The changed files couldn't be read in full."; fi
 
       - id: policy
         name: Apply the auto-merge policy
@@ -37,6 +58,10 @@ jobs:
             github.com/charmbracelet/x/exp/teatest/v2
             github.com/charmbracelet/x/exp/golden
             dependabot/fetch-metadata
+            @agentclientprotocol/claude-agent-acp
+            github.com/coder/acp-go-sdk
+          HELD_BACK_FOLDERS: >-
+            adapters/claude-agent-acp
         run: |
           merge=false
           case "$UPDATE_TYPE" in
@@ -53,6 +78,16 @@ jobs:
               if [[ "$name" == "$held" ]]; then merge=false; fi
             done
           done
+          list="$RUNNER_TEMP/changed-files"
+          if [[ -f "$list" ]]; then
+            while IFS= read -r path; do
+              for held in $HELD_BACK_FOLDERS; do
+                if [[ "$path" == "$held/"* ]]; then merge=false; fi
+              done
+            done < "$list"
+          else
+            merge=false
+          fi
           echo "Ecosystem '$ECOSYSTEM', update type '$UPDATE_TYPE', dependencies '$DEPENDENCIES': merge=$merge"
           echo "merge=$merge" >> "$GITHUB_OUTPUT"
 
