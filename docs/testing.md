@@ -13,7 +13,7 @@ A test named after a spec scenario is test first, including the interface. For e
 3. Write the smallest code that makes it pass.
 4. Tidy the code with the test still passing.
 
-Any other test may be written in the same step as its code. Show it failing against a broken copy instead, through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, with the changed files kept outside the repo.
+Any other test may be written in the same step as its code. When the code already exists, whether the test is named after a scenario or not, show the test failing against a broken copy instead: through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, or, for a check that isn't Go, against a scratch copy outside the repo. Keep the changed files outside the repo.
 
 A change is not done until `make check` passes. Tests are never skipped, disabled or loosened to get a change through. If a test is wrong, fixing it is its own small step, with the reason written in the commit.
 

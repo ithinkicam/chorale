@@ -34,7 +34,7 @@ rules:
 operations:
   apply:
     guidance:
-      - For a test named after a spec scenario, work red, green, refactor. Run it and confirm it fails on its assertion for the expected reason before writing the code that makes it pass. Any other new or changed test may be written with its code, and is shown failing on an assertion against a broken copy through go test -overlay. Put the failing output in the commit message.
+      - For a test named after a spec scenario, work red, green, refactor. Run it and confirm it fails on its assertion for the expected reason before writing the code that makes it pass. Any other new or changed test may be written with its code. Where the code already exists, show it failing on an assertion against a broken copy, through go test -overlay or, for a check that is not Go, a scratch copy outside the repo. Put the failing output in the commit message.
       - Never change a golden file just to make a test pass. When a golden file changes on purpose, say what changed on screen and why.
       - Run make test and make lint before marking a task done.
   archive:

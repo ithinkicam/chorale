@@ -29,7 +29,7 @@ openspec validate --strict --all
 
 ## Every check is seen to fail
 
-Every new or changed test or check is shown failing for the reason you expect, before it is committed, and the failing output goes in the commit message. The failure must be an assertion or the check's own failure message, never a build or compile error. When a test comes before its code, add the smallest stub that compiles, and show the assertion failing. Otherwise, show it failing against a broken copy through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, with the changed files outside the repo.
+Every new or changed test or check is shown failing for the reason you expect, before it is committed, and the failing output goes in the commit message. The failure must be an assertion or the check's own failure message, never a build or compile error. When a test comes before its code, add the smallest stub that compiles, and show the assertion failing. Where the code already exists, show it failing against a broken copy instead: through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, or, for a check that isn't Go, against a scratch copy. Keep the changed files outside the repo.
 
 A test named after a spec scenario is test first: write it, run it, and watch it fail before writing the code that makes it pass. These are the tests `scripts/check-scenarios` matches to scenarios, including the end-to-end and interface tests that carry them. Any other test may be written in the same step as its code. The test layers, golden files and the scenario check are described in `docs/testing.md`.
 
