@@ -29,5 +29,6 @@ jobs:
           # accepts only 1.x. It comes in through the adapter, the Claude
           # Agent SDK, the Anthropic SDK and standardwebhooks, which only
           # verifies incoming webhooks, and nothing at runtime loads it.
-          # Remove this once standardwebhooks accepts a fixed version.
+          # Remove this once standardwebhooks or the Anthropic SDK accepts a
+          # fixed version, or the adapter no longer brings it in.
           allow-ghsas: GHSA-x3ff-w252-2g7j
