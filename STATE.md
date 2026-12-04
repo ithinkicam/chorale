@@ -21,7 +21,7 @@ Remove each one from this list once it is done.
 
 1. Dependabot's auto-merge hasn't worked yet: on pull requests 9 and 10 the token was refused when turning auto-merge on. The change `update-merge-and-dependency-rules`, now archived, holds the fix. The checks that follow it are in the "Workflow follow-up" section of its archived `tasks.md`: Cami checks the token's permissions, then the next Go or npm Dependabot pull request should merge on its own, and a `@dependabot recreate` should get a fresh approval.
 2. The hold-back has three checks to make on live runs, listed at the end of its archived `tasks.md`, in `openspec/changes/archive/2026-12-03-hold-back-acp-dependencies/`. On the first Dependabot pull request of any kind, the `files` step's log lists its changed files. On the first update to `github.com/coder/acp-go-sdk`, it comes alone and the `decide` job's log shows `merge=false`. On the first update in the adapter's folder, the `files` step lists paths under `adapters/claude-agent-acp/` and the `decide` job shows `merge=false`.
-3. `dependency-review.yml` allows GHSA-x3ff-w252-2g7j in `@stablelib/ed25519`, which had no patched version. Remove the exception once a patch exists or the adapter no longer brings the package in.
+3. `dependency-review.yml` allows GHSA-x3ff-w252-2g7j in `@stablelib/ed25519` 1.x, which `standardwebhooks` requires. Remove the exception once `standardwebhooks` or the Anthropic SDK accepts a fixed version, 2.1.0 or later, or the adapter no longer brings it in.
 4. Dependabot doesn't update indirect Go modules, and `govulncheck` reports only code Chorale calls. When Scorecard's Vulnerabilities check names an advisory in an indirect module, raise that module by hand.
 
 ## Open decisions
