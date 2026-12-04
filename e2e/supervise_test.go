@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,8 +23,18 @@ import (
 
 const childScript = `{"new_session": [{"child_ignoring_term": {}}]}`
 
+// alive reports whether pid is a process that hasn't ended, counting a
+// zombie as ended.
 func alive(pid int) bool {
-	return syscall.Kill(pid, 0) == nil
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	out, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+	stat := strings.TrimSpace(string(out))
+	if err != nil && stat == "" {
+		return false
+	}
+	return !strings.HasPrefix(stat, "Z")
 }
 
 func waitGone(t *testing.T, within time.Duration, pids ...int) {

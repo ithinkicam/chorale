@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -301,9 +302,23 @@ func TestShutdownWaitsForAFailedSessionsProcessGroupToEnd(t *testing.T) {
 
 	m.Shutdown()
 
-	if syscall.Kill(child, 0) == nil {
+	if running(child) {
 		t.Errorf("Shutdown returned while process %d of the failed session's group still ran", child)
 	}
+}
+
+// running reports whether pid is a process that hasn't ended, counting a
+// zombie as ended.
+func running(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	out, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+	stat := strings.TrimSpace(string(out))
+	if err != nil && stat == "" {
+		return false
+	}
+	return !strings.HasPrefix(stat, "Z")
 }
 
 func readPID(t *testing.T, path string) int {
@@ -360,7 +375,7 @@ func TestShutdownWaitsForAClaudeCheckToBeStopped(t *testing.T) {
 
 	m.Shutdown()
 
-	if syscall.Kill(check, 0) == nil {
+	if running(check) {
 		t.Errorf("Shutdown returned while the claude check, process %d, was still there", check)
 	}
 	if want := id + ": failed:"; !strings.Contains(logged.String(), want) {
