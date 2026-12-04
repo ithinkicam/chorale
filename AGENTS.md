@@ -17,6 +17,8 @@ Chorale uses OpenSpec for spec-driven development. Behaviour is defined in specs
 
 A change that alters no behaviour, such as tooling or a refactor, sets `skip_specs: true` in its `.openspec.yaml`. It still needs a proposal and tasks.
 
+A change to the descriptive documents alone needs no OpenSpec change. Those are `README.md`, `docs/getting-started.md` and the files under `docs/research/`. They describe Chorale and hold no rules; where one needs a rule, it points to this file.
+
 Check the state of things with these commands:
 
 ```
@@ -25,9 +27,11 @@ openspec list --specs
 openspec validate --strict --all
 ```
 
-## Test first, always
+## Every check is seen to fail
 
-Every behaviour is test first, including the interface. Write the test, run it, and watch it fail for the reason you expect, before writing the code that makes it pass. The test layers, golden files and the scenario check are described in `docs/testing.md`.
+Every new or changed test or check is shown failing for the reason you expect, before it is committed, and the failing output goes in the commit message. The failure must be an assertion or the check's own failure message, never a build or compile error. When a test comes before its code, add the smallest stub that compiles, and show the assertion failing. Otherwise, show it failing against a broken copy through `go test -overlay`, or `GOFLAGS=-overlay=...` for the end-to-end tests, with the changed files outside the repo.
+
+A test named after a spec scenario is test first: write it, run it, and watch it fail before writing the code that makes it pass. These are the tests `scripts/check-scenarios` matches to scenarios, including the end-to-end and interface tests that carry them. Any other test may be written in the same step as its code. The test layers, golden files and the scenario check are described in `docs/testing.md`.
 
 Never skip, disable or loosen a test to get work through. Never regenerate a golden file just to make a test pass. When a golden file changes on purpose, say in the commit what changed on screen and why.
 
@@ -57,8 +61,10 @@ The team has four roles. Cami is the product owner. An agent lead writes briefs,
 
 The lead merges one of our own pull requests only when all of these hold:
 
-1. Two agent reviews are posted on the pull request as comments, and at least one is by an agent from another vendor. Each comment holds the review's findings in full, and names its reviewer, its model and the commit it reviewed.
-2. Both reviews are of the pull request's current head commit. Both say it is ready, and neither asks for changes.
+1. The reviews its tier needs are posted on the pull request as comments. Each comment holds the review's findings in full, and names its reviewer, its model and the commit it reviewed.
+   - A pull request that changes only the descriptive documents, `README.md`, `docs/getting-started.md` and files under `docs/research/`, needs one review, by an agent from a vendor other than the author's. The review says outright that the change adds no rule. If it does add one, the pull request goes through the full process, with the rule moved to a rule document.
+   - Every other pull request needs two reviews: one by Claude, and one by an agent from another vendor, such as agy or Codex. Two reviews by the same vendor count as one.
+2. The reviews are of the pull request's current head commit. Each says it is ready, and none asks for changes. A commit added after the reviews whose diff only ticks task boxes, from `- [ ]` to `- [x]`, needs one review of the new head, by either reviewer. Any other commit after the reviews, including one that archives a change, needs the tier's reviews of the new head.
 3. No review thread on the pull request is unresolved.
 4. Every required check passes on the pull request, and the latest `check` run on `main`'s current head commit passed. While `main` is red, the lead merges only a pull request that fixes it, under the same reviews, whose branch already contains `main`'s red commit and whose checks passed on that branch. If `main` is red only because of an outage, a re-run that passes clears it.
 
@@ -91,7 +97,7 @@ Cami often listens to documents through text-to-speech. Write full sentences in 
 ## Things never to do
 
 1. Write code without an OpenSpec change behind it.
-2. Write implementation code before its failing test.
+2. Commit a new or changed test or check without showing it fail on an assertion, or write the code for a spec scenario before its failing test.
 3. Skip, disable or weaken a test.
 4. Put API keys, tokens or passwords in the repo, a spec or a test fixture.
 5. Commit Cami's voice recordings or transcripts.
