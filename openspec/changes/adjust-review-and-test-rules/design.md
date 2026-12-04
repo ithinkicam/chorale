@@ -21,9 +21,9 @@ The rules this change edits are stated in several places. `AGENTS.md` holds "Tes
 
 One review is enough only for a pull request whose changed files are all on this list: `README.md`, `docs/getting-started.md`, and files under `docs/research/`. These describe Chorale to a reader and set no rule an agent acts on. Every other file takes two reviews, whatever its type. That includes Markdown that agents read as instructions or tests read as input: `AGENTS.md`, `CLAUDE.md`, `STATE.md`, `CONTRIBUTING.md`, `SECURITY.md`, every rule document under `docs/`, `docs/plan.md`, `docs/keys.md`, the skills under `.claude/` and `.agents/`, and anything under `testdata/` or `openspec/`.
 
-The list is turned this way round, rather than excluding a few rule documents, because the spec reviews found many Markdown files outside those few that steer agents or feed tests. A new file is off the list until a change adds it.
+The list is turned this way round, rather than excluding a few rule documents, because the spec reviews found many Markdown files outside those few that steer agents or feed tests. A file under `docs/research/` is on the list wherever it sits in that folder. Any other new file is off the list until a change adds it.
 
-A pull request that changes only allow-listed files needs no OpenSpec change, so that it doesn't carry a change folder that would put it in the two-review tier. If an allow-listed file is changed so that it states a rule, the lead or the reviewer sends the change back to the full process, with the rule moved to a rule document.
+A pull request that changes only allow-listed files needs no OpenSpec change, so that it doesn't carry a change folder that would put it in the two-review tier. The allow-listed files hold no rules. Where `README.md` and `docs/getting-started.md` restate a rule now, this change replaces the sentence with a pointer to `AGENTS.md`. The one reviewer says outright, in its review, that the change adds no rule. If it does, the change goes back to the full process, with the rule moved to a rule document. That check is a judgement, but a named one, and it is the only judgement left in the tier.
 
 The one review comes from a vendor other than the author's, since the audit found that a reviewer from the author's own vendor adds least.
 
@@ -41,7 +41,7 @@ Every new or changed test or check is shown failing for the reason expected, and
 
 ### The order follows scenario names
 
-A test named after a spec scenario, as `scripts/check-scenarios` matches names, is still written and seen to fail before the code it tests. That covers the end-to-end tests and the interface tests, which carry the scenarios and the accessibility checks, and it keeps the place where the audit found the order's value: tests drawn from the spec, before the code can shape them. Any other test may be written in the same step as its code, as long as it meets "Failing on an assertion".
+A test named after a spec scenario, as `scripts/check-scenarios` matches names, is still written and seen to fail before the code it tests. That covers the end-to-end and interface tests that carry the scenarios, and it keeps the place where the audit found the order's value: tests drawn from the spec, before the code can shape them. Any other test may be written in the same step as its code, as long as it meets "Failing on an assertion".
 
 The tasks rule in `openspec/config.yaml` changes to match. A task that writes a scenario test comes before the task that builds the behaviour, and says the test must be seen to fail. Other test tasks may share a task with their code, and the task says each check must be shown failing on an assertion. The apply guidance changes the same way.
 
