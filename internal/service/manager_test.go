@@ -316,7 +316,7 @@ func running(pid int) bool {
 	out, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
 	stat := strings.TrimSpace(string(out))
 	if err != nil && stat == "" {
-		return false
+		return syscall.Kill(pid, 0) == nil
 	}
 	return !strings.HasPrefix(stat, "Z")
 }

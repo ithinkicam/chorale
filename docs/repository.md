@@ -66,7 +66,7 @@ The setting that lets GitHub Actions create and approve pull requests is off, an
 
 ## Dependabot
 
-`.github/dependabot.yml` asks for version updates every week, for Go modules, GitHub Actions and npm. Within each, patch and minor updates come grouped in one pull request. Major updates come one per pull request.
+`.github/dependabot.yml` asks for version updates every week, for Go modules, GitHub Actions and npm. Within each, patch and minor updates come grouped in one pull request. Major updates come one per pull request. The adapter's folder, `adapters/claude-agent-acp/`, has an npm entry of its own with no group, and its updates wait for Cami.
 
 Each ecosystem has a cooldown of seven days, so Dependabot doesn't propose a version until it has been public for a week. Most malicious releases are found and pulled within days. Security updates ignore the cooldown, because they move to the patched version a reviewed advisory names.
 

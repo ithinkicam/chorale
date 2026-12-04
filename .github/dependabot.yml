@@ -1,5 +1,6 @@
 # Weekly version updates. Patch and minor updates are grouped per
-# ecosystem. Go and npm groups auto-merge once checks pass. GitHub Actions
+# ecosystem, apart from the adapter's folder, which has an entry of its own
+# with no group. Go and npm groups auto-merge once checks pass. GitHub Actions
 # updates are held back from auto-merge, and the lead merges them by hand.
 # The dependencies left out of the groups below wait for Cami. See
 # docs/repository.md.
