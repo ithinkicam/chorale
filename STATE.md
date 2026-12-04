@@ -13,8 +13,7 @@ The second change, `add-session-service`, is built and archived. `chorale serve`
 ## Next steps
 
 1. Cami types and edits a prompt in `cmux` at her usual font size and says whether it feels like a normal text box.
-2. Add the adapter's folder, `adapters/claude-agent-acp/`, to Dependabot. The hold-back is on `main`, so its updates wait for Cami.
-3. Propose the third change of milestone 1: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
+2. Propose the third change of milestone 1: the session screen, which joins the prompt box to the service, replaces the "no agent" message with a real send, and brings the high-contrast fixed-colour theme.
 
 ## Follow-ups from harden-repository
 
