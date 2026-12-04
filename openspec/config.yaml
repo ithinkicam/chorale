@@ -7,8 +7,9 @@ context: |
   Accessibility constraints apply to every change: the interface works at 60 columns by
   20 rows, nothing is shown by colour alone, nothing animates, and focus is always visible
   with the real terminal cursor on it.
-  Development is test first, without exception, including user interface work: a failing
-  test is written and seen to fail before the code that makes it pass.
+  Every new or changed test is seen to fail on an assertion, never a build error, before it
+  is committed. A test named after a spec scenario, including user interface work, is test
+  first: written and seen to fail before the code that makes it pass.
   docs/plan.md is the roadmap, docs/testing.md defines the test layers, and AGENTS.md holds
   the working rules.
   Write in plain, complete sentences with short paragraphs; the documents are often read
@@ -25,7 +26,7 @@ rules:
   design:
     - Include a "Test strategy" section that names, for each requirement, the test layer from docs/testing.md that will cover it.
   tasks:
-    - Order work test first. For each behaviour, the task that writes the failing test comes before the task that implements it, and says the test must be run and seen to fail.
+    - Order scenario work test first. For each scenario, the task that writes its failing test comes before the task that implements it, and says the test must be run and seen to fail on its assertion. Other tests may share a task with their code, and the task says each must be shown failing on an assertion, against a broken copy through go test -overlay where the code already exists.
     - Every scenario in the change's specs maps to at least one test task, and the task names the scenario.
     - Interface work includes golden snapshot tests at 60 by 20 in every shipped theme, and a no-colour snapshot that shows every state in words.
     - Never plan to skip, disable or loosen a test to make progress.
@@ -33,7 +34,7 @@ rules:
 operations:
   apply:
     guidance:
-      - Work red, green, refactor. Run each new test and confirm it fails for the expected reason before writing the code that makes it pass.
+      - For a test named after a spec scenario, work red, green, refactor. Run it and confirm it fails on its assertion for the expected reason before writing the code that makes it pass. Any other new or changed test may be written with its code. Where the code already exists, show it failing on an assertion against a broken copy, through go test -overlay or, for a check that is not Go, a scratch copy outside the repo. Put the failing output in the commit message.
       - Never change a golden file just to make a test pass. When a golden file changes on purpose, say what changed on screen and why.
       - Run make test and make lint before marking a task done.
   archive:

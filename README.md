@@ -7,7 +7,7 @@ Milestone 0, the project skeleton, is built: the test harness, `make check`, con
 - `STATE.md` says where things stand and what's next.
 - `docs/plan.md` is the roadmap.
 - `docs/keys.md` lists every key the prompt box understands, and which keys depend on your terminal.
-- `docs/testing.md` is the test standard. All development is test first, including the interface.
+- `docs/testing.md` is the test standard.
 - `AGENTS.md` holds the working rules for every agent.
 - `docs/repository.md` describes how the repo is set up on GitHub: the required checks, security scanning and Dependabot.
 - `openspec/` holds the specs and changes. Chorale is built with OpenSpec, and the first change, now archived, is in `openspec/changes/archive/2026-11-22-add-project-skeleton/`.
