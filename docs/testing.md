@@ -17,6 +17,14 @@ Any other test may be written in the same step as its code. When the code alread
 
 A change is not done until `make check` passes. Tests are never skipped, disabled or loosened to get a change through. If a test is wrong, fixing it is its own small step, with the reason written in the commit.
 
+`make guard`, the first step of `make check`, enforces this. It reads every commit since `origin/main`, or since the base CI gives it. Adding tests and checks is always fine. A commit that changes or deletes existing lines in a test file, a `testdata/` folder, `e2e/`, `internal/termtest/`, `scripts/`, the `Makefile` or a workflow fails the guard, unless its message ends with a trailer that says why:
+
+```
+Test-change: the golden file changed because the header now shows the folder
+```
+
+Every commit with a `Test-change` trailer is read in the next audit.
+
 ## Where tests come from
 
 Tests come from OpenSpec scenarios. Every `#### Scenario:` in a spec under `openspec/specs/`, or in an open change under `openspec/changes/`, has at least one automated test that passes. The test, or a subtest, is named after the scenario. For example, the scenario "Permission prompt at 60 columns" becomes a test called `TestPermissionPromptAt60Columns`.

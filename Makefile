@@ -15,7 +15,7 @@ UNIT_PKGS := $(shell go list ./... | grep -v '/e2e$$')
 
 GOTESTSUM := go tool gotestsum --format testname
 
-.PHONY: go-version build test e2e lint vulncheck golden scenarios specs adapters check
+.PHONY: go-version build test e2e lint vulncheck golden scenarios specs adapters guard check
 
 go-version:
 	@go version
@@ -71,7 +71,14 @@ node_modules/.package-lock.json: package-lock.json
 specs: node_modules/.package-lock.json
 	npx --no-install openspec validate --strict --all
 
+# Commits since GUARD_BASE may add tests and checks freely, but changing or
+# deleting existing lines in them needs a Test-change trailer. CI sets the base.
+GUARD_BASE ?= origin/main
+
+guard:
+	@./scripts/check-test-guard.sh $(GUARD_BASE)
+
 adapters:
 	cd adapters/claude-agent-acp && npm ci --ignore-scripts --no-fund --no-audit
 
-check: lint vulncheck test e2e scenarios specs
+check: guard lint vulncheck test e2e scenarios specs
