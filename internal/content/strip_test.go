@@ -36,3 +36,23 @@ func TestStrippingRemovesEachKindOfEscapeSequenceWhole(t *testing.T) {
 		})
 	}
 }
+
+func TestASequenceSplitAcrossTwoChunksLeavesNoControlCharacter(t *testing.T) {
+	sequences := []string{
+		"safe\x1b]52;c;ZXZpbA==\atext",
+		"a\x1b]0;title\x1b\\b",
+		"a\x1b[31mred\x1b[0m",
+		"a\x1bPqdata\x1b\\b",
+		"a\u009b31mb",
+	}
+	for _, s := range sequences {
+		for i := 1; i < len(s); i++ {
+			joined := content.Strip(s[:i]) + content.Strip(s[i:])
+			for _, r := range joined {
+				if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+					t.Errorf("%q split at %d gives %q, which holds control character %U", s, i, joined, r)
+				}
+			}
+		}
+	}
+}
