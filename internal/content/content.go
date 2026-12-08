@@ -4,6 +4,9 @@ package content
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 // The types an Item can have.
@@ -41,4 +44,57 @@ func (i Item) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("unknown content type %q", i.Type)
 	}
 	return json.Marshal(fields)
+}
+
+// Cut returns s itself when its JSON encoding fits budget bytes. Otherwise it returns the start and
+// end of s with a line between them saying how many bytes were left out, and true. The tail gets
+// three times the room of the head.
+func Cut(s string, budget int) (string, bool) {
+	if encodedLen(s) <= budget {
+		return s, false
+	}
+	markerFor := func(n int) string { return fmt.Sprintf("\n[Chorale left out %d bytes here.]\n", n) }
+	widest := strings.Repeat("9", len(strconv.Itoa(len(s))))
+	left, _ := strconv.Atoi(widest)
+	room := budget - 2 - (encodedLen(markerFor(left)) - 2)
+	headRoom := room / 4
+	head := s[:fitting(s, headRoom, false)]
+	tail := s[len(s)-fitting(s, room-headRoom, true):]
+	return head + markerFor(len(s)-len(head)-len(tail)) + tail, true
+}
+
+// fitting returns how many bytes of whole characters, from the start or from the end of s, encode
+// to at most room bytes inside the quotes.
+func fitting(s string, room int, fromEnd bool) int {
+	used, n := 0, 0
+	for n < len(s) {
+		var w int
+		if fromEnd {
+			_, w = utf8.DecodeLastRuneInString(s[:len(s)-n])
+		} else {
+			_, w = utf8.DecodeRuneInString(s[n:])
+		}
+		var char string
+		if fromEnd {
+			char = s[len(s)-n-w : len(s)-n]
+		} else {
+			char = s[n : n+w]
+		}
+		size := encodedLen(char) - 2
+		if used+size > room {
+			break
+		}
+		used += size
+		n += w
+	}
+	return n
+}
+
+// encodedLen is the length of s as the service's JSON encoder writes it, with its quotes.
+func encodedLen(s string) int {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return len(s) + 2
+	}
+	return len(data)
 }
