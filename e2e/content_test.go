@@ -70,3 +70,34 @@ func TestADiffWithoutOldText(t *testing.T) {
 		t.Errorf("the diff's old text is %q, want none", *d.OldText)
 	}
 }
+
+func assertOneText(t *testing.T, call service.Event, want string) {
+	t.Helper()
+	if len(call.Content) != 1 || call.Content[0].Type != content.TypeText || call.Content[0].Text != want {
+		t.Errorf("the %s event's content is %+v, want the text %q", call.Status, call.Content, want)
+	}
+}
+
+func TestContentIsSentWhenItChanges(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "go test ./...", "kind": "execute", "content": [
+			{"type": "content", "content": {"type": "text", "text": "starting"}}
+		]}},
+		{"tool_update": {"id": "call_1", "status": "completed"}},
+		{"tool_update": {"id": "call_1", "content": [
+			{"type": "content", "content": {"type": "text", "text": "all passed"}}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 3 {
+		t.Fatalf("the turn has %d tool call events, want 3: %+v", len(calls), calls)
+	}
+	assertOneText(t, calls[0], "starting")
+	if calls[1].Content != nil {
+		t.Errorf("the status update's content is %+v, want none", calls[1].Content)
+	}
+	assertOneText(t, calls[2], "all passed")
+}
