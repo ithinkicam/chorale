@@ -622,3 +622,27 @@ func TestAFinishedToolCallKeepsItsTitleButNotItsContent(t *testing.T) {
 		})
 	}
 }
+
+func TestAToolCallsDiffIsCutAsItArrives(t *testing.T) {
+	big, err := json.Marshal(strings.Repeat("x", 200000))
+	if err != nil {
+		t.Fatalf("encoding the text: %v", err)
+	}
+	a := startAgent(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Write", "kind": "edit", "content": [
+			{"type": "diff", "path": "/p/a.txt", "newText": `+string(big)+`}
+		]}}
+	]}]}`)
+	c, _ := a.connect(t)
+
+	if _, err := c.Prompt(testContext(t), "go"); err != nil {
+		t.Fatalf("Prompt returned %v, want no error", err)
+	}
+	updates, _ := a.h.seen()
+	if len(updates) != 1 || len(updates[0].Content) != 1 {
+		t.Fatalf("received %+v, want one update with one item", updates)
+	}
+	if d := updates[0].Content[0]; !d.Cut || len(d.NewText) > 65536 {
+		t.Errorf("the diff is cut %v with %d bytes of new text, want cut to at most 65,536", d.Cut, len(d.NewText))
+	}
+}
