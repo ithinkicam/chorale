@@ -252,3 +252,27 @@ func TestALongOutputIsCutInTheMiddle(t *testing.T) {
 		t.Errorf("the text has %d marker lines, want 1", markers)
 	}
 }
+
+func TestEscapedCharactersCountAtTheirEncodedSize(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Odd output", "kind": "execute", "content": [
+			{"type": "content", "content": {"type": "text", "text": `+scriptString(t, strings.Repeat("<", 200000))+`}},
+			{"type": "content", "content": {"type": "text", "text": `+scriptString(t, strings.Repeat(" ", 200000))+`}}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 || len(calls[0].Content) != 2 {
+		t.Fatalf("the turn's tool calls are %+v, want one with two texts", calls)
+	}
+	for i, item := range calls[0].Content {
+		if !item.Cut {
+			t.Errorf("text %d was not cut", i+1)
+		}
+		if size := len(scriptString(t, item.Text)); size > 65536 {
+			t.Errorf("text %d encodes to %d bytes, want at most 65,536", i+1, size)
+		}
+	}
+}
