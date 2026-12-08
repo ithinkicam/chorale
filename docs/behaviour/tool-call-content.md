@@ -22,7 +22,7 @@ The service passes on what each tool call changed or printed, so the screen can 
 - **Escape sequences in a permission request are stripped.** The same goes for titles, content and option names. Identifiers pass through unchanged.
 - **The subscription says where the replay ends.** Subscribing returns the number of the session's last event, so the screen knows when it has caught up.
 - **The replay's end while events stream.** That number arrives before any event, even while Claude is still replying.
+- **A past session's replay ends at its last event.** A stopped session's replay ends at its final event.
 
 ## Not built yet
 
-- **A past session's replay ends at its last event.** A stopped session's replay ends at its final event.

@@ -3,9 +3,11 @@ package e2e
 import (
 	"encoding/json"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/ithinkicam/chorale/internal/api"
+	"github.com/ithinkicam/chorale/internal/service"
 )
 
 type subscription struct {
@@ -72,4 +74,33 @@ func TestTheReplaysEndWhileEventsStream(t *testing.T) {
 			t.Fatalf("received event %d, want %d", frame.Params.Seq, want)
 		}
 	}
+}
+
+func TestAPastSessionsReplayEndsAtItsLastEvent(t *testing.T) {
+	env := newServiceEnv(t)
+	env.Script = `{"prompts": [{"steps": [{"reply": "a"}, {"reply": "b"}, {"reply": "c"}]}]}`
+	folder := projectFolder(t)
+	env.TrustFolders(t, folder)
+	r := env.StartService(t)
+	c := env.Connect(t)
+	id, _ := startAndWait(t, c, folder, service.StateReady)
+	mustPrompt(t, c, id, "go")
+	eventsUntilReady(t, c)
+	waitForLastSeq(t, c, id, 9)
+	if err := r.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatalf("sending SIGTERM: %v", err)
+	}
+	r.Wait(t)
+
+	env.StartService(t)
+	again := env.Connect(t)
+	if got := sessionState(t, again, id); got != service.StateStopped || lastSeq(t, again, id) != 10 {
+		t.Fatalf("the session is %q with %d events, want stopped with 10", got, lastSeq(t, again, id))
+	}
+	result := subscribeFrom(t, again, id, 0)
+
+	if result.LastSeq != 10 {
+		t.Errorf("the result's lastSeq is %d, want 10", result.LastSeq)
+	}
+	assertSeqs(t, again, 1, 10)
 }
