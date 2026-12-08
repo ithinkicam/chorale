@@ -22,6 +22,7 @@ type fakeBackend struct {
 	err       error
 	sessions  []service.SessionInfo
 	approvals []service.Approval
+	lastSeq   int64
 }
 
 func (f *fakeBackend) record(method string, args ...any) error {
@@ -50,11 +51,13 @@ func (f *fakeBackend) Prompt(session, text string) error { return f.record("Prom
 func (f *fakeBackend) Cancel(session string) error       { return f.record("Cancel", session) }
 func (f *fakeBackend) Stop(session string) error         { return f.record("Stop", session) }
 
-func (f *fakeBackend) Subscribe(o *service.Outbox, session string, after int64, response []byte) error {
+func (f *fakeBackend) Subscribe(o *service.Outbox, session string, after int64, respond func(lastSeq int64) []byte) error {
 	if err := f.record("Subscribe", session, after); err != nil {
 		return err
 	}
-	o.PushResponse(response)
+	if response := respond(f.lastSeq); response != nil {
+		o.PushResponse(response)
+	}
 	return nil
 }
 
@@ -129,13 +132,13 @@ func TestSubscribingRequiresAfter(t *testing.T) {
 }
 
 func TestSubscribingAfterZeroIsAccepted(t *testing.T) {
-	b := &fakeBackend{}
+	b := &fakeBackend{lastSeq: 4}
 	r := handle(t, b, `{"jsonrpc":"2.0","id":1,"method":"session.subscribe","params":{"session":"s-1","after":0}}`)
 	if r.Error != nil {
 		t.Fatalf("the response is error %+v, want a result", *r.Error)
 	}
-	if string(r.Result) != "{}" || string(r.ID) != "1" {
-		t.Errorf("the response is id %s with result %s, want id 1 with {}", r.ID, r.Result)
+	if string(r.Result) != `{"lastSeq":4}` || string(r.ID) != "1" {
+		t.Errorf("the response is id %s with result %s, want id 1 with lastSeq 4", r.ID, r.Result)
 	}
 	got := b.recorded()
 	if len(got) != 1 || got[0].method != "Subscribe" || got[0].args[0] != "s-1" || got[0].args[1] != int64(0) {

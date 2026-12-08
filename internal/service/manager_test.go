@@ -175,7 +175,7 @@ func TestAPastSessionsEventsAreReadWhenAClientSubscribes(t *testing.T) {
 
 	o := NewOutbox()
 	t.Cleanup(o.Close)
-	if err := m.Subscribe(o, "s-past", 0, nil); err != nil {
+	if err := m.Subscribe(o, "s-past", 0, func(int64) []byte { return nil }); err != nil {
 		t.Fatalf("Subscribe returned %v, want no error", err)
 	}
 
@@ -206,7 +206,7 @@ func TestSubscribingToAPastSessionWithADamagedLineIsAnError(t *testing.T) {
 
 	o := NewOutbox()
 	t.Cleanup(o.Close)
-	err := m.Subscribe(o, "s-past", 0, nil)
+	err := m.Subscribe(o, "s-past", 0, func(int64) []byte { return nil })
 
 	if err == nil || !strings.Contains(err.Error(), "transcript") {
 		t.Errorf("Subscribe returned %v, want an error saying the transcript couldn't be read", err)
@@ -253,7 +253,7 @@ func TestSubscribingToAPastSessionHoldsNothingAfterItsReplay(t *testing.T) {
 	heap := heapInUse()
 
 	for range 20 {
-		if err := m.Subscribe(o, "s-past", 0, nil); err != nil {
+		if err := m.Subscribe(o, "s-past", 0, func(int64) []byte { return nil }); err != nil {
 			t.Fatalf("Subscribe returned %v, want no error", err)
 		}
 		for range replies + 2 {

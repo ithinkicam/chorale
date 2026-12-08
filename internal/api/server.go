@@ -40,16 +40,12 @@ type Backend interface {
 	Prompt(session, text string) error
 	Cancel(session string) error
 	Stop(session string) error
-	Subscribe(o *service.Outbox, session string, after int64, response []byte) error
+	// Subscribe queues the response respond builds from the number of the last event of the
+	// replay, then the replay, then each new event.
+	Subscribe(o *service.Outbox, session string, after int64, respond func(lastSeq int64) []byte) error
 	Unsubscribe(o *service.Outbox, session string, response []byte) error
 	Approvals() []service.Approval
 	Answer(request, option string) error
-}
-
-// Subscriber is a Backend that tells a subscription the number of the last event of its replay.
-// The server uses it for session.subscribe when the backend has it.
-type Subscriber interface {
-	SubscribeFrom(o *service.Outbox, session string, after int64, respond func(lastSeq int64) []byte) error
 }
 
 // Options configure a Server.
@@ -303,15 +299,12 @@ func (s *Server) call(ctx context.Context, o *service.Outbox, method string, raw
 		if err != nil {
 			return nil, err
 		}
-		if sb, ok := s.backend.(Subscriber); ok {
-			return nil, sb.SubscribeFrom(o, session, after, func(lastSeq int64) []byte {
-				if notification {
-					return nil
-				}
-				return resultFrame(id, map[string]int64{"lastSeq": lastSeq})
-			})
-		}
-		return nil, s.backend.Subscribe(o, session, after, s.queuedResponse(id, notification))
+		return nil, s.backend.Subscribe(o, session, after, func(lastSeq int64) []byte {
+			if notification {
+				return nil
+			}
+			return resultFrame(id, map[string]int64{"lastSeq": lastSeq})
+		})
 	case "session.unsubscribe":
 		session, err := p.str("session")
 		if err != nil {
