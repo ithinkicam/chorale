@@ -543,13 +543,13 @@ func (h *handler) Update(u acpclient.Update) {
 	case acpclient.KindThought:
 		h.session.Report(Event{Kind: KindThought, Text: u.Text})
 	case acpclient.KindToolCall:
-		h.session.Report(Event{
+		h.session.ReportToolCall(Event{
 			Kind:     KindToolCall,
 			ToolCall: u.ToolCall.ID,
 			Title:    u.ToolCall.Title,
 			ToolKind: u.ToolCall.Kind,
 			Status:   u.ToolCall.Status,
-		})
+		}, u.Content, u.ContentChanged)
 	case acpclient.KindPlan:
 		entries := make([]PlanEntry, 0, len(u.Plan))
 		for _, e := range u.Plan {

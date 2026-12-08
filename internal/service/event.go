@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/ithinkicam/chorale/internal/content"
 )
 
 // State is what a session is doing, in the words clients show.
@@ -63,6 +65,8 @@ type Event struct {
 	ToolKind string `json:"toolKind,omitempty"`
 	Status   string `json:"status,omitempty"`
 
+	Content []content.Item `json:"content,omitempty"`
+
 	Entries []PlanEntry `json:"entries,omitempty"`
 
 	Request string   `json:"request,omitempty"`
@@ -110,6 +114,9 @@ func (e Event) MarshalJSON() ([]byte, error) {
 		fields["title"] = e.Title
 		fields["toolKind"] = e.ToolKind
 		fields["status"] = e.Status
+		if e.Content != nil {
+			fields["content"] = e.Content
+		}
 	case KindPlan:
 		entries := e.Entries
 		if entries == nil {

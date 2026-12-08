@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 
 	acp "github.com/coder/acp-go-sdk"
+
+	"github.com/ithinkicam/chorale/internal/content"
 )
 
 const (
@@ -43,11 +45,15 @@ var statuses = map[string]string{
 }
 
 // Update is one thing the agent reported during a turn. Kind says which of the other fields apply.
+// For a tool call, Content is its content as last reported, and ContentChanged says this update
+// replaced it.
 type Update struct {
-	Kind     string
-	Text     string
-	ToolCall ToolCall
-	Plan     []PlanEntry
+	Kind           string
+	Text           string
+	ToolCall       ToolCall
+	Content        []content.Item
+	ContentChanged bool
+	Plan           []PlanEntry
 }
 
 // ToolCall is the whole of a tool call as last reported, with its status in words.
@@ -137,7 +143,7 @@ func (t *sendTracker) Write(p []byte) (int, error) {
 // session's updates.
 func Connect(ctx context.Context, w io.Writer, r io.Reader, h Handler, folder string) (*Client, Info, error) {
 	out := &sendTracker{w: w}
-	conn := acp.NewClientSideConnection(&peer{h: h, toolCalls: make(map[acp.ToolCallId]ToolCall)}, out, r)
+	conn := acp.NewClientSideConnection(&peer{h: h, toolCalls: make(map[acp.ToolCallId]trackedCall)}, out, r)
 
 	init, err := conn.Initialize(ctx, acp.InitializeRequest{
 		ProtocolVersion:    acp.ProtocolVersionNumber,
@@ -210,11 +216,16 @@ func asRemote(err error) *RemoteError {
 	return &RemoteError{Code: re.Code, Message: re.Message}
 }
 
+type trackedCall struct {
+	ToolCall
+	content []content.Item
+}
+
 type peer struct {
 	h Handler
 
 	mu        sync.Mutex
-	toolCalls map[acp.ToolCallId]ToolCall
+	toolCalls map[acp.ToolCallId]trackedCall
 }
 
 var _ acp.Client = (*peer)(nil)
@@ -227,9 +238,11 @@ func (p *peer) SessionUpdate(_ context.Context, n acp.SessionNotification) error
 	case u.AgentThoughtChunk != nil && u.AgentThoughtChunk.Content.Text != nil:
 		p.h.Update(Update{Kind: KindThought, Text: u.AgentThoughtChunk.Content.Text.Text})
 	case u.ToolCall != nil:
-		p.h.Update(Update{Kind: KindToolCall, ToolCall: p.startToolCall(u.ToolCall)})
+		call := p.startToolCall(u.ToolCall)
+		p.h.Update(Update{Kind: KindToolCall, ToolCall: call.ToolCall, Content: call.content, ContentChanged: true})
 	case u.ToolCallUpdate != nil:
-		p.h.Update(Update{Kind: KindToolCall, ToolCall: p.updateToolCall(u.ToolCallUpdate)})
+		call, changed := p.updateToolCall(u.ToolCallUpdate)
+		p.h.Update(Update{Kind: KindToolCall, ToolCall: call.ToolCall, Content: call.content, ContentChanged: changed})
 	case u.Plan != nil:
 		entries := make([]PlanEntry, 0, len(u.Plan.Entries))
 		for _, e := range u.Plan.Entries {
@@ -242,12 +255,15 @@ func (p *peer) SessionUpdate(_ context.Context, n acp.SessionNotification) error
 	return nil
 }
 
-func (p *peer) startToolCall(tc *acp.SessionUpdateToolCall) ToolCall {
-	call := ToolCall{
-		ID:     string(tc.ToolCallId),
-		Title:  tc.Title,
-		Kind:   string(tc.Kind),
-		Status: inWords(string(tc.Status)),
+func (p *peer) startToolCall(tc *acp.SessionUpdateToolCall) trackedCall {
+	call := trackedCall{
+		ToolCall: ToolCall{
+			ID:     string(tc.ToolCallId),
+			Title:  tc.Title,
+			Kind:   string(tc.Kind),
+			Status: inWords(string(tc.Status)),
+		},
+		content: contentItems(tc.Content),
 	}
 	if call.Kind == "" {
 		call.Kind = string(acp.ToolKindOther)
@@ -261,12 +277,15 @@ func (p *peer) startToolCall(tc *acp.SessionUpdateToolCall) ToolCall {
 	return call
 }
 
-func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) ToolCall {
+func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) (call trackedCall, contentChanged bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	call, ok := p.toolCalls[tu.ToolCallId]
 	if !ok {
-		call = ToolCall{ID: string(tu.ToolCallId), Kind: string(acp.ToolKindOther), Status: statuses["pending"]}
+		call = trackedCall{ToolCall: ToolCall{ID: string(tu.ToolCallId), Kind: string(acp.ToolKindOther), Status: statuses["pending"]}}
+	}
+	if items, ok := tu.Content.Value(); ok {
+		call.content, contentChanged = contentItems(items), true
 	}
 	if title, ok := tu.Title.Value(); ok {
 		call.Title = title
@@ -278,7 +297,7 @@ func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) ToolCall {
 		call.Status = inWords(string(status))
 	}
 	p.toolCalls[tu.ToolCallId] = call
-	return call
+	return call, contentChanged
 }
 
 func (p *peer) RequestPermission(ctx context.Context, r acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
@@ -328,6 +347,38 @@ func (p *peer) ReleaseTerminal(context.Context, acp.ReleaseTerminalRequest) (acp
 
 func (p *peer) WaitForTerminalExit(context.Context, acp.WaitForTerminalExitRequest) (acp.WaitForTerminalExitResponse, error) {
 	return acp.WaitForTerminalExitResponse{}, acp.NewMethodNotFound("terminal/wait_for_exit")
+}
+
+func contentItems(in []acp.ToolCallContent) []content.Item {
+	items := make([]content.Item, 0, len(in))
+	for _, c := range in {
+		switch {
+		case c.Diff != nil:
+			items = append(items, content.Item{Type: content.TypeDiff, Path: c.Diff.Path, OldText: c.Diff.OldText, NewText: c.Diff.NewText})
+		case c.Content != nil && c.Content.Content.Text != nil:
+			items = append(items, content.Item{Type: content.TypeText, Text: c.Content.Content.Text.Text})
+		case c.Content != nil:
+			items = append(items, content.Item{Type: content.TypeOther, ContentType: blockType(c.Content.Content)})
+		case c.Terminal != nil:
+			items = append(items, content.Item{Type: content.TypeOther, ContentType: "terminal"})
+		case c.Session != nil:
+			items = append(items, content.Item{Type: content.TypeOther, ContentType: "session"})
+		}
+	}
+	return items
+}
+
+func blockType(b acp.ContentBlock) string {
+	switch {
+	case b.Image != nil:
+		return "image"
+	case b.Audio != nil:
+		return "audio"
+	case b.ResourceLink != nil:
+		return "resource_link"
+	default:
+		return "resource"
+	}
 }
 
 func inWords(status string) string {

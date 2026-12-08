@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+
+	"github.com/ithinkicam/chorale/internal/content"
 )
 
 // TurnOutcome is how a prompt sent to the adapter ended. Reason is in words. Lost means the
@@ -75,6 +77,8 @@ type Session struct {
 	turn int
 	// failing is the message Fail gives.
 	failing string
+	// recordedCalls holds the tool calls with an event already recorded.
+	recordedCalls map[string]bool
 }
 
 func newSession(id, folder string, events eventSink, deps sessionDeps) *Session {
@@ -177,10 +181,36 @@ func (s *Session) Prompt(text string) error {
 func (s *Session) Report(e Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stopping || (s.state != StateWorking && s.state != StateWaitingForApproval) {
+	if !s.inTurn() {
 		return
 	}
 	s.append(e)
+}
+
+// ReportToolCall records a tool call the adapter reported during a turn, with its current content.
+// The first event recorded for a tool call carries its content, and a later one only when changed
+// says the adapter replaced it. It does nothing outside a turn.
+func (s *Session) ReportToolCall(e Event, current []content.Item, changed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.inTurn() {
+		return
+	}
+	if s.recordedCalls == nil {
+		s.recordedCalls = make(map[string]bool)
+	}
+	if changed || !s.recordedCalls[e.ToolCall] {
+		e.Content = current
+		if e.Content == nil {
+			e.Content = []content.Item{}
+		}
+	}
+	s.recordedCalls[e.ToolCall] = true
+	s.append(e)
+}
+
+func (s *Session) inTurn() bool {
+	return !s.stopping && (s.state == StateWorking || s.state == StateWaitingForApproval)
 }
 
 func (s *Session) endTurn(o TurnOutcome) {

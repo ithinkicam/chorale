@@ -1,0 +1,50 @@
+package e2e
+
+import (
+	"testing"
+
+	"github.com/ithinkicam/chorale/internal/api"
+	"github.com/ithinkicam/chorale/internal/content"
+	"github.com/ithinkicam/chorale/internal/service"
+)
+
+func toolCallsOfATurn(t *testing.T, c *api.Client) []service.Event {
+	t.Helper()
+	var calls []service.Event
+	for _, e := range eventsUntilReady(t, c) {
+		if e.Kind == service.KindToolCall {
+			calls = append(calls, e)
+		}
+	}
+	return calls
+}
+
+func TestADiffATextAndAnImage(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Edit notes.txt", "kind": "edit", "content": [
+			{"type": "diff", "path": "/p/notes.txt", "oldText": "a\n", "newText": "b\n"},
+			{"type": "content", "content": {"type": "text", "text": "Done"}},
+			{"type": "content", "content": {"type": "image", "data": "aGk=", "mimeType": "image/png"}}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 {
+		t.Fatalf("the turn has %d tool call events, want 1: %+v", len(calls), calls)
+	}
+	got := calls[0].Content
+	if len(got) != 3 {
+		t.Fatalf("the tool call's content is %+v, want a diff, a text and an image", got)
+	}
+	if d := got[0]; d.Type != content.TypeDiff || d.Path != "/p/notes.txt" || d.OldText == nil || *d.OldText != "a\n" || d.NewText != "b\n" {
+		t.Errorf("the first item is %+v, want the diff of /p/notes.txt from a to b", d)
+	}
+	if x := got[1]; x.Type != content.TypeText || x.Text != "Done" {
+		t.Errorf("the second item is %+v, want the text Done", x)
+	}
+	if o := got[2]; o.Type != content.TypeOther || o.ContentType != "image" {
+		t.Errorf("the third item is %+v, want an other item of type image", o)
+	}
+}

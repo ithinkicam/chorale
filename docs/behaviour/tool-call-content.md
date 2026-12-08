@@ -4,9 +4,10 @@ The service passes on what each tool call changed or printed, so the screen can 
 
 ## Built
 
+- **A diff, a text and an image.** A tool call's content arrives as items, in order: a diff with its path, old text and new text, then a text, then an "other" item that names what it was, such as an image.
+
 ## Not built yet
 
-- **A diff, a text and an image.** A tool call's content arrives as items, in order: a diff with its path, old text and new text, then a text, then an "other" item that names what it was, such as an image.
 - **A diff without old text.** When the agent gives no old text, the diff item has none, and that means only that none was given.
 - **Content is sent when it changes.** The first event for a tool call carries its content. An update that only changes the status carries none, and an update that replaces the content carries the new content.
 - **A tool call reported without content.** Its first event has an empty content list.

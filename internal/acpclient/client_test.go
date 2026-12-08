@@ -540,3 +540,50 @@ func TestAPromptThatCantBeSentIsNotARemoteError(t *testing.T) {
 		t.Errorf("Prompt returned the RemoteError %v, want a transport error", err)
 	}
 }
+
+func TestToolCallContentIsReportedWithWhetherItChanged(t *testing.T) {
+	a := startAgent(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Mixed", "content": [
+			{"type": "diff", "path": "/p/a.txt", "newText": "new"},
+			{"type": "content", "content": {"type": "text", "text": "hello"}},
+			{"type": "content", "content": {"type": "image", "data": "aGk=", "mimeType": "image/png"}},
+			{"type": "content", "content": {"type": "audio", "data": "aGk=", "mimeType": "audio/wav"}},
+			{"type": "content", "content": {"type": "resource_link", "name": "n", "uri": "file:///n"}},
+			{"type": "content", "content": {"type": "resource", "resource": {"uri": "file:///r", "text": "r"}}},
+			{"type": "terminal", "terminalId": "t1"},
+			{"type": "session", "sessionId": "s2"}
+		]}},
+		{"tool_update": {"id": "call_1", "status": "in_progress"}},
+		{"tool_update": {"id": "call_1", "content": []}},
+		{"tool_update": {"id": "call_1", "content": [{"type": "content", "content": {"type": "text", "text": "later"}}]}}
+	]}]}`)
+	c, _ := a.connect(t)
+
+	if _, err := c.Prompt(testContext(t), "go"); err != nil {
+		t.Fatalf("Prompt returned %v, want no error", err)
+	}
+	updates, _ := a.h.seen()
+	if len(updates) != 4 {
+		t.Fatalf("received %d updates, want 4: %+v", len(updates), updates)
+	}
+	types := func(u acpclient.Update) []string {
+		var got []string
+		for _, item := range u.Content {
+			got = append(got, item.Type+" "+item.ContentType)
+		}
+		return got
+	}
+	want := []string{"diff ", "text ", "other image", "other audio", "other resource_link", "other resource", "other terminal", "other session"}
+	if got := types(updates[0]); !slices.Equal(got, want) || !updates[0].ContentChanged {
+		t.Errorf("the tool call's content is %q, changed %v, want %q, changed", got, updates[0].ContentChanged, want)
+	}
+	if got := types(updates[1]); !slices.Equal(got, want) || updates[1].ContentChanged {
+		t.Errorf("a status update's content is %q, changed %v, want the same %q, unchanged", got, updates[1].ContentChanged, want)
+	}
+	if got := types(updates[2]); len(got) != 0 || !updates[2].ContentChanged {
+		t.Errorf("an update with an empty list has content %q, changed %v, want none, changed", got, updates[2].ContentChanged)
+	}
+	if got := types(updates[3]); !slices.Equal(got, []string{"text "}) || !updates[3].ContentChanged || updates[3].Content[0].Text != "later" {
+		t.Errorf("an update with a text has content %q, changed %v, want the text later, changed", got, updates[3].ContentChanged)
+	}
+}
