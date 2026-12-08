@@ -15,10 +15,10 @@ The service passes on what each tool call changed or printed, so the screen can 
 - **A long output is cut in the middle.** Each text is at most 64 KiB once encoded. The start and end are kept, with a line saying how many bytes were left out.
 - **Escaped characters count at their encoded size.** The limit is measured on the JSON the client receives.
 - **Too many items.** An event keeps its first 16 items, and says how many it left out.
+- **A long title is cut.** The event says its title was cut, and the list of waiting approvals shows the same title.
 
 ## Not built yet
 
-- **A long title is cut.** The event says its title was cut, and the list of waiting approvals shows the same title.
 - **The largest event fits.** Even a worst-case event comes to at most 4 MiB.
 - **A long tool call identifier.** An identifier over 256 bytes is replaced by "chorale-" and a short hash, the same everywhere it appears.
 - **Escape sequences in a reply are stripped.** Escape codes and control characters are removed from replies. New lines and tabs stay.

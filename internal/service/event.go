@@ -64,6 +64,7 @@ type Event struct {
 	Title    string `json:"title,omitempty"`
 	ToolKind string `json:"toolKind,omitempty"`
 	Status   string `json:"status,omitempty"`
+	TitleCut bool   `json:"titleCut,omitempty"`
 
 	Content        []content.Item `json:"content,omitempty"`
 	ContentLeftOut int            `json:"contentLeftOut,omitempty"`
@@ -113,6 +114,9 @@ func (e Event) MarshalJSON() ([]byte, error) {
 	case KindToolCall:
 		fields["toolCall"] = e.ToolCall
 		fields["title"] = e.Title
+		if e.TitleCut {
+			fields["titleCut"] = true
+		}
 		fields["toolKind"] = e.ToolKind
 		fields["status"] = e.Status
 		if e.Content != nil {
@@ -131,6 +135,9 @@ func (e Event) MarshalJSON() ([]byte, error) {
 		fields["request"] = e.Request
 		fields["toolCall"] = e.ToolCall
 		fields["title"] = e.Title
+		if e.TitleCut {
+			fields["titleCut"] = true
+		}
 		fields["content"] = e.Content
 		fields["options"] = e.Options
 	case KindPermissionAnswered:

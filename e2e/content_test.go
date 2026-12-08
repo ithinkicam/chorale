@@ -305,3 +305,45 @@ func TestTooManyItems(t *testing.T) {
 		t.Errorf("contentLeftOut is %d, want 4", left)
 	}
 }
+
+func TestALongTitleIsCut(t *testing.T) {
+	title := strings.Repeat("&", 100000)
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "call_1", "title": `+scriptString(t, title)+`, "kind": "execute",
+			"options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+	request := waitForKind(t, c, service.KindPermissionRequest)
+	waiting := approvals(t, c)
+
+	if !request.TitleCut {
+		t.Error("the request's titleCut is false, want true")
+	}
+	if size := len(scriptString(t, request.Title)); size > 65536 {
+		t.Errorf("the request's title encodes to %d bytes, want at most 65,536", size)
+	}
+	if len(waiting) != 1 || waiting[0].Title != request.Title {
+		t.Errorf("approvals.list holds %d requests, the first titled %.20q, want the request's own title", len(waiting), firstTitle(waiting))
+	}
+}
+
+func firstTitle(a []service.Approval) string {
+	if len(a) == 0 {
+		return ""
+	}
+	return a[0].Title
+}
+
+func TestALongToolCallTitleIsCutToo(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": `+scriptString(t, strings.Repeat("&", 100000))+`, "kind": "execute"}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 || !calls[0].TitleCut || len(scriptString(t, calls[0].Title)) > 65536 {
+		t.Errorf("the tool call events are %d, the first with titleCut %v and a title of %d bytes, want one cut to at most 65,536", len(calls), calls[0].TitleCut, len(calls[0].Title))
+	}
+}

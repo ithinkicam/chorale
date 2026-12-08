@@ -197,6 +197,7 @@ func (s *Session) ReportToolCall(e Event, current []content.Item, changed bool) 
 	if !s.inTurn() {
 		return
 	}
+	e.Title, e.TitleCut = content.Cut(e.Title, content.TextBudget)
 	if s.recordedCalls == nil {
 		s.recordedCalls = make(map[string]bool)
 	}
@@ -292,11 +293,12 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		return "", true
 	}
 	s.nextRequest++
+	title, titleCut := content.Cut(in.Title, content.TextBudget)
 	p := &pendingRequest{
 		approval: Approval{
 			Session: s.id,
 			Request: fmt.Sprintf("%s-r%d", s.id, s.nextRequest),
-			Title:   in.Title,
+			Title:   title,
 			Options: slices.Clone(in.Options),
 		},
 		reply: make(chan answer, 1),
@@ -305,7 +307,8 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		Kind:     KindPermissionRequest,
 		Request:  p.approval.Request,
 		ToolCall: in.ToolCall,
-		Title:    in.Title,
+		Title:    title,
+		TitleCut: titleCut,
 		Content:  in.Content,
 		Options:  p.approval.Options,
 	})
