@@ -48,3 +48,25 @@ func TestADiffATextAndAnImage(t *testing.T) {
 		t.Errorf("the third item is %+v, want an other item of type image", o)
 	}
 }
+
+func TestADiffWithoutOldText(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Write notes.txt", "kind": "edit", "content": [
+			{"type": "diff", "path": "/p/notes.txt", "newText": "hello\n"}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 || len(calls[0].Content) != 1 {
+		t.Fatalf("the turn's tool calls are %+v, want one with one content item", calls)
+	}
+	d := calls[0].Content[0]
+	if d.Type != content.TypeDiff || d.Path != "/p/notes.txt" || d.NewText != "hello\n" {
+		t.Errorf("the item is %+v, want the diff of /p/notes.txt to hello", d)
+	}
+	if d.OldText != nil {
+		t.Errorf("the diff's old text is %q, want none", *d.OldText)
+	}
+}
