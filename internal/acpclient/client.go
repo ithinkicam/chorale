@@ -276,7 +276,7 @@ func (p *peer) startToolCall(tc *acp.SessionUpdateToolCall) trackedCall {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.toolCalls[tc.ToolCallId] = call
+	p.toolCalls[tc.ToolCallId] = kept(call)
 	return call
 }
 
@@ -299,8 +299,17 @@ func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) (call trackedCall, 
 	if status, ok := tu.Status.Value(); ok {
 		call.Status = inWords(string(status))
 	}
-	p.toolCalls[tu.ToolCallId] = call
+	p.toolCalls[tu.ToolCallId] = kept(call)
 	return call, contentChanged
+}
+
+// kept is what is remembered of a tool call. A finished one keeps its title, kind and status
+// for a late update, and drops its content.
+func kept(call trackedCall) trackedCall {
+	if call.Status == statuses["completed"] || call.Status == statuses["failed"] {
+		call.content = nil
+	}
+	return call
 }
 
 func (p *peer) currentContent(id acp.ToolCallId) []content.Item {

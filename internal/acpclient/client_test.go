@@ -587,3 +587,38 @@ func TestToolCallContentIsReportedWithWhetherItChanged(t *testing.T) {
 		t.Errorf("an update with a text has content %q, changed %v, want the text later, changed", got, updates[3].ContentChanged)
 	}
 }
+
+func TestAFinishedToolCallKeepsItsTitleButNotItsContent(t *testing.T) {
+	for _, status := range []string{"completed", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			a := startAgent(t, `{"prompts": [{"steps": [
+				{"tool_call": {"id": "call_1", "title": "Read go.mod", "kind": "read", "content": [
+					{"type": "content", "content": {"type": "text", "text": "module chorale"}}
+				]}},
+				{"tool_update": {"id": "call_1", "status": "`+status+`"}},
+				{"tool_update": {"id": "call_1", "content": [{"type": "content", "content": {"type": "text", "text": "late"}}]}},
+				{"permission": {"tool_call": "call_1", "title": "Read go.mod", "options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}}
+			]}]}`)
+			a.h.requests = make(chan acpclient.Permission, 1)
+			a.h.answer = func(acpclient.Permission) (string, bool) { return "allow", false }
+			c, _ := a.connect(t)
+
+			if _, err := c.Prompt(testContext(t), "go"); err != nil {
+				t.Fatalf("Prompt returned %v, want no error", err)
+			}
+			updates, _ := a.h.seen()
+			if len(updates) != 3 {
+				t.Fatalf("received %d updates, want 3: %+v", len(updates), updates)
+			}
+			if u := updates[1]; len(u.Content) != 1 || u.Content[0].Text != "module chorale" || u.ContentChanged || u.ToolCall.Title != "Read go.mod" {
+				t.Errorf("the update that finished the tool call is %+v, want its content and title still carried", u)
+			}
+			if u := updates[2]; len(u.Content) != 1 || u.Content[0].Text != "late" || !u.ContentChanged || u.ToolCall.Title != "Read go.mod" || u.ToolCall.Kind != "read" {
+				t.Errorf("the update after it is %+v, want the new content with the title and kind kept", u)
+			}
+			if p := <-a.h.requests; len(p.Content) != 0 {
+				t.Errorf("a request for the finished tool call carries %+v, want no content", p.Content)
+			}
+		})
+	}
+}
