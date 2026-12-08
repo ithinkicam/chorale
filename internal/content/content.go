@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -147,4 +148,36 @@ func Diff(path string, oldText *string, newText string) Item {
 	d.NewText, newCut = Cut(newText, TextBudget)
 	d.Cut = pathCut || oldCut || newCut
 	return d
+}
+
+// Strip removes every escape sequence from s whole, from its ESC or C1 introducer to its end as
+// the x/ansi parser reads it, and then every other C0 and C1 control character except new line
+// and tab.
+func Strip(s string) string {
+	var out strings.Builder
+	var state byte
+	for rest := sevenBit.Replace(s); rest != ""; {
+		seq, _, n, next := ansi.DecodeSequence(rest, state, nil)
+		state, rest = next, rest[n:]
+		if first, _ := utf8.DecodeRuneInString(seq); first == 0x1b || (first >= 0x80 && first <= 0x9f) {
+			continue
+		}
+		for _, r := range seq {
+			if r == '\n' || r == '\t' || !isControl(r) {
+				out.WriteRune(r)
+			}
+		}
+	}
+	return out.String()
+}
+
+// sevenBit writes the C1 introducers that start or end a sequence as the two characters the
+// parser reads, because it reads C1 controls only as single bytes, and a string holds them as UTF-8.
+var sevenBit = strings.NewReplacer(
+	"\u0090", "\x1bP", "\u0098", "\x1bX", "\u009b", "\x1b[", "\u009c", "\x1b\\",
+	"\u009d", "\x1b]", "\u009e", "\x1b^", "\u009f", "\x1b_",
+)
+
+func isControl(r rune) bool {
+	return r < 0x20 || (r >= 0x7f && r <= 0x9f && r != 0x7f)
 }
