@@ -139,6 +139,7 @@ func (s *Session) Ready(acpSession, adapterVersion string) {
 
 // Fail ends the session with message. It does nothing once the session is stopping or has ended.
 func (s *Session) Fail(message string) {
+	message = content.Strip(message)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state.final() || s.stopping {
@@ -226,7 +227,7 @@ func (s *Session) endTurn(o TurnOutcome) {
 	}
 	end := Event{Kind: KindTurnEnd, Reason: o.Reason}
 	if o.Reason == ReasonError {
-		end.Message = o.Message
+		end.Message = content.Strip(o.Message)
 	}
 	s.append(end)
 	s.setState(Event{State: StateReady})

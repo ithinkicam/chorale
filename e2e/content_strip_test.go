@@ -46,3 +46,61 @@ func TestEscapeSequencesInAPermissionRequestAreStripped(t *testing.T) {
 		t.Errorf("approvals.list holds %+v, want the same cleaned title and options", waiting)
 	}
 }
+
+func TestEscapeSequencesInAToolCallAreStripped(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": `+scriptString(t, "Edit\x1b[2J notes")+`, "kind": "edit", "content": [
+			{"type": "diff", "path": `+scriptString(t, "/p/\x1b]0;x\a")+`, "oldText": `+scriptString(t, "a\x1b[31m\r\n")+`, "newText": `+scriptString(t, "b\x1b[0m")+`},
+			{"type": "content", "content": {"type": "text", "text": `+scriptString(t, "\x1b[2Jdone")+`}}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 || len(calls[0].Content) != 2 {
+		t.Fatalf("the turn's tool calls are %+v, want one with two items", calls)
+	}
+	if calls[0].Title != "Edit notes" {
+		t.Errorf("the title is %q, want Edit notes", calls[0].Title)
+	}
+	d := calls[0].Content[0]
+	if d.Path != "/p/" || d.OldText == nil || *d.OldText != "a\n" || d.NewText != "b" {
+		t.Errorf("the diff is %+v, want the path /p/, old text a with a new line and new text b", d)
+	}
+	if calls[0].Content[1].Text != "done" {
+		t.Errorf("the text is %q, want done", calls[0].Content[1].Text)
+	}
+}
+
+func TestEscapeSequencesInAThoughtAndAPlanAreStripped(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"thought": `+scriptString(t, "think\x1b[2Jing")+`},
+		{"plan": [{"content": `+scriptString(t, "Write\x1b[31m the test")+`, "priority": "high", "status": "pending"}]}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	events := eventsUntilReady(t, c)
+	for _, e := range events {
+		switch e.Kind {
+		case service.KindThought:
+			if e.Text != "thinking" {
+				t.Errorf("the thought is %q, want thinking", e.Text)
+			}
+		case service.KindPlan:
+			if len(e.Entries) != 1 || e.Entries[0].Text != "Write the test" {
+				t.Errorf("the plan is %+v, want one entry, Write the test", e.Entries)
+			}
+		}
+	}
+}
+
+func TestEscapeSequencesInAnErrorMessageAreStripped(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [{"error": {"message": `+scriptString(t, "Usage \x1b]52;c;eA==\alimit")+`}}]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	events := eventsUntilReady(t, c)
+	assertEvents(t, events[len(events)-2:], "turn_end error Usage limit", "state ready")
+}

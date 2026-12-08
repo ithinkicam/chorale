@@ -554,7 +554,7 @@ func (h *handler) Update(u acpclient.Update) {
 	case acpclient.KindPlan:
 		entries := make([]PlanEntry, 0, len(u.Plan))
 		for _, e := range u.Plan {
-			entries = append(entries, PlanEntry{Text: e.Text, Status: e.Status})
+			entries = append(entries, PlanEntry{Text: content.Strip(e.Text), Status: e.Status})
 		}
 		h.session.Report(Event{Kind: KindPlan, Entries: entries})
 	}
