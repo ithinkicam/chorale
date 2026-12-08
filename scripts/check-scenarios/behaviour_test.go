@@ -24,13 +24,10 @@ func TestBehaviourListsAreMatchedToPassingTests(t *testing.T) {
 	}
 }
 
-func TestAMissingBehaviourFolderHasNoBehaviours(t *testing.T) {
-	report, err := CheckBehaviours("testdata/no-such-folder", strings.NewReader(""))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report.Failed() || len(report.Covered) > 0 {
-		t.Errorf("report = %+v, want an empty report", report)
+func TestAMissingBehaviourFolderFails(t *testing.T) {
+	_, err := CheckBehaviours("testdata/no-such-folder", strings.NewReader(""))
+	if err == nil {
+		t.Error("CheckBehaviours on a missing folder returned no error")
 	}
 }
 

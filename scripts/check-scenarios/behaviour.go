@@ -1,9 +1,7 @@
 package main
 
 import (
-	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -55,12 +53,12 @@ func CheckBehaviours(dir string, results ...io.Reader) (Report, error) {
 }
 
 func readBehaviours(dir string) ([]Scenario, error) {
+	if _, err := os.Stat(dir); err != nil {
+		return nil, err
+	}
 	paths, err := filepath.Glob(filepath.Join(dir, "*.md"))
 	if err != nil {
 		return nil, err
-	}
-	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
 	}
 	sort.Strings(paths)
 	var behaviours []Scenario
