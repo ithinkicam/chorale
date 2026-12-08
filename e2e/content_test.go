@@ -101,3 +101,19 @@ func TestContentIsSentWhenItChanges(t *testing.T) {
 	}
 	assertOneText(t, calls[2], "all passed")
 }
+
+func TestAToolCallReportedWithoutContent(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Read go.mod", "kind": "read"}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 {
+		t.Fatalf("the turn has %d tool call events, want 1: %+v", len(calls), calls)
+	}
+	if calls[0].Content == nil || len(calls[0].Content) != 0 {
+		t.Errorf("the tool call's content is %#v, want an empty list", calls[0].Content)
+	}
+}

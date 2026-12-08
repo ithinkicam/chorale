@@ -7,10 +7,10 @@ The service passes on what each tool call changed or printed, so the screen can 
 - **A diff, a text and an image.** A tool call's content arrives as items, in order: a diff with its path, old text and new text, then a text, then an "other" item that names what it was, such as an image.
 - **A diff without old text.** When the agent gives no old text, the diff item has none, and that means only that none was given.
 - **Content is sent when it changes.** The first event for a tool call carries its content. An update that only changes the status carries none, and an update that replaces the content carries the new content.
+- **A tool call reported without content.** Its first event has an empty content list.
 
 ## Not built yet
 
-- **A tool call reported without content.** Its first event has an empty content list.
 - **An update that empties the content.** It carries an empty list, so the client knows the content is now empty.
 - **Content is replayed the same after a restart.** After the service restarts, replaying the session gives the same content in the same events.
 - **A plan to approve.** A permission request carries the plan text, and its options in the order Claude Code gave them, with their identifiers and kinds unchanged.
