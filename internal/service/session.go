@@ -209,6 +209,7 @@ func (s *Session) ReportToolCall(e Event, current []content.Item, changed bool) 
 		e.Content, e.ContentLeftOut = content.Limit(e.Content)
 	}
 	s.recordedCalls[e.ToolCall] = true
+	e.ToolCall = content.BoundID(e.ToolCall)
 	s.append(e)
 }
 
@@ -306,7 +307,7 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 	s.append(Event{
 		Kind:     KindPermissionRequest,
 		Request:  p.approval.Request,
-		ToolCall: in.ToolCall,
+		ToolCall: content.BoundID(in.ToolCall),
 		Title:    title,
 		TitleCut: titleCut,
 		Content:  in.Content,

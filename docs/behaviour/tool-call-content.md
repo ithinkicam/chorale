@@ -16,11 +16,11 @@ The service passes on what each tool call changed or printed, so the screen can 
 - **Escaped characters count at their encoded size.** The limit is measured on the JSON the client receives.
 - **Too many items.** An event keeps its first 16 items, and says how many it left out.
 - **A long title is cut.** The event says its title was cut, and the list of waiting approvals shows the same title.
+- **A long tool call identifier.** An identifier over 256 bytes is replaced by "chorale-" and a short hash, the same everywhere it appears.
 
 ## Not built yet
 
 - **The largest event fits.** Even a worst-case event comes to at most 4 MiB.
-- **A long tool call identifier.** An identifier over 256 bytes is replaced by "chorale-" and a short hash, the same everywhere it appears.
 - **Escape sequences in a reply are stripped.** Escape codes and control characters are removed from replies. New lines and tabs stay.
 - **Escape sequences in a permission request are stripped.** The same goes for titles, content and option names. Identifiers pass through unchanged.
 - **The subscription says where the replay ends.** Subscribing returns the number of the session's last event, so the screen knows when it has caught up.

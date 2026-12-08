@@ -2,6 +2,8 @@
 package content
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -18,6 +20,19 @@ const (
 
 // TextBudget is the most a text, an old or new text of a diff, or a title encodes to.
 const TextBudget = 64 << 10
+
+// MaxIdentifierBytes is the longest tool call identifier passed on unchanged.
+const MaxIdentifierBytes = 256
+
+// BoundID returns id, or when it is longer than MaxIdentifierBytes, "chorale-" and the first 32
+// hexadecimal digits of its SHA-256 digest. The same id always gives the same result.
+func BoundID(id string) string {
+	if len(id) <= MaxIdentifierBytes {
+		return id
+	}
+	sum := sha256.Sum256([]byte(id))
+	return "chorale-" + hex.EncodeToString(sum[:])[:32]
+}
 
 // MaxItems is the most items an event holds.
 const MaxItems = 16
