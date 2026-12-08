@@ -115,12 +115,14 @@ type PlanEntry struct {
 }
 
 // Permission is a permission request the agent sends and, unless NoWait, waits on.
+// Content is sent as the content of the request's tool call, in the form ToolCall.Content has.
 type Permission struct {
-	ToolCall string   `json:"tool_call"`
-	Title    string   `json:"title"`
-	Kind     string   `json:"kind"`
-	Options  []Option `json:"options"`
-	NoWait   bool     `json:"no_wait"`
+	ToolCall string           `json:"tool_call"`
+	Title    string           `json:"title"`
+	Kind     string           `json:"kind"`
+	Options  []Option         `json:"options"`
+	NoWait   bool             `json:"no_wait"`
+	Content  *json.RawMessage `json:"content"`
 }
 
 // Option is one answer a permission request offers.

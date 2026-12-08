@@ -816,3 +816,27 @@ func TestToolCallContentIsSentAsWrittenAndAnEmptyListIsSentEmpty(t *testing.T) {
 		t.Errorf("a tool call with no content member carries %+v, want none", got)
 	}
 }
+
+func TestPermissionContentIsSentWithTheRequestsToolCall(t *testing.T) {
+	h := startAgent(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "call_1", "title": "Approve Plan", "kind": "switch_mode",
+			"content": [{"type": "content", "content": {"type": "text", "text": "1. Write the test"}}],
+			"options": [{"id": "yes", "name": "Yes", "kind": "allow_once"}]}},
+		{"permission": {"tool_call": "call_2", "title": "ls", "options": [{"id": "yes", "name": "Yes", "kind": "allow_once"}]}}
+	]}]}`)
+	session := h.ready(t)
+	done := h.promptAsync(session, "go")
+
+	first := h.peer.nextPermission(t)
+	got, ok := first.params.ToolCall.Content.Value()
+	if !ok || len(got) != 1 || got[0].Content == nil || got[0].Content.Content.Text == nil || got[0].Content.Content.Text.Text != "1. Write the test" {
+		t.Errorf("the first request's content is %+v, want the text 1. Write the test", first.params.ToolCall.Content)
+	}
+	first.answer <- acp.NewRequestPermissionOutcomeSelected("yes")
+	second := h.peer.nextPermission(t)
+	if !second.params.ToolCall.Content.IsUnset() {
+		t.Errorf("the second request's content is %+v, want it left out", second.params.ToolCall.Content)
+	}
+	second.answer <- acp.NewRequestPermissionOutcomeSelected("yes")
+	done.wait(t)
+}

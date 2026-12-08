@@ -208,7 +208,10 @@ func (a *agent) run(ctx context.Context, session acp.SessionId, steps []Step) (a
 				return "", err
 			}
 		case StepPermission:
-			request := permissionRequest(session, step.Permission)
+			request, err := permissionRequest(session, step.Permission)
+			if err != nil {
+				return "", err
+			}
 			if step.Permission.NoWait {
 				go func() { _, _ = a.conn.RequestPermission(send, request) }() // nobody waits on the answer
 				continue
@@ -316,7 +319,7 @@ func toolContent(raw *json.RawMessage) ([]acp.ToolCallContent, error) {
 	return content, nil
 }
 
-func permissionRequest(session acp.SessionId, p *Permission) acp.RequestPermissionRequest {
+func permissionRequest(session acp.SessionId, p *Permission) (acp.RequestPermissionRequest, error) {
 	options := make([]acp.PermissionOption, 0, len(p.Options))
 	for _, o := range p.Options {
 		options = append(options, acp.PermissionOption{
@@ -332,5 +335,12 @@ func permissionRequest(session acp.SessionId, p *Permission) acp.RequestPermissi
 	if p.Kind != "" {
 		toolCall.Kind = acp.PatchSet(acp.ToolKind(p.Kind))
 	}
-	return acp.RequestPermissionRequest{SessionId: session, ToolCall: toolCall, Options: options}
+	content, err := toolContent(p.Content)
+	if err != nil {
+		return acp.RequestPermissionRequest{}, err
+	}
+	if content != nil {
+		toolCall.Content = acp.PatchSet(content)
+	}
+	return acp.RequestPermissionRequest{SessionId: session, ToolCall: toolCall, Options: options}, nil
 }
