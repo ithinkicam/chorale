@@ -1,6 +1,8 @@
 package e2e
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/ithinkicam/chorale/internal/api"
@@ -33,4 +35,41 @@ func TestTheSubscriptionSaysWhereTheReplayEnds(t *testing.T) {
 		t.Errorf("the result's lastSeq is %d, want 6", result.LastSeq)
 	}
 	assertSeqs(t, late, 1, 6)
+}
+
+func TestTheReplaysEndWhileEventsStream(t *testing.T) {
+	steps := make([]string, 0, 600)
+	for range 300 {
+		steps = append(steps, `{"reply": "x"}`, `{"pause": "2ms"}`)
+	}
+	env, c, id := readySession(t, `{"prompts": [{"steps": [`+strings.Join(steps, ",")+`]}]}`)
+	mustPrompt(t, c, id, "go")
+	waitForLastSeq(t, c, id, 200)
+
+	conn := rawConnect(t, env)
+	rawSend(t, conn, `{"jsonrpc":"2.0","id":7,"method":"session.subscribe","params":{"session":"`+id+`","after":0}}`)
+	_, first, err := conn.Read(ctxFor(t))
+	if err != nil {
+		t.Fatalf("reading the first frame: %v", err)
+	}
+	var response struct {
+		ID     *int          `json:"id"`
+		Result *subscription `json:"result"`
+	}
+	if err := json.Unmarshal(first, &response); err != nil || response.ID == nil || response.Result == nil {
+		t.Fatalf("the first frame is %s, want the response to the subscription", first)
+	}
+	last := response.Result.LastSeq
+	if last < 200 {
+		t.Errorf("the result's lastSeq is %d, want at least 200", last)
+	}
+	for want := int64(1); want <= last+5; want++ {
+		frame, err := rawRead(ctxFor(t), conn)
+		if err != nil {
+			t.Fatalf("reading event %d: %v", want, err)
+		}
+		if frame.Params.Seq != want {
+			t.Fatalf("received event %d, want %d", frame.Params.Seq, want)
+		}
+	}
 }
