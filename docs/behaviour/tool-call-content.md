@@ -12,10 +12,10 @@ The service passes on what each tool call changed or printed, so the screen can 
 - **Content is replayed the same after a restart.** After the service restarts, replaying the session gives the same content in the same events.
 - **A plan to approve.** A permission request carries the plan text, and its options in the order Claude Code gave them, with their identifiers and kinds unchanged.
 - **A request without content of its own.** The request carries the tool call's latest content, and no extra tool call event appears.
+- **A long output is cut in the middle.** Each text is at most 64 KiB once encoded. The start and end are kept, with a line saying how many bytes were left out.
 
 ## Not built yet
 
-- **A long output is cut in the middle.** Each text is at most 64 KiB once encoded. The start and end are kept, with a line saying how many bytes were left out.
 - **Escaped characters count at their encoded size.** The limit is measured on the JSON the client receives.
 - **Too many items.** An event keeps its first 16 items, and says how many it left out.
 - **A long title is cut.** The event says its title was cut, and the list of waiting approvals shows the same title.

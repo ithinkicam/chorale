@@ -1,7 +1,10 @@
 package e2e
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ithinkicam/chorale/internal/api"
@@ -197,5 +200,55 @@ func TestARequestWithoutContentOfItsOwn(t *testing.T) {
 		if e.Kind == service.KindToolCall {
 			t.Errorf("a tool call event %+v arrived after the request, want none", e)
 		}
+	}
+}
+
+func scriptString(t *testing.T, s string) string {
+	t.Helper()
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatalf("encoding the script's text: %v", err)
+	}
+	return string(data)
+}
+
+func TestALongOutputIsCutInTheMiddle(t *testing.T) {
+	var out strings.Builder
+	for i := 1; i <= 20000; i++ {
+		if i > 1 {
+			out.WriteByte('\n')
+		}
+		fmt.Fprintf(&out, "line %d", i)
+	}
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "go test ./...", "kind": "execute", "content": [
+			{"type": "content", "content": {"type": "text", "text": `+scriptString(t, out.String())+`}}
+		]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 || len(calls[0].Content) != 1 {
+		t.Fatalf("the turn's tool calls are %d events, want one with one text", len(calls))
+	}
+	item := calls[0].Content[0]
+	if item.Type != content.TypeText || !item.Cut {
+		t.Errorf("the item is type %q, cut %v, want a text that was cut", item.Type, item.Cut)
+	}
+	if size := len(scriptString(t, item.Text)); size > 65536 {
+		t.Errorf("the text encodes to %d bytes, want at most 65,536", size)
+	}
+	if !strings.HasPrefix(item.Text, "line 1\n") || !strings.HasSuffix(item.Text, "line 20000") {
+		t.Errorf("the text starts %.12q and ends %q, want line 1 first and line 20000 last", item.Text, item.Text[max(0, len(item.Text)-12):])
+	}
+	markers := 0
+	for _, line := range strings.Split(item.Text, "\n") {
+		if strings.HasPrefix(line, "[Chorale left out ") && strings.HasSuffix(line, " bytes here.]") {
+			markers++
+		}
+	}
+	if markers != 1 {
+		t.Errorf("the text has %d marker lines, want 1", markers)
 	}
 }

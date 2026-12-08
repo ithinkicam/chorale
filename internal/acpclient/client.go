@@ -383,7 +383,8 @@ func contentItems(in []acp.ToolCallContent) []content.Item {
 		case c.Diff != nil:
 			items = append(items, content.Item{Type: content.TypeDiff, Path: c.Diff.Path, OldText: c.Diff.OldText, NewText: c.Diff.NewText})
 		case c.Content != nil && c.Content.Content.Text != nil:
-			items = append(items, content.Item{Type: content.TypeText, Text: c.Content.Content.Text.Text})
+			text, cut := content.Cut(c.Content.Content.Text.Text, content.TextBudget)
+			items = append(items, content.Item{Type: content.TypeText, Text: text, Cut: cut})
 		case c.Content != nil:
 			items = append(items, content.Item{Type: content.TypeOther, ContentType: blockType(c.Content.Content)})
 		case c.Terminal != nil:

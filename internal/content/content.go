@@ -16,6 +16,9 @@ const (
 	TypeOther = "other"
 )
 
+// TextBudget is the most a text, an old or new text of a diff, or a title encodes to.
+const TextBudget = 64 << 10
+
 // Item is one piece of a tool call's content. Type says which of the other fields apply.
 type Item struct {
 	Type        string  `json:"type"`
@@ -24,6 +27,7 @@ type Item struct {
 	NewText     string  `json:"newText,omitempty"`
 	Text        string  `json:"text,omitempty"`
 	ContentType string  `json:"contentType,omitempty"`
+	Cut         bool    `json:"cut,omitempty"`
 }
 
 // MarshalJSON writes the fields an item of its type has, and no others.
@@ -42,6 +46,9 @@ func (i Item) MarshalJSON() ([]byte, error) {
 		fields["contentType"] = i.ContentType
 	default:
 		return nil, fmt.Errorf("unknown content type %q", i.Type)
+	}
+	if i.Cut {
+		fields["cut"] = true
 	}
 	return json.Marshal(fields)
 }
