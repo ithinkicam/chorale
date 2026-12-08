@@ -560,7 +560,7 @@ func (h *handler) Update(u acpclient.Update) {
 }
 
 func (h *handler) RequestPermission(ctx context.Context, p acpclient.Permission) (string, bool) {
-	in := PermissionInput{ToolCall: p.ToolCall, Title: p.Title}
+	in := PermissionInput{ToolCall: p.ToolCall, Title: p.Title, Content: p.Content}
 	for _, o := range p.Options {
 		in.Options = append(in.Options, Option{ID: o.ID, Name: o.Name, Kind: o.Kind})
 	}

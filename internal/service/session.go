@@ -22,6 +22,7 @@ type TurnOutcome struct {
 type PermissionInput struct {
 	ToolCall string
 	Title    string
+	Content  []content.Item
 	Options  []Option
 }
 
@@ -304,6 +305,7 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		Request:  p.approval.Request,
 		ToolCall: in.ToolCall,
 		Title:    in.Title,
+		Content:  in.Content,
 		Options:  p.approval.Options,
 	})
 	if s.stopping || s.state.final() {

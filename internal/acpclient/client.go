@@ -70,10 +70,12 @@ type PlanEntry struct {
 	Status string
 }
 
-// Permission is a permission request from the agent.
+// Permission is a permission request from the agent. Content is the request's own content, and
+// is nil when the request carried none.
 type Permission struct {
 	ToolCall string
 	Title    string
+	Content  []content.Item
 	Options  []Option
 }
 
@@ -303,6 +305,9 @@ func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) (call trackedCall, 
 func (p *peer) RequestPermission(ctx context.Context, r acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
 	title, _ := r.ToolCall.Title.Value() // an untitled request is shown with an empty title
 	perm := Permission{ToolCall: string(r.ToolCall.ToolCallId), Title: title}
+	if items, ok := r.ToolCall.Content.Value(); ok {
+		perm.Content = contentItems(items)
+	}
 	for _, o := range r.Options {
 		perm.Options = append(perm.Options, Option{ID: string(o.OptionId), Name: o.Name, Kind: string(o.Kind)})
 	}

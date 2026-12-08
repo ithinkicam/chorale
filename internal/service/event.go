@@ -127,6 +127,7 @@ func (e Event) MarshalJSON() ([]byte, error) {
 		fields["request"] = e.Request
 		fields["toolCall"] = e.ToolCall
 		fields["title"] = e.Title
+		fields["content"] = e.Content
 		fields["options"] = e.Options
 	case KindPermissionAnswered:
 		fields["request"] = e.Request

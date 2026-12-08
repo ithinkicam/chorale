@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ithinkicam/chorale/internal/api"
@@ -134,5 +135,38 @@ func TestAnUpdateThatEmptiesTheContent(t *testing.T) {
 	}
 	if calls[1].Content == nil || len(calls[1].Content) != 0 {
 		t.Errorf("the second event's content is %#v, want an empty list", calls[1].Content)
+	}
+}
+
+const planText = "1. Write the test\\n2. Make it pass"
+
+func TestAPlanToApprove(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Approve Plan", "kind": "switch_mode", "content": [
+			{"type": "content", "content": {"type": "text", "text": "`+planText+`"}}
+		]}},
+		{"permission": {"tool_call": "call_1", "title": "Approve Plan", "kind": "switch_mode",
+			"content": [{"type": "content", "content": {"type": "text", "text": "`+planText+`"}}],
+			"options": [
+				{"id": "exit-plan-bypass", "name": "Yes, and bypass permissions", "kind": "allow_always"},
+				{"id": "exit-plan-default", "name": "Yes, manually approve edits", "kind": "allow_once"},
+				{"id": "exit-plan-keep", "name": "No, keep planning", "kind": "reject_once"}
+			]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	request := waitForKind(t, c, service.KindPermissionRequest)
+	if request.Title != "Approve Plan" {
+		t.Errorf("the request's title is %q, want Approve Plan", request.Title)
+	}
+	assertOneText(t, request, "1. Write the test\n2. Make it pass")
+	want := []service.Option{
+		{ID: "exit-plan-bypass", Name: "Yes, and bypass permissions", Kind: "allow_always"},
+		{ID: "exit-plan-default", Name: "Yes, manually approve edits", Kind: "allow_once"},
+		{ID: "exit-plan-keep", Name: "No, keep planning", Kind: "reject_once"},
+	}
+	if !slices.Equal(request.Options, want) {
+		t.Errorf("the request's options are %+v, want %+v", request.Options, want)
 	}
 }
