@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ithinkicam/chorale/internal/acpclient"
+	"github.com/ithinkicam/chorale/internal/content"
 )
 
 // StartTimeout bounds starting the adapter's ACP session, from initialize to the starting mode.
@@ -539,9 +540,9 @@ type handler struct {
 func (h *handler) Update(u acpclient.Update) {
 	switch u.Kind {
 	case acpclient.KindReply:
-		h.session.Report(Event{Kind: KindReply, Text: u.Text})
+		h.session.Report(Event{Kind: KindReply, Text: content.Strip(u.Text)})
 	case acpclient.KindThought:
-		h.session.Report(Event{Kind: KindThought, Text: u.Text})
+		h.session.Report(Event{Kind: KindThought, Text: content.Strip(u.Text)})
 	case acpclient.KindToolCall:
 		h.session.ReportToolCall(Event{
 			Kind:     KindToolCall,
