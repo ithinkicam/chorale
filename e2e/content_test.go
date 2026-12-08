@@ -117,3 +117,22 @@ func TestAToolCallReportedWithoutContent(t *testing.T) {
 		t.Errorf("the tool call's content is %#v, want an empty list", calls[0].Content)
 	}
 }
+
+func TestAnUpdateThatEmptiesTheContent(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Write draft.txt", "kind": "edit", "content": [
+			{"type": "content", "content": {"type": "text", "text": "draft"}}
+		]}},
+		{"tool_update": {"id": "call_1", "content": []}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 2 {
+		t.Fatalf("the turn has %d tool call events, want 2: %+v", len(calls), calls)
+	}
+	if calls[1].Content == nil || len(calls[1].Content) != 0 {
+		t.Errorf("the second event's content is %#v, want an empty list", calls[1].Content)
+	}
+}
