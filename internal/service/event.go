@@ -65,7 +65,8 @@ type Event struct {
 	ToolKind string `json:"toolKind,omitempty"`
 	Status   string `json:"status,omitempty"`
 
-	Content []content.Item `json:"content,omitempty"`
+	Content        []content.Item `json:"content,omitempty"`
+	ContentLeftOut int            `json:"contentLeftOut,omitempty"`
 
 	Entries []PlanEntry `json:"entries,omitempty"`
 
@@ -116,6 +117,9 @@ func (e Event) MarshalJSON() ([]byte, error) {
 		fields["status"] = e.Status
 		if e.Content != nil {
 			fields["content"] = e.Content
+		}
+		if e.ContentLeftOut > 0 {
+			fields["contentLeftOut"] = e.ContentLeftOut
 		}
 	case KindPlan:
 		entries := e.Entries

@@ -276,3 +276,32 @@ func TestEscapedCharactersCountAtTheirEncodedSize(t *testing.T) {
 		}
 	}
 }
+
+func TestTooManyItems(t *testing.T) {
+	var items []string
+	for i := 1; i <= 20; i++ {
+		items = append(items, fmt.Sprintf(`{"type": "content", "content": {"type": "text", "text": "item %d"}}`, i))
+	}
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Write notes.txt", "kind": "edit", "content": [`+strings.Join(items, ",")+`]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+
+	calls := toolCallsOfATurn(t, c)
+	if len(calls) != 1 {
+		t.Fatalf("the turn has %d tool call events, want 1", len(calls))
+	}
+	if got := calls[0].Content; len(got) != 16 {
+		t.Fatalf("the event holds %d items, want 16", len(got))
+	} else {
+		for i, item := range got {
+			if want := fmt.Sprintf("item %d", i+1); item.Text != want {
+				t.Errorf("item %d is %q, want %q", i+1, item.Text, want)
+			}
+		}
+	}
+	if left := calls[0].ContentLeftOut; left != 4 {
+		t.Errorf("contentLeftOut is %d, want 4", left)
+	}
+}

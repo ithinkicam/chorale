@@ -19,6 +19,17 @@ const (
 // TextBudget is the most a text, an old or new text of a diff, or a title encodes to.
 const TextBudget = 64 << 10
 
+// MaxItems is the most items an event holds.
+const MaxItems = 16
+
+// Limit returns the first MaxItems of items, and how many it left out.
+func Limit(items []Item) ([]Item, int) {
+	if len(items) <= MaxItems {
+		return items, 0
+	}
+	return items[:MaxItems], len(items) - MaxItems
+}
+
 // Item is one piece of a tool call's content. Type says which of the other fields apply.
 type Item struct {
 	Type        string  `json:"type"`

@@ -205,6 +205,7 @@ func (s *Session) ReportToolCall(e Event, current []content.Item, changed bool) 
 		if e.Content == nil {
 			e.Content = []content.Item{}
 		}
+		e.Content, e.ContentLeftOut = content.Limit(e.Content)
 	}
 	s.recordedCalls[e.ToolCall] = true
 	s.append(e)
