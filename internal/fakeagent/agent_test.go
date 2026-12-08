@@ -771,3 +771,48 @@ func TestClosingTheOutputEndsTheConnectionButNotTheAgent(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 }
+
+func TestToolCallContentIsSentAsWrittenAndAnEmptyListIsSentEmpty(t *testing.T) {
+	h := startAgent(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Edit notes.txt", "kind": "edit", "content": [
+			{"type": "diff", "path": "/p/notes.txt", "oldText": "a\n", "newText": "b\n"},
+			{"type": "content", "content": {"type": "text", "text": "Done"}},
+			{"type": "content", "content": {"type": "image", "data": "aGk=", "mimeType": "image/png"}}
+		]}},
+		{"tool_update": {"id": "call_1", "status": "in_progress"}},
+		{"tool_update": {"id": "call_1", "content": []}},
+		{"tool_update": {"id": "call_1", "content": [{"type": "diff", "path": "/p/notes.txt", "newText": "c\n"}]}},
+		{"tool_call": {"id": "call_2", "title": "Read go.mod"}}
+	]}]}`)
+	h.prompt(t, h.ready(t))
+
+	updates := h.peer.updates()
+	if len(updates) != 5 {
+		t.Fatalf("received %d updates, want 5: %+v", len(updates), updates)
+	}
+	start := updates[0].ToolCall
+	if start == nil || len(start.Content) != 3 {
+		t.Fatalf("first update is %+v, want a tool call with 3 content items", updates[0])
+	}
+	if d := start.Content[0].Diff; d == nil || d.Path != "/p/notes.txt" || d.OldText == nil || *d.OldText != "a\n" || d.NewText != "b\n" {
+		t.Errorf("first content item is %+v, want the diff of /p/notes.txt from a to b", start.Content[0])
+	}
+	if c := start.Content[1].Content; c == nil || c.Content.Text == nil || c.Content.Text.Text != "Done" {
+		t.Errorf("second content item is %+v, want the text Done", start.Content[1])
+	}
+	if c := start.Content[2].Content; c == nil || c.Content.Image == nil || c.Content.Image.MimeType != "image/png" {
+		t.Errorf("third content item is %+v, want a PNG image", start.Content[2])
+	}
+	if got := updates[1].ToolCallUpdate.Content; !got.IsUnset() {
+		t.Errorf("an update with no content member carries %+v, want content left out", got)
+	}
+	if got, ok := updates[2].ToolCallUpdate.Content.Value(); !ok || got == nil || len(got) != 0 {
+		t.Errorf("an update with an empty content list carries %+v, want an empty list", got)
+	}
+	if got, _ := updates[3].ToolCallUpdate.Content.Value(); len(got) != 1 || got[0].Diff == nil || got[0].Diff.OldText != nil {
+		t.Errorf("an update with a diff and no old text carries %+v, want one diff with no old text", got)
+	}
+	if got := updates[4].ToolCall.Content; len(got) != 0 {
+		t.Errorf("a tool call with no content member carries %+v, want none", got)
+	}
+}

@@ -97,11 +97,14 @@ type Step struct {
 }
 
 // ToolCall is a tool call to report, or an update to one that leaves out what doesn't change.
+// Content is a list of ACP tool call content items, sent as written. Left out, none is sent,
+// and an empty list is sent as an empty list.
 type ToolCall struct {
-	ID     string `json:"id"`
-	Title  string `json:"title"`
-	Kind   string `json:"kind"`
-	Status string `json:"status"`
+	ID      string           `json:"id"`
+	Title   string           `json:"title"`
+	Kind    string           `json:"kind"`
+	Status  string           `json:"status"`
+	Content *json.RawMessage `json:"content"`
 }
 
 // PlanEntry is one entry of a plan.

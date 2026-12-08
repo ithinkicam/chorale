@@ -249,7 +249,14 @@ func sessionUpdate(step Step) (acp.SessionUpdate, error) {
 		return acp.UpdateAgentThoughtText(step.Text), nil
 	case StepToolCall:
 		tc := step.ToolCall
+		content, err := toolContent(tc.Content)
+		if err != nil {
+			return acp.SessionUpdate{}, err
+		}
 		var opts []acp.ToolCallStartOpt
+		if content != nil {
+			opts = append(opts, acp.WithStartContent(content))
+		}
 		if tc.Kind != "" {
 			opts = append(opts, acp.WithStartKind(acp.ToolKind(tc.Kind)))
 		}
@@ -259,7 +266,14 @@ func sessionUpdate(step Step) (acp.SessionUpdate, error) {
 		return acp.StartToolCall(acp.ToolCallId(tc.ID), tc.Title, opts...), nil
 	case StepToolUpdate:
 		tc := step.ToolCall
+		content, err := toolContent(tc.Content)
+		if err != nil {
+			return acp.SessionUpdate{}, err
+		}
 		var opts []acp.ToolCallUpdateOpt
+		if content != nil {
+			opts = append(opts, acp.WithUpdateContent(content))
+		}
 		if tc.Title != "" {
 			opts = append(opts, acp.WithUpdateTitle(tc.Title))
 		}
@@ -288,6 +302,18 @@ func sessionUpdate(step Step) (acp.SessionUpdate, error) {
 		return update, nil
 	}
 	return acp.SessionUpdate{}, fmt.Errorf("unknown step %q", step.Kind)
+}
+
+// toolContent reads a content member, which is nil when the step left it out.
+func toolContent(raw *json.RawMessage) ([]acp.ToolCallContent, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var content []acp.ToolCallContent
+	if err := json.Unmarshal(*raw, &content); err != nil {
+		return nil, fmt.Errorf("tool call content: %w", err)
+	}
+	return content, nil
 }
 
 func permissionRequest(session acp.SessionId, p *Permission) acp.RequestPermissionRequest {
