@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -70,8 +71,8 @@ type PlanEntry struct {
 	Status string
 }
 
-// Permission is a permission request from the agent. Content is the request's own content, and
-// is nil when the request carried none.
+// Permission is a permission request from the agent. Content is the request's own content, or
+// when it carried none, the content last reported for its tool call.
 type Permission struct {
 	ToolCall string
 	Title    string
@@ -302,11 +303,23 @@ func (p *peer) updateToolCall(tu *acp.SessionToolCallUpdate) (call trackedCall, 
 	return call, contentChanged
 }
 
+func (p *peer) currentContent(id acp.ToolCallId) []content.Item {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	items := p.toolCalls[id].content
+	if items == nil {
+		return []content.Item{}
+	}
+	return slices.Clone(items)
+}
+
 func (p *peer) RequestPermission(ctx context.Context, r acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
 	title, _ := r.ToolCall.Title.Value() // an untitled request is shown with an empty title
 	perm := Permission{ToolCall: string(r.ToolCall.ToolCallId), Title: title}
 	if items, ok := r.ToolCall.Content.Value(); ok {
 		perm.Content = contentItems(items)
+	} else {
+		perm.Content = p.currentContent(r.ToolCall.ToolCallId)
 	}
 	for _, o := range r.Options {
 		perm.Options = append(perm.Options, Option{ID: string(o.OptionId), Name: o.Name, Kind: string(o.Kind)})

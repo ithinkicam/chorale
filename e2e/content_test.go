@@ -170,3 +170,32 @@ func TestAPlanToApprove(t *testing.T) {
 		t.Errorf("the request's options are %+v, want %+v", request.Options, want)
 	}
 }
+
+func TestARequestWithoutContentOfItsOwn(t *testing.T) {
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"tool_call": {"id": "call_1", "title": "Edit notes.txt", "kind": "edit", "content": [
+			{"type": "diff", "path": "/p/notes.txt", "oldText": "a\n", "newText": "b\n"}
+		]}},
+		{"permission": {"tool_call": "call_1", "title": "Edit notes.txt", "kind": "edit",
+			"options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+	request := waitForKind(t, c, service.KindPermissionRequest)
+	if err := answerRequest(t, c, request.Request, "allow"); err != nil {
+		t.Fatalf("approvals.answer returned %v, want {}", err)
+	}
+	rest := eventsUntilReady(t, c)
+
+	if len(request.Content) != 1 {
+		t.Fatalf("the request's content is %+v, want the diff", request.Content)
+	}
+	if d := request.Content[0]; d.Type != content.TypeDiff || d.Path != "/p/notes.txt" || d.OldText == nil || *d.OldText != "a\n" || d.NewText != "b\n" {
+		t.Errorf("the request's content is %+v, want the diff of /p/notes.txt from a to b", d)
+	}
+	for _, e := range rest {
+		if e.Kind == service.KindToolCall {
+			t.Errorf("a tool call event %+v arrived after the request, want none", e)
+		}
+	}
+}
