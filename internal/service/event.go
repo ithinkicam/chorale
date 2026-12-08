@@ -139,6 +139,9 @@ func (e Event) MarshalJSON() ([]byte, error) {
 			fields["titleCut"] = true
 		}
 		fields["content"] = e.Content
+		if e.ContentLeftOut > 0 {
+			fields["contentLeftOut"] = e.ContentLeftOut
+		}
 		fields["options"] = e.Options
 	case KindPermissionAnswered:
 		fields["request"] = e.Request

@@ -3,6 +3,7 @@ package e2e
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -51,5 +52,26 @@ func TestALongToolCallIdentifier(t *testing.T) {
 	}
 	if named != 2 {
 		t.Errorf("%d tool call events arrived, want 2", named)
+	}
+}
+
+func TestAPermissionRequestHoldsAtMostSixteenItems(t *testing.T) {
+	var items []string
+	for i := 1; i <= 20; i++ {
+		items = append(items, fmt.Sprintf(`{"type": "content", "content": {"type": "text", "text": "item %d"}}`, i))
+	}
+	_, c, id := readySession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "call_1", "title": "Write notes.txt", "kind": "edit", "content": [`+strings.Join(items, ",")+`],
+			"options": [{"id": "allow", "name": "Allow once", "kind": "allow_once"}]}}
+	]}]}`)
+
+	mustPrompt(t, c, id, "go")
+	request := waitForKind(t, c, service.KindPermissionRequest)
+
+	if len(request.Content) != 16 || request.Content[15].Text != "item 16" {
+		t.Errorf("the request holds %d items, want the first 16", len(request.Content))
+	}
+	if request.ContentLeftOut != 4 {
+		t.Errorf("contentLeftOut is %d, want 4", request.ContentLeftOut)
 	}
 }

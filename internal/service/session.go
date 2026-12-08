@@ -295,6 +295,7 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 	}
 	s.nextRequest++
 	title, titleCut := content.Cut(in.Title, content.TextBudget)
+	items, leftOut := content.Limit(in.Content)
 	p := &pendingRequest{
 		approval: Approval{
 			Session: s.id,
@@ -305,13 +306,14 @@ func (s *Session) RequestPermission(ctx context.Context, in PermissionInput) (st
 		reply: make(chan answer, 1),
 	}
 	s.append(Event{
-		Kind:     KindPermissionRequest,
-		Request:  p.approval.Request,
-		ToolCall: content.BoundID(in.ToolCall),
-		Title:    title,
-		TitleCut: titleCut,
-		Content:  in.Content,
-		Options:  p.approval.Options,
+		Kind:           KindPermissionRequest,
+		Request:        p.approval.Request,
+		ToolCall:       content.BoundID(in.ToolCall),
+		Title:          title,
+		TitleCut:       titleCut,
+		Content:        items,
+		ContentLeftOut: leftOut,
+		Options:        p.approval.Options,
 	})
 	if s.stopping || s.state.final() {
 		s.resolved[p.approval.Request] = true
