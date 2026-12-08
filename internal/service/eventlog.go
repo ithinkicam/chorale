@@ -106,9 +106,15 @@ func (l *EventLog) keep(e Event, frame []byte) {
 // every later event.
 // It replaces any earlier subscription of o. Only the later events count towards MaxQueuedEvents.
 func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
+	l.SubscribeFrom(o, after, func(int64) []byte { return response })
+}
+
+// SubscribeFrom is Subscribe with a response built by respond from the number of the log's last
+// event, while the log is locked, so that number is exactly where the replay ends.
+func (l *EventLog) SubscribeFrom(o *Outbox, after int64, respond func(lastSeq int64) []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if response != nil {
+	if response := respond(int64(len(l.events))); response != nil {
 		o.PushResponse(response)
 	}
 	for _, le := range l.events[min(max(after, 0), int64(len(l.events))):] {
@@ -127,9 +133,14 @@ func (l *EventLog) Subscribe(o *Outbox, after int64, response []byte) {
 // Replay queues response on o, unless it is nil, then every event after the number after,
 // without subscribing o to later events.
 func (l *EventLog) Replay(o *Outbox, after int64, response []byte) {
+	l.ReplayFrom(o, after, func(int64) []byte { return response })
+}
+
+// ReplayFrom is Replay with a response built by respond from the number of the log's last event.
+func (l *EventLog) ReplayFrom(o *Outbox, after int64, respond func(lastSeq int64) []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if response != nil {
+	if response := respond(int64(len(l.events))); response != nil {
 		o.PushResponse(response)
 	}
 	for _, le := range l.events[min(max(after, 0), int64(len(l.events))):] {

@@ -350,12 +350,18 @@ func (m *Manager) Stop(session string) error {
 
 // Subscribe queues response on o, then every event of the session after after, then each new one.
 func (m *Manager) Subscribe(o *Outbox, session string, after int64, response []byte) error {
+	return m.SubscribeFrom(o, session, after, func(int64) []byte { return response })
+}
+
+// SubscribeFrom is Subscribe with a response built by respond from the number of the session's
+// last event when the subscription began.
+func (m *Manager) SubscribeFrom(o *Outbox, session string, after int64, respond func(lastSeq int64) []byte) error {
 	e, err := m.lookup(session)
 	if err != nil {
 		return err
 	}
 	if e.past == "" {
-		e.log.Subscribe(o, after, response)
+		e.log.SubscribeFrom(o, after, respond)
 		return nil
 	}
 	events, err := ReadTranscriptEvents(e.past)
@@ -366,7 +372,7 @@ func (m *Manager) Subscribe(o *Outbox, session string, after int64, response []b
 	if err != nil {
 		return fmt.Errorf("the transcript of %s could not be read: %w", session, err)
 	}
-	past.Replay(o, after, response)
+	past.ReplayFrom(o, after, respond)
 	return nil
 }
 
