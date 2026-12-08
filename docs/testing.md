@@ -23,6 +23,8 @@ A change is not done until `make check` passes. Tests are never skipped, disable
 Test-change: the golden file changed because the header now shows the folder
 ```
 
+Git reads trailers only from the message's last paragraph, so the `Test-change` line goes in the same block as any `Co-Authored-By` lines, with no blank line between them. A merge commit is checked for the changes of its own that neither parent brings, and a base the guard can't find fails it.
+
 Every commit with a `Test-change` trailer is read in the next audit.
 
 ## Where tests come from
