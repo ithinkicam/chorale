@@ -136,16 +136,21 @@ func encodedLen(s string) int {
 // PathBudget is the most a diff's path encodes to.
 const PathBudget = 4 << 10
 
+// Clean strips s of control characters and then cuts it to budget, so the cut measures what is sent.
+func Clean(s string, budget int) (string, bool) {
+	return Cut(Strip(s), budget)
+}
+
 // Diff returns a diff item with its path, old text and new text cut to their budgets.
 func Diff(path string, oldText *string, newText string) Item {
 	d := Item{Type: TypeDiff}
 	var pathCut, oldCut, newCut bool
-	d.Path, pathCut = Cut(path, PathBudget)
+	d.Path, pathCut = Clean(path, PathBudget)
 	if oldText != nil {
-		old, cut := Cut(*oldText, TextBudget)
+		old, cut := Clean(*oldText, TextBudget)
 		d.OldText, oldCut = &old, cut
 	}
-	d.NewText, newCut = Cut(newText, TextBudget)
+	d.NewText, newCut = Clean(newText, TextBudget)
 	d.Cut = pathCut || oldCut || newCut
 	return d
 }
