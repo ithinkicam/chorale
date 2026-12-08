@@ -33,6 +33,8 @@ Tests come from OpenSpec scenarios. Every `#### Scenario:` in a spec under `open
 
 While a change is open, it can remove or rewrite a requirement in `openspec/specs/`, and the old requirement's scenarios may stop passing before the change is archived. So the scenario check skips a main-spec requirement that an open change's delta spec removes, modifies, or renames and modifies, and checks the change's own version instead. It names the requirement exactly, only within the same capability, and prints every skip with the change that causes it. A rename on its own skips nothing, because the scenarios keep their names. A delta that names a requirement the main spec doesn't have is an error, so a stale name can't hide a scenario.
 
+Behaviour lists in `docs/behaviour/` work the same way. Each line such as `- **A long title is cut.** What it means.` is a behaviour Cami approved, and needs a passing test of the same name. Lines under a `## Not built yet` heading are listed but don't fail. When a behaviour's test passes, its line moves, unchanged, into the list above that heading. `make guard` allows that move, but changing or deleting a behaviour line needs a `Test-change` trailer.
+
 A scenario that can only be checked by hand carries this line in its spec, with the reason after it:
 
 ```

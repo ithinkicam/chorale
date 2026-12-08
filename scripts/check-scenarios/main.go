@@ -1,13 +1,14 @@
-// Command check-scenarios fails if any OpenSpec scenario has no matching
-// test that passed. It reads the go test -json output that make test and
-// make e2e write.
+// Command check-scenarios fails if any OpenSpec scenario, or any behaviour
+// in a behaviour list, has no matching test that passed. It reads the go
+// test -json output that make test and make e2e write.
 //
 // Usage:
 //
-//	go run ./scripts/check-scenarios [-openspec dir] results.json...
+//	go run ./scripts/check-scenarios [-openspec dir] [-behaviour dir] results.json...
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
@@ -21,6 +22,7 @@ func main() {
 func run(args []string, out io.Writer) int {
 	flags := flag.NewFlagSet("check-scenarios", flag.ContinueOnError)
 	dir := flags.String("openspec", "openspec", "the OpenSpec folder to read")
+	behaviourDir := flags.String("behaviour", "docs/behaviour", "the folder of behaviour lists to read")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -29,24 +31,38 @@ func run(args []string, out io.Writer) int {
 		return 2
 	}
 
-	var results []io.Reader
+	var data [][]byte
 	for _, path := range flags.Args() {
-		f, err := os.Open(path) //nolint:gosec // a path the developer passed
+		b, err := os.ReadFile(path) //nolint:gosec // a path the developer passed
 		if err != nil {
 			_, _ = fmt.Fprintf(out, "check-scenarios: %v\n", err)
 			return 2
 		}
-		defer func() { _ = f.Close() }() // read-only
-		results = append(results, f)
+		data = append(data, b)
+	}
+	results := func() []io.Reader {
+		var readers []io.Reader
+		for _, b := range data {
+			readers = append(readers, bytes.NewReader(b))
+		}
+		return readers
 	}
 
-	report, err := Check(*dir, results...)
+	report, err := Check(*dir, results()...)
 	if err != nil {
 		_, _ = fmt.Fprintf(out, "check-scenarios: %v\n", err)
 		return 2
 	}
 	report.Print(out)
-	if report.Failed() {
+
+	behaviours, err := CheckBehaviours(*behaviourDir, results()...)
+	if err != nil {
+		_, _ = fmt.Fprintf(out, "check-scenarios: %v\n", err)
+		return 2
+	}
+	behaviours.PrintAs(out, "behaviours")
+
+	if report.Failed() || behaviours.Failed() {
 		return 1
 	}
 	return 0

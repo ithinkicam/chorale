@@ -26,6 +26,7 @@ type Scenario struct {
 type Report struct {
 	Covered, Uncovered, ByHand []Scenario
 	Duplicates                 []Scenario
+	Pending                    []Scenario
 	Skipped                    []Skip
 }
 
@@ -33,7 +34,10 @@ type Report struct {
 func (r Report) Failed() bool { return len(r.Uncovered) > 0 || len(r.Duplicates) > 0 }
 
 // Print writes the report for a person to read.
-func (r Report) Print(w io.Writer) {
+func (r Report) Print(w io.Writer) { r.PrintAs(w, "scenarios") }
+
+// PrintAs writes the report, calling the items it counts by noun.
+func (r Report) PrintAs(w io.Writer, noun string) {
 	for _, s := range r.Skipped {
 		_, _ = fmt.Fprintf(w, "Skipped %q in %s, because change %s %s it\n", s.Requirement, s.File, s.Change, s.Verb)
 	}
@@ -43,11 +47,14 @@ func (r Report) Print(w io.Writer) {
 	for _, s := range r.ByHand {
 		_, _ = fmt.Fprintf(w, "Checked by hand: %q in %s, because %s\n", s.Name, s.File, s.Reason)
 	}
+	for _, s := range r.Pending {
+		_, _ = fmt.Fprintf(w, "Not built yet: %q in %s\n", s.Name, s.File)
+	}
 	for _, s := range r.Uncovered {
 		_, _ = fmt.Fprintf(w, "No passing test: %q in %s\n", s.Name, s.File)
 	}
-	_, _ = fmt.Fprintf(w, "%d scenarios covered, %d checked by hand, %d with no passing test.\n",
-		len(r.Covered), len(r.ByHand), len(r.Uncovered))
+	_, _ = fmt.Fprintf(w, "%d %s covered, %d checked by hand, %d not built yet, %d with no passing test.\n",
+		len(r.Covered), noun, len(r.ByHand), len(r.Pending), len(r.Uncovered))
 }
 
 const (

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Fails if a commit since the base changes or deletes existing lines in a
-# test or check, unless the commit carries a "Test-change:" trailer saying why.
+# test, a check or a behaviour list, unless the commit carries a
+# "Test-change:" trailer saying why. A behaviour line may move unchanged,
+# such as out of "Not built yet" once its test passes.
 # Usage: check-test-guard.sh [base]. The base defaults to origin/main.
 set -euo pipefail
 
@@ -25,6 +27,13 @@ while IFS= read -r commit; do
   [[ -z "$commit" ]] && continue
   touched="$(git show --format= --numstat "$commit" -- "${guarded[@]}" |
     awk '$2 != "0" { print "  " $3 }')"
+  if ! git show --format= -U0 "$commit" -- docs/behaviour | awk '
+      /^(---|\+\+\+) / { next }
+      /^-./ { gone[substr($0, 2)]++ }
+      /^\+./ { came[substr($0, 2)]++ }
+      END { for (l in gone) if (gone[l] > came[l]) exit 1 }'; then
+    touched="${touched:+$touched$'\n'}  docs/behaviour"
+  fi
   [[ -z "$touched" ]] && continue
 
   reason="$(git log -1 --format=%B "$commit" |
@@ -36,7 +45,7 @@ while IFS= read -r commit; do
     continue
   fi
 
-  echo "Commit ${commit:0:7} \"${subject}\" changes or deletes existing lines in tests or checks:"
+  echo "Commit ${commit:0:7} \"${subject}\" changes or deletes existing lines in tests, checks or behaviour lists:"
   echo "$touched"
   failed=1
 done < <(git rev-list --no-merges "${base}..HEAD")
