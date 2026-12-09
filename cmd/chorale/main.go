@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -31,7 +32,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	showVersion := flags.Bool("version", false, "print the version and exit")
 	adapter := flags.String("adapter", "", "the absolute path of the adapter executable, for starting the service")
 	claude := flags.String("claude", "", "the absolute path of the claude command, for starting the service")
+	themeName := flags.String("theme", theme.TerminalName, "the theme: "+strings.Join(theme.Names(), " or "))
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	chosen, ok := theme.ByName(*themeName)
+	if !ok {
+		_, _ = fmt.Fprintf(stderr, "chorale: unknown theme %q, the themes are %s\n", *themeName, strings.Join(theme.Names(), " and "))
 		return 2
 	}
 
@@ -72,7 +79,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	config := app.Config{
 		Folder:  folder,
 		Socket:  filepath.Join(serviceDir(home), "serve.sock"),
-		Theme:   theme.Terminal(),
+		Theme:   chosen,
 		Starter: serviceStarter{executable: executable, adapter: *adapter, claude: *claude},
 	}
 	if _, err := tea.NewProgram(app.New(config)).Run(); err != nil {
