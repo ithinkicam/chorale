@@ -383,7 +383,9 @@ func TestACommandsOutputUnderItsToolCall(t *testing.T) {
 
 	svc.Prompt(t, id, "count")
 
-	a.WaitForText("10")
+	a.WaitFor("the note and the last four rows", func(screen string) bool {
+		return below(strings.Split(screen, "\n"), "✓ done run seq 10", "… 6 more lines · Ctrl-O shows all", "7", "8", "9", "10")
+	})
 	if !below(a.Lines(), "✓ done run seq 10", "… 6 more lines · Ctrl-O shows all", "7", "8", "9", "10") {
 		t.Errorf("below \"✓ done run seq 10\" the screen doesn't show the note and then 7 to 10:\n%s", a.Text())
 	}
