@@ -101,6 +101,7 @@ func tail(rows []string, n int) []string {
 
 func transcriptRows(th theme.Theme, v View, width int) []string {
 	var rows []string
+	v.Transcript.NoteLayout()
 	for _, e := range v.Transcript.Entries() {
 		rows = append(rows, e.Rows(width, v.Method, func() []string { return entryRows(th, e, width, v.Method) })...)
 	}

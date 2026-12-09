@@ -340,3 +340,28 @@ func (s *Service) PromptWithoutWaiting(t testing.TB, session, text string) {
 		t.Fatalf("prompting %s: %v", session, err)
 	}
 }
+
+// PromptMany sends n prompts one after another over one connection, waiting for each turn to end.
+func (s *Service) PromptMany(t testing.TB, session string, n int) {
+	t.Helper()
+	c := s.Dial(t)
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout*20)
+	defer cancel()
+	if err := c.Call(ctx, "session.subscribe", map[string]any{"session": session, "after": 0}, nil); err != nil {
+		t.Fatalf("subscribing to %s: %v", session, err)
+	}
+	for i := range n {
+		if err := c.Call(ctx, "session.prompt", map[string]string{"session": session, "text": fmt.Sprintf("question %d", i+1)}, nil); err != nil {
+			t.Fatalf("prompting %s: %v", session, err)
+		}
+		for {
+			e, err := c.Next(ctx)
+			if err != nil {
+				t.Fatalf("waiting for turn %d to end: %v", i+1, err)
+			}
+			if e.Kind == service.KindTurnEnd {
+				break
+			}
+		}
+	}
+}

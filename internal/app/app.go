@@ -634,6 +634,15 @@ func (m Model) tooSmall() bool {
 	return m.width < MinWidth || m.height < MinHeight
 }
 
+// TranscriptSize returns how many entries the open transcript holds and how many times their
+// rows have been built and laid out, for tests.
+func (m Model) TranscriptSize() (entries, wraps, layouts int) {
+	if m.transcript == nil {
+		return 0, 0, 0
+	}
+	return len(m.transcript.Entries()), m.transcript.Wraps(), m.transcript.Layouts()
+}
+
 // View implements tea.Model.
 func (m Model) View() tea.View {
 	view := tea.NewView("")

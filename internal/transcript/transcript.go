@@ -60,6 +60,7 @@ type Transcript struct {
 	reply    *Entry
 	plan     *Entry
 	wraps    int
+	layouts  int
 }
 
 // New returns an empty transcript.
@@ -78,6 +79,12 @@ func (t *Transcript) State() service.State { return t.state }
 
 // Wraps returns how many times an entry's rows have been built.
 func (t *Transcript) Wraps() int { return t.wraps }
+
+// Layouts returns how many times the entries have been laid out for a draw.
+func (t *Transcript) Layouts() int { return t.layouts }
+
+// NoteLayout counts one layout of the entries for a draw.
+func (t *Transcript) NoteLayout() { t.layouts++ }
 
 // Apply updates the transcript with one event, in order.
 func (t *Transcript) Apply(e service.Event) {
