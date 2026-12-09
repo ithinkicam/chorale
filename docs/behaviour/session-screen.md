@@ -154,6 +154,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Another key cancels stopping.** Any other key between the two presses keeps the session.
 - **Cmd-X with nothing selected doesn't stop.** Cmd-X never stops the session.
 - **A new session after stopping.** After stopping, the next prompt starts a new session in the project folder.
+- **Quitting and coming back.** Quitting leaves the session running, and starting Chorale again shows it as it was.
 
 ### The key line
 
@@ -250,7 +251,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Cancelling, stopping and quitting
 
-- **Quitting and coming back.** Quitting leaves the session running, and starting Chorale again shows it as it was.
+
 
 ### The key line
 

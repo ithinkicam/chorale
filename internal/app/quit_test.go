@@ -338,3 +338,25 @@ func TestCtrlCQuitsFromTheSessionScreen(t *testing.T) {
 		}
 	}
 }
+
+func TestQuittingAndComingBack(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"prompts": [{"steps": [{"reply": "First reply."}]}]}`})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	svc.Prompt(t, id, "first prompt")
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder})
+	a.WaitForText("First reply.")
+
+	a.Send(ctrlC())
+	a.Send(ctrlC())
+	a.WaitFinished()
+	again := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder})
+
+	again.WaitForText("First reply.")
+	wantLines(t, again, "first prompt", "First reply.")
+	for _, session := range svc.Sessions(t) {
+		if session.Session == id && session.State != service.StateReady {
+			t.Errorf("the session is %q, want it still ready", session.State)
+		}
+	}
+}
