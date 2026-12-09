@@ -111,6 +111,7 @@ The chorister and liturgical colours come in a list of their own.
 ### After an answer
 
 - **The next request after an answer.** After an answer, the next waiting request takes focus.
+- **An answer the service refuses.** If the service refuses an answer, the screen shows its message, and the request leaves when the service says it's gone.
 
 ### The row budget at 60 by 20
 
@@ -197,7 +198,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### After an answer
 
-- **An answer the service refuses.** If the service refuses an answer, the screen shows its message, and the request leaves when the service says it's gone.
+
 
 ### The row budget at 60 by 20
 

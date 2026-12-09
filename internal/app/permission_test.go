@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -443,4 +444,37 @@ func TestTheNextRequestAfterAnAnswer(t *testing.T) {
 	})
 	a.WaitForText("▶ 1  Yes (allow once)")
 	wantNoLine(t, a, "rm a.txt")
+}
+
+func TestAnAnswerTheServiceRefuses(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: askScript})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder, Proxy: true})
+	a.WaitForText("✓ ready")
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("▶ 1  Yes (allow once)")
+	a.Proxy.Hold()
+	other := svc.Dial(t)
+	var waiting struct {
+		Approvals []service.Approval `json:"approvals"`
+	}
+	if err := other.Call(context.Background(), "approvals.list", nil, &waiting); err != nil || len(waiting.Approvals) != 1 {
+		t.Fatalf("approvals.list returned %v and %d requests, want one", err, len(waiting.Approvals))
+	}
+	if err := other.Call(context.Background(), "approvals.answer", map[string]string{"request": waiting.Approvals[0].Request, "option": "no"}, nil); err != nil {
+		t.Fatalf("the other client's answer returned %v", err)
+	}
+
+	a.Type("1")
+
+	a.WaitForText("The permission request")
+	if got := statusRows(a); !strings.HasSuffix(got, "was already answered, cancelled or withdrawn.") {
+		t.Errorf("the status rows joined read %q, want the service's message that the request was already answered", got)
+	}
+	wantLines(t, a, "⚑ Claude asks permission")
+	a.Proxy.Release()
+	a.WaitFor("the request to have gone", func(screen string) bool {
+		return !strings.Contains(screen, "⚑ Claude asks permission")
+	})
 }

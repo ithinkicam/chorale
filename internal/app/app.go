@@ -374,6 +374,14 @@ func (m Model) refused(err error) Model {
 }
 
 func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
+	if msg.Number == m.number && msg.Method == "approvals.answer" && msg.Err != nil {
+		m.status = msg.Err.Error()
+		var refusal *api.Error
+		if errors.As(msg.Err, &refusal) {
+			m.status = refusal.Message
+		}
+		return m, nil
+	}
 	if msg.Number != m.number || msg.Method != "session.start" {
 		return m, nil
 	}
