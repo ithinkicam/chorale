@@ -96,6 +96,8 @@ func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Metho
 		label = th.Agent.Bold(true).Render("claude")
 	case transcript.ToolCallEntry:
 		return toolRows(e, width, method)
+	case transcript.PlanEntry:
+		return planRows(e, width, method)
 	case transcript.NoteEntry:
 		return indented(transcript.Wrap(e.Text(), width-len(textIndent), method))
 	default:
@@ -151,6 +153,20 @@ func firstWord(title string) string {
 func indented(rows []string) []string {
 	for i, row := range rows {
 		rows[i] = textIndent + row
+	}
+	return rows
+}
+
+var planStatus = map[string]string{
+	"completed":   "✓",
+	"in progress": "▸",
+	"pending":     "○",
+}
+
+func planRows(e *transcript.Entry, width int, method ansi.Method) []string {
+	var rows []string
+	for _, step := range e.Plan {
+		rows = append(rows, indented(transcript.Wrap(planStatus[step.Status]+" "+step.Text, width-len(textIndent), method))...)
 	}
 	return rows
 }

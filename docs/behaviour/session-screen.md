@@ -54,6 +54,10 @@ The chorister and liturgical colours come in a list of their own.
 - **A command's title is shown as it runs.** A command's title is shown exactly, backticks and all.
 - **A long command's title.** A long command shows its first lines and says how many more there are, and that Ctrl-O shows all.
 
+### The plan and how a turn ended
+
+- **A plan that progresses.** A plan shows each step once, marked done, in progress or pending.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -119,7 +123,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The plan and how a turn ended
 
-- **A plan that progresses.** A plan shows each step once, marked done, in progress or pending.
 - **A turn that ends in an error.** A turn that ends in an error says so, with the reason.
 - **A finished turn adds nothing.** A turn that simply finishes adds no extra line.
 

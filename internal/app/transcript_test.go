@@ -266,3 +266,17 @@ func TestASessionThatFailsDuringATurn(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlanThatProgresses(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"plan": [{"content": "write the test", "priority": "high", "status": "in_progress"}, {"content": "run it", "priority": "medium", "status": "pending"}, {"content": "tidy up", "priority": "low", "status": "pending"}]},
+		{"plan": [{"content": "write the test", "priority": "high", "status": "completed"}, {"content": "run it", "priority": "medium", "status": "in_progress"}, {"content": "tidy up", "priority": "low", "status": "pending"}]}`))
+
+	svc.Prompt(t, id, "go")
+
+	a.WaitForText("○ tidy up")
+	wantLines(t, a, "✓ write the test", "▸ run it")
+	if n := strings.Count(a.Text(), "write the test"); n != 1 {
+		t.Errorf("the screen shows \"write the test\" %d times, want once:\n%s", n, a.Text())
+	}
+}
