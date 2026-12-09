@@ -80,6 +80,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Scrolled back while a reply arrives.** New text doesn't move the view while scrolled back. The count of lines below grows instead.
 - **Page Down back to the end.** Page Down returns to the end of the transcript.
 
+### Permission requests
+
+- **Permission prompt at 60 columns.** A request shows what Claude asks, the command in full, and the agent's own options, numbered, each with its kind in words. The header says it needs you.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -146,7 +150,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Permission requests
 
-- **Permission prompt at 60 columns.** A request shows what Claude asks, the command in full, and the agent's own options, numbered, each with its kind in words. The header says it needs you.
 - **Permission prompt with colour off.** With colour off, the focused option is still marked with "▶".
 - **Waiting request shown on opening a session.** A request already waiting is shown when Chorale opens the session.
 - **A diff in the permission box.** A request to edit shows a few lines of the diff inside the box.

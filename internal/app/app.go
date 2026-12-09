@@ -462,6 +462,8 @@ func (m Model) sessionView() session.View {
 		Prompt:     m.promptBox(),
 		Scrolled:   m.scrolled,
 		ScrollTop:  m.scrollTop,
+		Request:    m.oldestRequest(),
+		Requests:   len(m.transcript.Requests()),
 	}
 }
 
@@ -629,4 +631,11 @@ func (m *Model) pageDown() {
 	if m.scrollTop >= total-room {
 		m.scrolled = false
 	}
+}
+
+func (m Model) oldestRequest() *transcript.Request {
+	if requests := m.transcript.Requests(); len(requests) > 0 {
+		return &requests[0]
+	}
+	return nil
 }

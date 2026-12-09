@@ -34,6 +34,9 @@ type View struct {
 	// Scrolled says the transcript is held back, with ScrollTop as the first row shown.
 	Scrolled  bool
 	ScrollTop int
+	// Request is the oldest waiting permission request, and Requests how many wait.
+	Request  *transcript.Request
+	Requests int
 }
 
 // Render draws the session for a window of the given size, with the prompt box at the bottom.
@@ -46,13 +49,15 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 		v.State,
 		ruleRow,
 	}
-	room := max(height-len(rows)-len(box)-2, 0)
+	asking := requestRows(th, v, width)
+	room := max(height-len(rows)-len(box)-len(asking)-2, 0)
 	all := transcriptRows(th, v, width)
 	shown, below := window(all, room, v)
 	rows = append(rows, shown...)
-	for len(rows) < height-len(box)-2 {
+	for len(rows) < height-len(box)-len(asking)-2 {
 		rows = append(rows, "")
 	}
+	rows = append(rows, asking...)
 	if below > 0 {
 		ruleRow = ansi.Truncate(fmt.Sprintf("%s %s ", belowWords(below), strings.Repeat(rule, width)), width, "")
 	}
@@ -272,5 +277,5 @@ func window(all []string, room int, v View) ([]string, int) {
 // Measure returns how many transcript rows fit and how many the transcript has.
 func Measure(th theme.Theme, width, height int, v View) (room, total int) {
 	box, _, _ := promptbox.Render(th, width, v.Prompt)
-	return max(height-headerRows-1-len(box)-2, 0), len(transcriptRows(th, v, width))
+	return max(height-headerRows-1-len(box)-len(requestRows(th, v, width))-2, 0), len(transcriptRows(th, v, width))
 }
