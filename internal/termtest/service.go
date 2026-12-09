@@ -58,6 +58,8 @@ type ServiceOptions struct {
 	Script string
 	// Untrusted leaves the project folder out of the folders Claude Code trusts.
 	Untrusted bool
+	// NotListening leaves the service ready but not listening, until Launch.
+	NotListening bool
 }
 
 // Service is an in-process session service backed by the fake agent and a fake claude.
@@ -125,6 +127,10 @@ func StartService(t testing.TB, opts ServiceOptions) *Service {
 		Env:         []string{"HOME=" + home, "PATH=" + os.Getenv("PATH")},
 	})
 	s.server = api.NewServer(s.manager, api.Options{Version: "0.0.0-test", Adapters: s.manager.AdapterProcesses})
+	if opts.NotListening {
+		t.Cleanup(s.Close)
+		return s
+	}
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: s.Socket, Net: "unix"})
 	if err != nil {
 		t.Fatalf("listening on %s: %v", s.Socket, err)
@@ -277,4 +283,15 @@ func (s *Service) StopSession(t testing.TB, session string) {
 		t.Fatalf("stopping %s: %v", session, err)
 	}
 	s.WaitForState(t, session, service.StateStopped)
+}
+
+// Launch makes a service that StartService left not listening start to listen.
+func (s *Service) Launch(t testing.TB) {
+	t.Helper()
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: s.Socket, Net: "unix"})
+	if err != nil {
+		t.Fatalf("listening on %s: %v", s.Socket, err)
+	}
+	go func() { _ = s.server.Serve(ln) }() // Serve's error after Close is nil, and Close is how the test ends it
+	t.Cleanup(s.Close)
 }

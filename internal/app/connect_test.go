@@ -1,8 +1,12 @@
 package app_test
 
 import (
+	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
@@ -38,4 +42,54 @@ func TestNoSessionAtAll(t *testing.T) {
 	if status := statusLine(a); status != "" {
 		t.Errorf("the status row is %q, want it empty", status)
 	}
+}
+
+// statusWords joins the status rows with single spaces. They are the rows between the
+// prompt's one empty text row and the key line.
+func statusWords(t *testing.T, a *termtest.App) string {
+	t.Helper()
+	lines := a.Lines()
+	label := labelRow(t, lines)
+	var words []string
+	for _, line := range lines[label+2 : len(lines)-1] {
+		if strings.TrimSpace(line) != "" {
+			words = append(words, strings.TrimSpace(line))
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+func TestAServiceThatDoesntAnswer(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	dir, err := os.MkdirTemp("/tmp", "ch-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) }) // a leftover temporary folder is harmless
+	socket := filepath.Join(dir, "mute.sock")
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() }) // the test is over with it
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = conn.Close() }) // the test is over with it
+		}
+	}()
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Socket: socket})
+
+	a.WaitForText("Connecting to the Chorale service.")
+	a.WaitForWithin(7*time.Second, "the message that the service didn't answer", func(string) bool {
+		return statusWords(t, a) == "The Chorale service didn't answer within 5 seconds. Trying again."
+	})
+	if !strings.Contains(a.Text(), "The Chorale service isn't running.") || strings.Contains(a.Text(), "No sessions yet.") {
+		t.Errorf("the list should say the service isn't running, and not that there are no sessions:\n%s", a.Text())
+	}
+	assertViewFits(t, a.ModelTerm, 60, 20)
 }

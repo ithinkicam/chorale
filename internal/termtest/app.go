@@ -13,6 +13,8 @@ type AppOptions struct {
 	Options
 	// Folder is the folder the app is started in. Empty means the service's project folder.
 	Folder string
+	// Socket is the socket the app connects to. Empty means the service's own.
+	Socket string
 	// Proxy puts a Proxy between the app and the service.
 	Proxy bool
 	// Wrap, when set, wraps the app's model before the program runs it.
@@ -35,6 +37,9 @@ func StartApp(t testing.TB, svc *Service, opts AppOptions) *App {
 	a := &App{Config: app.Config{Folder: svc.Folder, Socket: svc.Socket}}
 	if opts.Folder != "" {
 		a.Config.Folder = opts.Folder
+	}
+	if opts.Socket != "" {
+		a.Config.Socket = opts.Socket
 	}
 	if opts.Proxy {
 		a.Proxy = StartProxy(t, svc.Socket)

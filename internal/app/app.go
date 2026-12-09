@@ -37,6 +37,7 @@ type Model struct {
 	number        int
 	client        *api.Client
 	listMessage   string
+	unreachable   bool
 	width, height int
 	prompt        *editor.Editor
 	method        ansi.Method
@@ -57,6 +58,7 @@ const (
 	noSession   = "No sessions yet."
 	noneRunning = "No session is running."
 	notRunning  = "The Chorale service isn't running."
+	noAnswer    = "The Chorale service didn't answer within 5 seconds. Trying again."
 )
 
 const (
@@ -109,6 +111,12 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.press(msg)
 	case client.ConnectedMsg:
 		return m.connected(msg)
+	case client.RetryMsg:
+		if msg.Number != m.number {
+			return m, nil
+		}
+		m.number++
+		return m, client.Connect(m.number, m.config.Socket, client.ConnectLimit)
 	}
 	return m, nil
 }
@@ -122,8 +130,15 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 	}
 	if msg.Err != nil {
 		m.listMessage = notRunning
-		return m, nil
+		if !m.unreachable {
+			m.unreachable = true
+			if msg.Failure == client.NotAnswering {
+				m.status = noAnswer
+			}
+		}
+		return m, client.RetryAfter(m.number, client.RetryInterval)
 	}
+	m.unreachable = false
 	m.client = msg.Client
 	m.listMessage = noSession
 	if len(msg.Sessions) > 0 {
@@ -233,7 +248,7 @@ func (m Model) View() tea.View {
 	if m.tooSmall() {
 		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
-		screen = sessionlist.Render(m.config.Theme, m.height, m.listMessage, m.promptBox())
+		screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)
@@ -251,7 +266,8 @@ func (m Model) tooSmallMessage() toosmall.Message {
 }
 
 func (m Model) boxRows(total int) int {
-	return max(1, min(total, maxBoxRows, m.height-boxChrome))
+	extraStatus := len(sessionlist.StatusRows(m.shownStatus(), m.width)) - 1
+	return max(1, min(total, maxBoxRows, m.height-boxChrome-extraStatus))
 }
 
 func (m Model) scrolledTop() int {
@@ -299,14 +315,19 @@ func (m Model) promptBox() sessionlist.Prompt {
 	default:
 		prompt.CtrlC = "quit"
 	}
-	prompt.Status = m.status
-	if m.pendingQuit {
-		prompt.Status = askToQuit
-	}
-	if prompt.Status == "" {
-		prompt.Status = selectedCount(m.prompt.SelectedCount())
-	}
+	prompt.Status = m.shownStatus()
 	return prompt
+}
+
+func (m Model) shownStatus() string {
+	status := m.status
+	if m.pendingQuit {
+		status = askToQuit
+	}
+	if status == "" {
+		status = selectedCount(m.prompt.SelectedCount())
+	}
+	return status
 }
 
 func selectedCount(n int) string {
