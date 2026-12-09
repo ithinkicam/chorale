@@ -54,6 +54,7 @@ The chorister and liturgical colours come in a list of their own.
 - **A command's title is shown as it runs.** A command's title is shown exactly, backticks and all.
 - **A long command's title.** A long command shows its first lines and says how many more there are, and that Ctrl-O shows all.
 - **An edit's diff under its tool call.** An edit shows a few lines of its diff, only the lines that changed.
+- **A diff without old text on screen.** A diff without old text says so, rather than calling it a new file.
 
 ### The plan and how a turn ended
 
@@ -113,7 +114,6 @@ The chorister and liturgical colours come in a list of their own.
 
 - **A cut command in the permission box.** A title the service had to cut says so inside the permission box, with the options still shown.
 - **A command's output under its tool call.** A command shows the last lines of its output, and how many lines are hidden.
-- **A diff without old text on screen.** A diff without old text says so, rather than calling it a new file.
 - **Content Chorale can't show.** Content such as an image is named in words as something Chorale can't show.
 
 ### Reading a tool call in full

@@ -152,6 +152,8 @@ func diffRows(item content.Item, width int, method ansi.Method) []string {
 	old := ""
 	if item.OldText != nil {
 		old = *item.OldText
+	} else {
+		rows = append(rows, contentIndent+"(no old text given)")
 	}
 	for _, line := range linediff.Diff(old, item.NewText) {
 		if line.Op == linediff.Same {

@@ -361,3 +361,17 @@ func TestAnEditsDiffUnderItsToolCall(t *testing.T) {
 	wantNoLine(t, a, "- a")
 	wantNoLine(t, a, "+ a")
 }
+
+func TestADiffWithoutOldTextOnScreen(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "Write notes.txt", "kind": "edit", "status": "completed",
+			"content": [{"type": "diff", "path": "/p/notes.txt", "newText": "hello\n"}]}}`))
+
+	svc.Prompt(t, id, "write it")
+
+	a.WaitForText("+ hello")
+	if !below(a.Lines(), "Write notes.txt", "(no old text given)", "+ hello") {
+		t.Errorf("below \"Write notes.txt\" the screen doesn't show \"(no old text given)\" and then \"+ hello\":\n%s", a.Text())
+	}
+	wantNoLine(t, a, "new file")
+}
