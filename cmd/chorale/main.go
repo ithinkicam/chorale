@@ -29,6 +29,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("chorale", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the version and exit")
+	adapter := flags.String("adapter", "", "the absolute path of the adapter executable, for starting the service")
+	claude := flags.String("claude", "", "the absolute path of the claude command, for starting the service")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -50,10 +52,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
 		return 1
 	}
+	executable, err := os.Executable()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
+		return 1
+	}
+	for _, f := range []struct{ name, value string }{{"--adapter", *adapter}, {"--claude", *claude}} {
+		if f.value != "" && !filepath.IsAbs(f.value) {
+			_, _ = fmt.Fprintf(stderr, "chorale: %s needs an absolute path, not %q\n", f.name, f.value)
+			return 2
+		}
+	}
+	if *adapter == "" {
+		*adapter = defaultAdapter(home, executable)
+	}
+	if *claude == "" {
+		*claude = defaultClaude(home)
+	}
 	config := app.Config{
-		Folder: folder,
-		Socket: filepath.Join(serviceDir(home), "serve.sock"),
-		Theme:  theme.Terminal(),
+		Folder:  folder,
+		Socket:  filepath.Join(serviceDir(home), "serve.sock"),
+		Theme:   theme.Terminal(),
+		Starter: serviceStarter{executable: executable, adapter: *adapter, claude: *claude},
 	}
 	if _, err := tea.NewProgram(app.New(config)).Run(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
