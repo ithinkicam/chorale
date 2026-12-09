@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -165,4 +167,26 @@ func TestAServiceThatCantBeStarted(t *testing.T) {
 		t.Errorf("the prompt wasn't kept:\n%s", a.Text())
 	}
 	a.WaitForWithin(5*time.Second, "a second try", func(string) bool { return starter.Calls() >= 2 })
+}
+
+func TestStartingASessionWithTheFirstPrompt(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{
+		Script: `{"prompts": [{"steps": [{"reply": "Running them now."}]}]}`,
+	})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("No sessions yet.")
+	a.Type("run the tests")
+	a.WaitForText("run the tests")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("Running them now.")
+	sessions := svc.Sessions(t)
+	if len(sessions) != 1 || sessions[0].Folder != svc.Folder {
+		t.Errorf("the service holds %v, want one session in %s", sessions, svc.Folder)
+	}
+	prompts := svc.FakeAgentRecord(t).Received("session/prompt")
+	if len(prompts) != 1 || !strings.Contains(string(prompts[0].Params), "run the tests") {
+		t.Errorf("the fake agent received %d prompts %v, want one holding \"run the tests\"", len(prompts), prompts)
+	}
 }

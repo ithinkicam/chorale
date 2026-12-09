@@ -3,10 +3,11 @@ package app_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ithinkicam/chorale/internal/app"
+	"github.com/ithinkicam/chorale/internal/fakeagent"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -448,31 +449,27 @@ const (
 	downWords    = "The Chorale service couldn't be started"
 )
 
-func TestSendingWithNoAgentConnected(t *testing.T) {
+func TestEnterGivesTheAgentThePrompt(t *testing.T) {
 	s := startPromptSession(t)
-	s.givenAtEnd("run the tests")
-
-	s.press(named(tea.KeyEnter, 0))
-
-	s.mt.WaitForText(noAgentWords + " Your prompt is kept.")
-	s.wantText("run the tests")
-}
-
-func TestEnterGivesTheSendHookThePrompt(t *testing.T) {
-	var sent []string
-	hook := func(prompt string) string {
-		sent = append(sent, prompt)
-		return ""
-	}
-	s := startSessionOf(t, func(m tea.Model) tea.Model { return app.WithSend(m, hook) }, termtest.Options{Width: 60, Height: 20})
 	s.typeText("run the tests")
 
 	s.press(named(tea.KeyEnter, 0))
 
-	if len(sent) != 1 || sent[0] != "run the tests" {
-		t.Errorf("the send hook was given %q, want exactly %q once", sent, "run the tests")
+	s.mt.WaitForText("you")
+	deadline := time.Now().Add(termtest.DefaultTimeout)
+	for {
+		if rec, err := fakeagent.ReadRecord(s.svc.Record); err == nil && len(rec.Received("session/prompt")) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the fake agent received no prompt. The screen shows:\n%s", s.mt.Text())
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	s.wantText("run the tests")
+	if prompts := s.svc.FakeAgentRecord(t).Received("session/prompt"); len(prompts) != 1 || !strings.Contains(string(prompts[0].Params), "run the tests") {
+		t.Errorf("the fake agent received %v, want exactly one prompt holding %q", prompts, "run the tests")
+	}
+	s.wantText("")
 }
 
 func TestEnterOnAnEmptyPrompt(t *testing.T) {
@@ -487,7 +484,7 @@ func TestEnterOnAnEmptyPrompt(t *testing.T) {
 }
 
 func TestAStatusMessageGoesAtTheNextKey(t *testing.T) {
-	s := startDownSession(t, "no.")
+	s := startDownSession(t)
 	s.givenAtEnd("run the tests")
 	s.press(named(tea.KeyEnter, 0))
 	s.mt.WaitForText(downWords)
@@ -498,7 +495,7 @@ func TestAStatusMessageGoesAtTheNextKey(t *testing.T) {
 }
 
 func TestAPasteClearsAStatusMessage(t *testing.T) {
-	s := startDownSession(t, "no.")
+	s := startDownSession(t)
 	s.givenAtEnd("run the tests")
 	s.press(named(tea.KeyEnter, 0))
 	s.mt.WaitForText(downWords)

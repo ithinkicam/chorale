@@ -285,8 +285,7 @@ func TestCtrlCOnTheTooSmallScreenKeepsTheRememberedColumn(t *testing.T) {
 }
 
 func TestEnterEndsTheUndoGroup(t *testing.T) {
-	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
-	mt.WaitForText(emptyWords)
+	mt := startDownSession(t).mt
 
 	mt.Type("ab")
 	mt.Send(tea.KeyPressMsg{Code: tea.KeyEnter})

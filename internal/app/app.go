@@ -62,6 +62,8 @@ type Model struct {
 	listMessage   string
 	unreachable   bool
 	downStatus    string
+	firstPrompt   string
+	sendFirst     bool
 	startUntil    time.Time
 	session       string
 	folder        string
@@ -72,15 +74,13 @@ type Model struct {
 	pendingQuit   bool
 	status        string
 	top           int
-	send          func(prompt string) (status string)
 }
 
 const (
-	askToQuit      = "Press Ctrl-C again to quit."
-	promptCleared  = "Prompt cleared. Ctrl-Z brings it back."
-	copied         = "Copied."
-	cut            = "Cut."
-	noAgentMessage = "No agent is connected yet. Your prompt is kept."
+	askToQuit     = "Press Ctrl-C again to quit."
+	promptCleared = "Prompt cleared. Ctrl-Z brings it back."
+	copied        = "Copied."
+	cut           = "Cut."
 
 	connecting      = "Connecting to the Chorale service."
 	noSession       = "No sessions yet."
@@ -102,10 +102,8 @@ func New(config Config) Model {
 	if config.Theme.Name == "" {
 		config.Theme = theme.Terminal()
 	}
-	return Model{config: config, number: 1, listMessage: connecting, prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
+	return Model{config: config, number: 1, listMessage: connecting, prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth}
 }
-
-func noAgent(string) string { return noAgentMessage }
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
@@ -143,6 +141,8 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.connected(msg)
 	case startedMsg:
 		return m.started(msg)
+	case client.ReplyMsg:
+		return m.replied(msg)
 	case client.EventsMsg:
 		return m.applyEvents(msg)
 	case client.RetryMsg:
@@ -250,6 +250,10 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 			m.transcript.Apply(e)
 		}
 	}
+	if m.sendFirst && m.transcript.State() == service.StateReady {
+		m.sendFirst = false
+		return m, tea.Batch(client.Events(m.number, m.client), client.Prompt(m.number, m.client, m.session, m.firstPrompt))
+	}
 	return m, client.Events(m.number, m.client)
 }
 
@@ -282,7 +286,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case bound:
 		m.prompt.Apply(action)
 		if action.Kind == editor.ActionSend && strings.Trim(m.prompt.Text(), " \n") != "" {
-			m.status = m.sendPrompt()
+			return m.sendPrompt()
 		}
 	case msg.Text != "":
 		m.prompt.Insert(msg.Text)
@@ -292,11 +296,32 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) sendPrompt() string {
-	if m.client == nil {
-		return m.downStatus
+func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
+	switch {
+	case m.client == nil:
+		m.status = m.downStatus
+	case m.transcript == nil:
+		return m.startSession()
 	}
-	return m.send(m.prompt.Text())
+	return m, nil
+}
+
+func (m Model) startSession() (tea.Model, tea.Cmd) {
+	m.firstPrompt = m.prompt.Text()
+	m.prompt.Clear()
+	m.folder = m.config.Folder
+	m.transcript = transcript.New()
+	m.transcript.QueuePrompt(m.firstPrompt)
+	return m, client.Start(m.number, m.client, m.folder)
+}
+
+func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
+	if msg.Number != m.number || msg.Method != "session.start" || msg.Err != nil {
+		return m, nil
+	}
+	m.session = msg.Session
+	m.sendFirst = true
+	return m, tea.Batch(client.Subscribe(m.number, m.client, m.session, 0), client.Events(m.number, m.client))
 }
 
 func (m Model) interrupt() (tea.Model, tea.Cmd) {

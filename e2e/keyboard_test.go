@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -132,17 +133,30 @@ func TestDeleteSequenceRemovesTheCharacterAfterTheInsertionPoint(t *testing.T) {
 	}
 }
 
-func TestEnterAsACarriageReturnShowsTheNoAgentMessage(t *testing.T) {
-	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
+func TestEnterAsACarriageReturnSendsThePrompt(t *testing.T) {
+	folder, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := newServiceEnv(t)
+	env.TrustFolders(t, folder)
+	env.StartService(t)
+	term := termtest.Start(t, chorale, termtest.Options{Width: 60, Height: 20, Env: []string{"HOME=" + env.Home}})
+	term.WaitForText("No sessions yet.")
+	term.WaitQuiet(termtest.IdleSettle)
 	term.Send(selectedPrompt)
 	waitForPrompt(t, term, selectedPrompt)
 	term.WaitQuiet(termtest.IdleSettle)
 
 	term.Send("\r")
 
-	term.WaitForText(noAgentWords)
-	term.WaitQuiet(termtest.IdleSettle)
-	if got, ok := promptText(term.Screen()); !ok || got != selectedPrompt {
-		t.Errorf("after Enter, the prompt box holds %q, want %q kept; the screen shows:\n%s", got, selectedPrompt, term.Screen().Text())
-	}
+	term.WaitForCondition("the transcript to hold the prompt under \"you\"", func() bool {
+		lines := term.Screen().Lines()
+		for i, line := range lines[:len(lines)-1] {
+			if strings.TrimSpace(line) == "you" && strings.Contains(lines[i+1], selectedPrompt) {
+				return true
+			}
+		}
+		return false
+	})
 }

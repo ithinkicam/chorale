@@ -95,7 +95,7 @@ func TestTheCountGoesWhenTheSelectionDoes(t *testing.T) {
 }
 
 func TestAnotherMessageTakesTheStatusRowFromTheCount(t *testing.T) {
-	s := startDownSession(t, "no.")
+	s := startDownSession(t)
 	s.givenSelected("run the tests", 5)
 	s.wantStatusRow("  5 characters selected")
 

@@ -63,6 +63,7 @@ func (p probe) View() tea.View { return p.inner.View() }
 type session struct {
 	t     *testing.T
 	mt    *termtest.ModelTerm
+	svc   *termtest.Service
 	seen  *observed
 	syncs int
 }
@@ -80,17 +81,17 @@ func startSessionOf(t *testing.T, prepare func(tea.Model) tea.Model, opts termte
 		return probe{inner: prepare(m), seen: seen}
 	}}).ModelTerm
 	mt.WaitForText(emptyWords)
-	return &session{t: t, mt: mt, seen: seen}
+	return &session{t: t, mt: mt, svc: svc, seen: seen}
 }
 
-// startDownSession runs the app against a service that isn't running and can't be started, for
-// the given reason, and waits until the app says so.
-func startDownSession(t *testing.T, reason string) *session {
+// startDownSession runs the app against a service that isn't running and can't be started, with
+// the reason "no.", and waits until the app says so.
+func startDownSession(t *testing.T) *session {
 	t.Helper()
 	seen := &observed{}
 	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
 	starter := svc.Starter(t)
-	starter.FailWith(reason)
+	starter.FailWith("no.")
 	mt := termtest.StartApp(t, svc, termtest.AppOptions{Options: termtest.Options{Width: 60, Height: 20}, Starter: starter, Wrap: func(m tea.Model) tea.Model {
 		return probe{inner: m, seen: seen}
 	}}).ModelTerm
