@@ -311,3 +311,13 @@ func TestWaitingRequestShownOnOpeningASession(t *testing.T) {
 	a.WaitForText("⚑ Claude asks permission")
 	wantLines(t, a, "rm notes.txt")
 }
+
+func TestARequestWithdrawnByTheService(t *testing.T) {
+	a, svc, id := askingSession(t, askScript)
+
+	svc.StopSession(t, id)
+
+	a.WaitFor("the request to have gone", func(screen string) bool {
+		return strings.Contains(screen, "■ stopped") && !strings.Contains(screen, "⚑ Claude asks permission")
+	})
+}
