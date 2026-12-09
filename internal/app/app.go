@@ -68,6 +68,9 @@ type Model struct {
 	sendFirst     bool
 	sendQueued    bool
 	queuedText    string
+	replayEnd     int64
+	subscribed    bool
+	held          []service.Event
 	pressed       string
 	pressedFor    string
 	startUntil    time.Time
@@ -257,6 +260,7 @@ func (m Model) couldntStart(reason string) (tea.Model, tea.Cmd) {
 
 func (m Model) open(info service.SessionInfo) (tea.Model, tea.Cmd) {
 	m.session = info.Session
+	m.subscribed, m.held = false, nil
 	m.folder = info.Folder
 	m.transcript = transcript.New()
 	if info.Folder != m.config.Folder {
@@ -272,15 +276,24 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 	if msg.Number != m.number || m.transcript == nil {
 		return m, nil
 	}
-	cmds := []tea.Cmd{nil}
-	for _, e := range msg.Events {
-		if e.Session == m.session && rings(e) {
+	if !m.subscribed {
+		m.held = append(m.held, msg.Events...)
+		return m, client.Events(m.number, m.client)
+	}
+	model, cmd := m.processEvents(msg.Events)
+	return model, tea.Batch(cmd, m.bells(msg.Events), client.Events(m.number, m.client))
+}
+
+// bells rings once for each live event that rings it. The events up to where the subscription's
+// replay ended are not live.
+func (m Model) bells(events []service.Event) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, e := range events {
+		if e.Session == m.session && e.Seq > m.replayEnd && rings(e) {
 			cmds = append(cmds, tea.Raw("\a"))
 		}
 	}
-	model, cmd := m.processEvents(msg)
-	cmds[0] = cmd
-	return model, tea.Batch(cmds...)
+	return tea.Batch(cmds...)
 }
 
 // rings says the event is one that rings the bell.
@@ -294,8 +307,8 @@ func rings(e service.Event) bool {
 	return false
 }
 
-func (m Model) processEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
-	for _, e := range msg.Events {
+func (m Model) processEvents(events []service.Event) (tea.Model, tea.Cmd) {
+	for _, e := range events {
 		if e.Session == m.session {
 			m.transcript.Apply(e)
 		}
@@ -308,17 +321,17 @@ func (m Model) processEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 			m.prompt.Insert(text)
 			m.status = promptNotSent
 		}
-		return m, client.Events(m.number, m.client)
+		return m, nil
 	}
 	if m.sendFirst && m.transcript.State() == service.StateReady {
 		m.sendFirst = false
-		return m, tea.Batch(client.Events(m.number, m.client), client.Prompt(m.number, m.client, m.session, m.firstPrompt))
+		return m, client.Prompt(m.number, m.client, m.session, m.firstPrompt)
 	}
 	if m.sendQueued && m.transcript.Pending() != nil && m.transcript.State() == service.StateReady {
 		m.sendQueued = false
-		return m, tea.Batch(client.Events(m.number, m.client), client.Prompt(m.number, m.client, m.session, m.queuedText))
+		return m, client.Prompt(m.number, m.client, m.session, m.queuedText)
 	}
-	return m, client.Events(m.number, m.client)
+	return m, nil
 }
 
 func supportsGraphemes(setting ansi.ModeSetting) bool {
@@ -422,6 +435,13 @@ func (m Model) refused(err error) Model {
 }
 
 func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
+	if msg.Number == m.number && msg.Method == "session.subscribe" && msg.Err == nil && !m.subscribed {
+		m.subscribed, m.replayEnd = true, msg.LastSeq
+		held := m.held
+		m.held = nil
+		model, cmd := m.processEvents(held)
+		return model, tea.Batch(cmd, m.bells(held))
+	}
 	if msg.Number == m.number && msg.Method == "approvals.answer" && msg.Err != nil {
 		m.status = msg.Err.Error()
 		var refusal *api.Error
@@ -437,6 +457,7 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 		return m.refused(msg.Err), nil
 	}
 	m.session = msg.Session
+	m.subscribed, m.held = false, nil
 	m.sendFirst = true
 	return m, tea.Batch(client.Subscribe(m.number, m.client, m.session, 0), client.Events(m.number, m.client))
 }
