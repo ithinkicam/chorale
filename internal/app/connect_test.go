@@ -124,3 +124,18 @@ func TestOpeningARunningSession(t *testing.T) {
 		t.Errorf("the screen doesn't show \"There are two files.\" under \"claude\":\n%s", a.Text())
 	}
 }
+
+func TestStartingTheServiceWhenNoneIsRunning(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	starter := svc.Starter(t)
+	starter.Hold()
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Starter: starter})
+
+	a.WaitForText("Starting the Chorale service.")
+	starter.Release()
+	a.WaitForText("No sessions yet.")
+	if starter.Calls() != 1 {
+		t.Errorf("the service was started %d times, want once", starter.Calls())
+	}
+}

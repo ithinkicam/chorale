@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -28,12 +29,29 @@ const (
 	MinHeight = 20
 )
 
+const (
+	startLimit = 5 * time.Second
+	startPoll  = 100 * time.Millisecond
+)
+
+type startedMsg struct {
+	number int
+	err    error
+}
+
+// Starter starts the Chorale service in the background, and returns once it has been started.
+type Starter interface {
+	Start() error
+}
+
 // Config is what Chorale starts with: the project folder, the path of the
 // service's socket, and the theme. A Config with no theme uses the terminal theme.
 type Config struct {
 	Folder string
 	Socket string
 	Theme  theme.Theme
+	// Starter starts the service when nothing is listening. Nil means Chorale has no way to.
+	Starter Starter
 }
 
 // Model is Chorale's top-level Bubble Tea model.
@@ -43,6 +61,7 @@ type Model struct {
 	client        *api.Client
 	listMessage   string
 	unreachable   bool
+	startUntil    time.Time
 	session       string
 	folder        string
 	transcript    *transcript.Transcript
@@ -62,11 +81,13 @@ const (
 	cut            = "Cut."
 	noAgentMessage = "No agent is connected yet. Your prompt is kept."
 
-	connecting  = "Connecting to the Chorale service."
-	noSession   = "No sessions yet."
-	noneRunning = "No session is running."
-	notRunning  = "The Chorale service isn't running."
-	noAnswer    = "The Chorale service didn't answer within 5 seconds. Trying again."
+	connecting      = "Connecting to the Chorale service."
+	noSession       = "No sessions yet."
+	noneRunning     = "No session is running."
+	notRunning      = "The Chorale service isn't running."
+	couldntStart    = "The Chorale service couldn't be started: "
+	startingService = "Starting the Chorale service."
+	noAnswer        = "The Chorale service didn't answer within 5 seconds. Trying again."
 )
 
 const (
@@ -119,6 +140,8 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.press(msg)
 	case client.ConnectedMsg:
 		return m.connected(msg)
+	case startedMsg:
+		return m.started(msg)
 	case client.EventsMsg:
 		return m.applyEvents(msg)
 	case client.RetryMsg:
@@ -139,16 +162,9 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.Err != nil {
-		m.listMessage = notRunning
-		if !m.unreachable {
-			m.unreachable = true
-			if msg.Failure == client.NotAnswering {
-				m.status = noAnswer
-			}
-		}
-		return m, client.RetryAfter(m.number, client.RetryInterval)
+		return m.failedToConnect(msg)
 	}
-	m.unreachable = false
+	m.unreachable, m.startUntil = false, time.Time{}
 	m.client = msg.Client
 	for _, info := range msg.Sessions {
 		if info.State != service.StateStopped && info.State != service.StateFailed {
@@ -160,6 +176,56 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 		m.listMessage = noneRunning
 	}
 	return m, nil
+}
+
+func (m Model) failedToConnect(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
+	if msg.Failure == client.NotListening && m.config.Starter != nil {
+		switch {
+		case m.startUntil.IsZero():
+			if !m.unreachable {
+				m.listMessage = startingService
+			}
+			m.startUntil = time.Now().Add(startLimit)
+			return m, m.start()
+		case time.Now().After(m.startUntil):
+			return m.couldntStart("it didn't answer within 5 seconds.")
+		}
+		return m, client.RetryAfter(m.number, startPoll)
+	}
+	m.listMessage = notRunning
+	if !m.unreachable {
+		m.unreachable = true
+		if msg.Failure == client.NotAnswering {
+			m.status = noAnswer
+		}
+	}
+	return m, client.RetryAfter(m.number, client.RetryInterval)
+}
+
+func (m Model) start() tea.Cmd {
+	number, starter := m.number, m.config.Starter
+	return func() tea.Msg { return startedMsg{number: number, err: starter.Start()} }
+}
+
+func (m Model) started(msg startedMsg) (tea.Model, tea.Cmd) {
+	if msg.number != m.number {
+		return m, nil
+	}
+	if msg.err != nil {
+		return m.couldntStart(msg.err.Error())
+	}
+	m.number++
+	return m, client.Connect(m.number, m.config.Socket, client.ConnectLimit)
+}
+
+func (m Model) couldntStart(reason string) (tea.Model, tea.Cmd) {
+	m.startUntil = time.Time{}
+	m.listMessage = notRunning
+	if !m.unreachable {
+		m.unreachable = true
+		m.status = couldntStart + reason + " Trying again."
+	}
+	return m, client.RetryAfter(m.number, client.RetryInterval)
 }
 
 func (m Model) open(info service.SessionInfo) (tea.Model, tea.Cmd) {

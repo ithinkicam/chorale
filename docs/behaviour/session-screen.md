@@ -15,6 +15,10 @@ The chorister and liturgical colours come in a list of their own.
 - **A service that doesn't answer.** When something at the service's socket never answers, the screen says it is connecting, then after 5 seconds that the service didn't answer and Chorale is trying again.
 - **Opening a running session.** When the service holds a session that is running, Chorale opens it and shows its whole transcript.
 
+### Starting the service
+
+- **Starting the service when none is running.** When no service is running, Chorale starts `chorale serve` in the background, says it is starting the service, and connects once it answers.
+
 ### Themes
 
 - **The contrast theme's colours pass 7 to 1.** Every text colour in the contrast theme reaches a contrast ratio of at least 7 to 1 against black.
@@ -25,7 +29,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Starting the service
 
-- **Starting the service when none is running.** When no service is running, Chorale starts `chorale serve` in the background, says it is starting the service, and connects once it answers.
 - **The service outlives Chorale.** A service Chorale started keeps running after Chorale quits, and so does its session.
 - **A service that can't be started.** When the service can't be started, the status rows say so and why, wrapped to 60 columns, the prompt is kept, and Chorale tries again every 2 seconds.
 - **Sending once the service is up.** A prompt sent while Chorale starts the service reaches a new session in the project folder once the service answers.
