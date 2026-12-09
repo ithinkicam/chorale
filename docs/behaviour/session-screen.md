@@ -134,6 +134,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Many options at 60 by 20.** Many options scroll within the box, which says how many are above and below.
 - **A very long option at 60 by 20.** An option too long for the screen is cut, says Ctrl-O shows it in full, and the reader shows all of it.
 
+### The bell
+
+- **Bell for a permission request.** One bell when a permission request arrives.
+
 ### The prompt box on the session screen
 
 - **Keys that insert a new line.** Shift-Enter, Option-Enter and Ctrl-J each insert a new line.
@@ -219,7 +223,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The bell
 
-- **Bell for a permission request.** One bell when a permission request arrives.
 - **Bell when a turn ends.** One bell when a turn ends.
 - **Bell when the session fails.** One bell when the session fails.
 - **No bell for a replayed session.** No bell for events replayed on opening a session.

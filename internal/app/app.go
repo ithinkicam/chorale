@@ -272,6 +272,23 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 	if msg.Number != m.number || m.transcript == nil {
 		return m, nil
 	}
+	cmds := []tea.Cmd{nil}
+	for _, e := range msg.Events {
+		if e.Session == m.session && rings(e) {
+			cmds = append(cmds, tea.Raw("\a"))
+		}
+	}
+	model, cmd := m.processEvents(msg)
+	cmds[0] = cmd
+	return model, tea.Batch(cmds...)
+}
+
+// rings says the event is one that rings the bell.
+func rings(e service.Event) bool {
+	return e.Kind == service.KindPermissionRequest
+}
+
+func (m Model) processEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 	for _, e := range msg.Events {
 		if e.Session == m.session {
 			m.transcript.Apply(e)
