@@ -400,3 +400,20 @@ func TestTheLabelWhileTheBoxHasFocus(t *testing.T) {
 	wantNoLine(t, a, "▸ Prompt")
 	wantLines(t, a, "Prompt")
 }
+
+func TestTypingWhileARequestWaits(t *testing.T) {
+	a, svc, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyTab})
+	a.WaitForText("▸ Prompt")
+	a.Type("and then")
+
+	a.WaitFor("the typed text in the prompt", func(screen string) bool { return strings.Contains(screen, "and then") })
+	if text := promptText(t, a.ModelTerm); text != "and then" {
+		t.Errorf("the prompt is %q, want \"and then\"", text)
+	}
+	wantLines(t, a, "⚑ Claude asks permission")
+	wantNoLine(t, a, "▶")
+	wantNoAnswer(t, svc)
+}

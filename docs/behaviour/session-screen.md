@@ -106,6 +106,7 @@ The chorister and liturgical colours come in a list of their own.
 ### One focus marker
 
 - **The label while the box has focus.** While the request has focus, only the request shows a focus marker.
+- **Typing while a request waits.** Tab moves to the prompt while a request waits, and only the prompt shows a focus marker.
 
 ### The row budget at 60 by 20
 
@@ -188,7 +189,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### One focus marker
 
-- **Typing while a request waits.** Tab moves to the prompt while a request waits, and only the prompt shows a focus marker.
+
 
 ### After an answer
 
