@@ -18,6 +18,7 @@ The chorister and liturgical colours come in a list of their own.
 ### Starting the service
 
 - **Starting the service when none is running.** When no service is running, Chorale starts `chorale serve` in the background, says it is starting the service, and connects once it answers.
+- **A service that can't be started.** When the service can't be started, the status rows say so and why, wrapped to 60 columns, the prompt is kept, and Chorale tries again every 2 seconds.
 
 ### Themes
 
@@ -27,10 +28,11 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Connecting when Chorale starts
 
+
+
 ### Starting the service
 
 - **The service outlives Chorale.** A service Chorale started keeps running after Chorale quits, and so does its session.
-- **A service that can't be started.** When the service can't be started, the status rows say so and why, wrapped to 60 columns, the prompt is kept, and Chorale tries again every 2 seconds.
 - **Sending once the service is up.** A prompt sent while Chorale starts the service reaches a new session in the project folder once the service answers.
 - **Trying again stays still.** While Chorale keeps trying to reach the service, it writes nothing to the terminal unless something changes.
 

@@ -139,3 +139,30 @@ func TestStartingTheServiceWhenNoneIsRunning(t *testing.T) {
 		t.Errorf("the service was started %d times, want once", starter.Calls())
 	}
 }
+
+func TestAServiceThatCantBeStarted(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	starter := svc.Starter(t)
+	starter.FailWith("the adapter isn't at /opt/chorale/claude-agent-acp. Run make adapters in the Chorale repo.")
+	starter.Hold()
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Starter: starter})
+	a.WaitForText("Starting the Chorale service.")
+	a.Type("keep me")
+	a.WaitForText("keep me")
+	starter.Release()
+
+	want := "The Chorale service couldn't be started: the adapter isn't at /opt/chorale/claude-agent-acp. Run make adapters in the Chorale repo. Trying again."
+	a.WaitForWithin(5*time.Second, "the reason the service couldn't be started", func(string) bool {
+		return statusWords(t, a) == want
+	})
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+	if !strings.Contains(a.Text(), "keep me") {
+		t.Errorf("the prompt wasn't kept:\n%s", a.Text())
+	}
+	a.WaitForWithin(5*time.Second, "a second try", func(string) bool { return starter.Calls() >= 2 })
+}
