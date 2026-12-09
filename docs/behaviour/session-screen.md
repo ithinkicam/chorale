@@ -113,6 +113,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **Bypassing permissions needs a second press.** An option that bypasses permissions needs the same key twice, and the first press says what it will do.
 - **Another key cancels the second press.** Any other key cancels a pending second press.
+- **Approving edits by hand needs a second press.** Leaving auto mode to approve each edit needs a second press too.
 
 ### One focus marker
 
@@ -201,7 +202,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Options that need a second press
 
-- **Approving edits by hand needs a second press.** Leaving auto mode to approve each edit needs a second press too.
 - **An allow-always option needs a second press.** An option that allows something for good needs a second press, and names what will stop being asked.
 
 ### One focus marker

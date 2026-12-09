@@ -783,7 +783,7 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 func (m *Model) choose(request *transcript.Request, option int, key string) tea.Cmd {
 	if words, needs := secondPress(request.Options[option]); needs && m.pressed != key {
 		m.pressed, m.pressedFor = key, request.ID
-		m.status = "Press " + key + " again to " + words
+		m.status = "Press " + strings.ToUpper(key[:1]) + key[1:] + " again to " + words
 		return nil
 	}
 	m.pressed = ""
