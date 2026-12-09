@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
 func TestAPromptQueuedDuringATurn(t *testing.T) {
@@ -70,4 +72,36 @@ func TestTabMovesFocusBackToTheBox(t *testing.T) {
 	a.WaitForText("▶ 1  Yes (allow once)")
 	wantNoLine(t, a, "▸ Prompt")
 	wantNoAnswer(t, svc)
+}
+
+// workingSession opens a session whose fake agent works on a first prompt until the file gate
+// exists, then says "Gate open." and works on nothing else.
+func workingSession(t *testing.T) (*termtest.App, *termtest.Service, string) {
+	t.Helper()
+	gate := filepath.Join(t.TempDir(), "turn")
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"wait_for_file": "`+gate+`"}, {"reply": "Gate open."}]}, {"steps": [{"reply": "Second turn."}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("♪ working")
+	return a, svc, gate
+}
+
+func queueAPrompt(a *termtest.App, text string) {
+	a.Type(text)
+	a.WaitForText(text)
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+	a.WaitForText("you · queued")
+}
+
+func TestASecondPromptWhileOneIsQueued(t *testing.T) {
+	a, _, _ := workingSession(t)
+	queueAPrompt(a, "first")
+	a.Type("second")
+	a.WaitForText("second")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	waitForStatus(a, "A prompt is already queued. Esc takes it back.")
+	if text := promptText(t, a.ModelTerm); text != "second" {
+		t.Errorf("the prompt is %q, want \"second\"", text)
+	}
 }

@@ -101,6 +101,7 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	alreadyQueued = "A prompt is already queued. Esc takes it back."
 	noRefusal     = "This request has no option that refuses. Choose one by its number."
 	nothingToRead = "There's no tool call to read yet."
 
@@ -402,6 +403,8 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.queuedText = m.prompt.Text()
 		m.prompt.Clear()
 		m.sendQueued = true
+	case m.session != "" && m.busy():
+		m.status = alreadyQueued
 	}
 	return m, nil
 }
