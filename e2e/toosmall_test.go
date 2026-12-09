@@ -39,7 +39,7 @@ func TestQuittingFromTheTooSmallScreen(t *testing.T) {
 }
 
 func TestQDoesNothingOnTheTooSmallScreen(t *testing.T) {
-	term := termtest.Start(t, chorale, termtest.Options{Width: 40, Height: 20})
+	term := startWithService(t, termtest.Options{Width: 40, Height: 20})
 	screen := term.Screen()
 	term.WaitForText(tooSmallWords)
 

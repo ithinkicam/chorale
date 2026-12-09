@@ -9,9 +9,18 @@ import (
 
 var sessionListWords = []string{"♪ chorale", "No sessions yet.", "▸ Prompt", "Enter send · Ctrl-C quit"}
 
+// startWithService starts chorale in a pseudo-terminal, with a running service that holds no session.
+func startWithService(t *testing.T, opts termtest.Options) *termtest.Term {
+	t.Helper()
+	env := newServiceEnv(t)
+	env.StartService(t)
+	opts.Env = append(opts.Env, "HOME="+env.Home)
+	return termtest.Start(t, chorale, opts)
+}
+
 func startSessionList(t *testing.T, opts termtest.Options) *termtest.Term {
 	t.Helper()
-	term := termtest.Start(t, chorale, opts)
+	term := startWithService(t, opts)
 	for _, words := range sessionListWords {
 		term.WaitForText(words)
 	}
