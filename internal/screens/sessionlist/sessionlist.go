@@ -40,15 +40,15 @@ type Prompt struct {
 	CtrlC     string
 }
 
-// Render draws the empty session list, in the theme, for a window of the given height,
+// Render draws the session list with its message, in the theme, for a window of the given height,
 // which must be at least 20 rows, with the prompt box above the key line.
-func Render(th theme.Theme, height int, prompt Prompt) screens.Screen {
+func Render(th theme.Theme, height int, message string, prompt Prompt) screens.Screen {
 	statusRow := height - 2
 	textTop := statusRow - len(prompt.Rows)
 	strong := th.Text.Bold(true)
 	rows := make([]string, height)
 	rows[0] = th.Title.Render(Title)
-	rows[emptyRow] = strings.Repeat(" ", emptyColumn) + Empty
+	rows[emptyRow] = strings.Repeat(" ", emptyColumn) + message
 	rows[textTop-1] = strong.Render(label) + counts(prompt.Above, prompt.Below)
 	for i, row := range prompt.Rows {
 		rows[textTop+i] = strings.Repeat(" ", indent) + row.Before + marked(th, row.Selected) + row.After

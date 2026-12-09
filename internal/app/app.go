@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ithinkicam/chorale/internal/api"
+	"github.com/ithinkicam/chorale/internal/client"
 	"github.com/ithinkicam/chorale/internal/editor"
 	"github.com/ithinkicam/chorale/internal/screens"
 	"github.com/ithinkicam/chorale/internal/screens/sessionlist"
@@ -32,6 +34,9 @@ type Config struct {
 // Model is Chorale's top-level Bubble Tea model.
 type Model struct {
 	config        Config
+	number        int
+	client        *api.Client
+	listMessage   string
 	width, height int
 	prompt        *editor.Editor
 	method        ansi.Method
@@ -47,6 +52,11 @@ const (
 	copied         = "Copied."
 	cut            = "Cut."
 	noAgentMessage = "No agent is connected yet. Your prompt is kept."
+
+	connecting  = "Connecting to the Chorale service."
+	noSession   = "No sessions yet."
+	noneRunning = "No session is running."
+	notRunning  = "The Chorale service isn't running."
 )
 
 const (
@@ -60,13 +70,15 @@ func New(config Config) Model {
 	if config.Theme.Name == "" {
 		config.Theme = theme.Terminal()
 	}
-	return Model{config: config, prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
+	return Model{config: config, number: 1, listMessage: connecting, prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
 }
 
 func noAgent(string) string { return noAgentMessage }
 
 // Init implements tea.Model.
-func (m Model) Init() tea.Cmd { return nil }
+func (m Model) Init() tea.Cmd {
+	return client.Connect(m.number, m.config.Socket, client.ConnectLimit)
+}
 
 // Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -95,6 +107,27 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyPressMsg:
 		return m.press(msg)
+	case client.ConnectedMsg:
+		return m.connected(msg)
+	}
+	return m, nil
+}
+
+func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
+	if msg.Number != m.number {
+		if msg.Client != nil {
+			_ = msg.Client.Close() // an old connection, whose answer is no longer wanted
+		}
+		return m, nil
+	}
+	if msg.Err != nil {
+		m.listMessage = notRunning
+		return m, nil
+	}
+	m.client = msg.Client
+	m.listMessage = noSession
+	if len(msg.Sessions) > 0 {
+		m.listMessage = noneRunning
 	}
 	return m, nil
 }
@@ -141,7 +174,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m Model) interrupt() (tea.Model, tea.Cmd) {
 	switch {
 	case m.pendingQuit:
-		return m, tea.Quit
+		return m, m.quit()
 	case m.tooSmall() || m.prompt.Text() == "":
 		m.pendingQuit = true
 	case m.prompt.HasSelection():
@@ -151,6 +184,17 @@ func (m Model) interrupt() (tea.Model, tea.Cmd) {
 		m.status = promptCleared
 	}
 	return m, nil
+}
+
+func (m Model) quit() tea.Cmd {
+	if m.client == nil {
+		return tea.Quit
+	}
+	c := m.client
+	return tea.Sequence(func() tea.Msg {
+		_ = c.Close() // the program is ending, so a failed close changes nothing
+		return nil
+	}, tea.Quit)
 }
 
 func (m Model) copySelection() (tea.Model, tea.Cmd) {
@@ -189,7 +233,7 @@ func (m Model) View() tea.View {
 	if m.tooSmall() {
 		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
-		screen = sessionlist.Render(m.config.Theme, m.height, m.promptBox())
+		screen = sessionlist.Render(m.config.Theme, m.height, m.listMessage, m.promptBox())
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)

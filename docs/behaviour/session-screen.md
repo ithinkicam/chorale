@@ -8,6 +8,10 @@ The chorister and liturgical colours come in a list of their own.
 
 ## Built
 
+### Connecting when Chorale starts
+
+- **Only a stopped session.** When the service holds only ended sessions, the screen says "No session is running."
+
 ### Themes
 
 - **The contrast theme's colours pass 7 to 1.** Every text colour in the contrast theme reaches a contrast ratio of at least 7 to 1 against black.
@@ -18,7 +22,6 @@ The chorister and liturgical colours come in a list of their own.
 
 - **Opening a running session.** When the service holds a session that is running, Chorale opens it and shows its whole transcript.
 - **No session at all.** When the service holds no session, the screen says "No sessions yet." and the status row is empty.
-- **Only a stopped session.** When the service holds only ended sessions, the screen says "No session is running."
 - **A service that doesn't answer.** When something at the service's socket never answers, the screen says it is connecting, then after 5 seconds that the service didn't answer and Chorale is trying again.
 
 ### Starting the service

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ithinkicam/chorale/internal/api"
 	"github.com/ithinkicam/chorale/internal/fakeagent"
@@ -220,4 +221,60 @@ func writeScript(t testing.TB, script, record string) string {
 	path := filepath.Join(t.TempDir(), "script.json")
 	writeFile(t, path, string(data))
 	return path
+}
+
+// StartSession starts a session in the project folder and returns its identifier.
+func (s *Service) StartSession(t testing.TB) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
+	defer cancel()
+	var result struct {
+		Session string `json:"session"`
+	}
+	if err := s.Dial(t).Call(ctx, "session.start", map[string]string{"folder": s.Folder}, &result); err != nil {
+		t.Fatalf("starting a session in %s: %v", s.Folder, err)
+	}
+	return result.Session
+}
+
+// Sessions lists the service's sessions, newest first.
+func (s *Service) Sessions(t testing.TB) []service.SessionInfo {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
+	defer cancel()
+	var result struct {
+		Sessions []service.SessionInfo `json:"sessions"`
+	}
+	if err := s.Dial(t).Call(ctx, "session.list", nil, &result); err != nil {
+		t.Fatalf("listing the sessions: %v", err)
+	}
+	return result.Sessions
+}
+
+// WaitForState waits until the session is in the state, and fails the test if it isn't within DefaultTimeout.
+func (s *Service) WaitForState(t testing.TB, session string, state service.State) {
+	t.Helper()
+	deadline := time.Now().Add(DefaultTimeout)
+	for {
+		for _, info := range s.Sessions(t) {
+			if info.Session == session && info.State == state {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the session %s never became %s; the service holds %v", session, state, s.Sessions(t))
+		}
+		time.Sleep(pollInterval)
+	}
+}
+
+// StopSession stops the session and waits until it is stopped.
+func (s *Service) StopSession(t testing.TB, session string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
+	defer cancel()
+	if err := s.Dial(t).Call(ctx, "session.stop", map[string]string{"session": session}, nil); err != nil {
+		t.Fatalf("stopping %s: %v", session, err)
+	}
+	s.WaitForState(t, session, service.StateStopped)
 }
