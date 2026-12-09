@@ -137,14 +137,50 @@ func toolRows(e *transcript.Entry, width int, method ansi.Method) []string {
 
 const contentIndent = "    "
 
+const contentLimit = 4
+
+var contentKinds = map[string]bool{"edit": true, "delete": true, "move": true, "execute": true, "switch_mode": true}
+
 func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []string {
+	if !contentKinds[tool.Kind] && tool.Status != "failed" {
+		return nil
+	}
 	var rows []string
 	for _, item := range tool.Content {
-		if item.Type == content.TypeDiff {
+		switch item.Type {
+		case content.TypeDiff:
 			rows = append(rows, diffRows(item, width, method)...)
+		case content.TypeText:
+			for _, line := range strings.Split(unfenced(item.Text), "\n") {
+				for _, row := range transcript.Wrap(line, width-len(contentIndent), method) {
+					rows = append(rows, contentIndent+row)
+				}
+			}
 		}
 	}
-	return rows
+	if len(rows) <= contentLimit {
+		return rows
+	}
+	more := contentIndent + fmt.Sprintf("… %d more lines · Ctrl-O shows all", len(rows)-contentLimit)
+	if tool.Kind == "execute" || tool.Status == "failed" {
+		return append([]string{more}, rows[len(rows)-contentLimit:]...)
+	}
+	return append(rows[:contentLimit:contentLimit], more)
+}
+
+// unfenced removes one fence of three or more backticks around the whole text.
+func unfenced(text string) string {
+	text = strings.TrimRight(text, "\n")
+	lines := strings.Split(text, "\n")
+	if len(lines) < 2 {
+		return text
+	}
+	first, last := strings.TrimSpace(lines[0]), strings.TrimSpace(lines[len(lines)-1])
+	ticks := len(first) - len(strings.TrimLeft(first, "`"))
+	if ticks < 3 || last != strings.Repeat("`", len(last)) || len(last) < ticks {
+		return text
+	}
+	return strings.Join(lines[1:len(lines)-1], "\n")
 }
 
 func diffRows(item content.Item, width int, method ansi.Method) []string {

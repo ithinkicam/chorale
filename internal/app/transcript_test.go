@@ -375,3 +375,17 @@ func TestADiffWithoutOldTextOnScreen(t *testing.T) {
 	}
 	wantNoLine(t, a, "new file")
 }
+
+func TestACommandsOutputUnderItsToolCall(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "seq 10", "kind": "execute", "status": "completed",
+			"content": [{"type": "content", "content": {"type": "text", "text": "`+"```console"+`\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n`+"```"+`"}}]}}`))
+
+	svc.Prompt(t, id, "count")
+
+	a.WaitForText("10")
+	if !below(a.Lines(), "✓ done run seq 10", "… 6 more lines · Ctrl-O shows all", "7", "8", "9", "10") {
+		t.Errorf("below \"✓ done run seq 10\" the screen doesn't show the note and then 7 to 10:\n%s", a.Text())
+	}
+	wantNoLine(t, a, "```")
+}
