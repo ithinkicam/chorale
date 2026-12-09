@@ -81,7 +81,11 @@ func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Metho
 	var label string
 	switch e.Kind {
 	case transcript.PromptEntry:
-		label = th.User.Bold(true).Render("you")
+		words := "you"
+		if e.Prompt == transcript.Queued {
+			words += " · queued"
+		}
+		label = th.User.Bold(true).Render(words)
 	case transcript.ReplyEntry:
 		label = th.Agent.Bold(true).Render("claude")
 	default:

@@ -412,7 +412,7 @@ func (m Model) sessionView() session.View {
 
 func stateWords(state service.State) string {
 	switch state {
-	case service.StateStarting:
+	case "", service.StateStarting:
 		return "… starting"
 	case service.StateReady:
 		return "✓ ready"

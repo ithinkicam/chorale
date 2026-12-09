@@ -23,6 +23,7 @@ The chorister and liturgical colours come in a list of their own.
 ### The first prompt starts a session
 
 - **Starting a session with the first prompt.** With no session running, the first prompt starts one in the folder Chorale was started in, and is sent to it once.
+- **Header while starting.** While the session starts, the header says it is starting, and the prompt is shown as queued.
 
 ### Themes
 
@@ -42,7 +43,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The first prompt starts a session
 
-- **Header while starting.** While the session starts, the header says it is starting, and the prompt is shown as queued.
 - **Starting in an untrusted folder.** In a folder Claude Code hasn't trusted, the status rows show the service's message, and the prompt stays in the box.
 - **The first prompt comes back when the session fails.** If the session fails before the first prompt is sent, the prompt comes back to the box and the screen says it wasn't sent.
 

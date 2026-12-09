@@ -190,3 +190,21 @@ func TestStartingASessionWithTheFirstPrompt(t *testing.T) {
 		t.Errorf("the fake agent received %d prompts %v, want one holding \"run the tests\"", len(prompts), prompts)
 	}
 }
+
+func TestHeaderWhileStarting(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"initialize": [{"pause": "3s"}]}`})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("No sessions yet.")
+	a.Type("hello")
+	a.WaitForText("hello")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("you · queued")
+	if lines := a.Lines(); !strings.Contains(lines[2], "… starting") {
+		t.Errorf("the header's state row reads %q, want it to show \"… starting\":\n%s", lines[2], a.Text())
+	}
+	if !underLabel(a.Lines(), "you · queued", "hello") {
+		t.Errorf("the screen doesn't show \"hello\" under \"you · queued\":\n%s", a.Text())
+	}
+}
