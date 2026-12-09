@@ -305,6 +305,12 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.interrupt()
 	}
 	m.pendingQuit = false
+	if m.boxFocus && m.oldestRequest() != nil && !m.reading {
+		if cmd, handled := m.boxKey(msg); handled {
+			return m, cmd
+		}
+		m.boxFocus = false
+	}
 	switch {
 	case m.tooSmall():
 	case m.reading:
@@ -658,4 +664,13 @@ func (m *Model) focusRequest() {
 		m.asked, m.option = request.ID, 0
 		m.boxFocus = m.boxFocus || (m.prompt.Text() == "" && !m.reading)
 	}
+}
+
+// boxKey handles a key while the permission box has focus. It reports whether the box used the key.
+func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
+	request := m.oldestRequest()
+	if n, err := strconv.Atoi(msg.String()); err == nil && n >= 1 && n <= min(9, len(request.Options)) {
+		return client.Answer(m.number, m.client, request.ID, request.Options[n-1].ID), true
+	}
+	return nil, false
 }

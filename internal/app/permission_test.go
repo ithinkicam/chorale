@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
@@ -131,5 +132,37 @@ func TestPermissionPromptWithColourOff(t *testing.T) {
 		if strings.Contains(line, "1  Yes (allow once)") && !strings.HasPrefix(line, "▶") {
 			t.Errorf("the row %q doesn't start with \"▶\"", line)
 		}
+	}
+}
+
+// waitForAnswer waits until the fake agent has received an answer, and returns the option it chose.
+func waitForAnswer(t *testing.T, svc *termtest.Service) string {
+	t.Helper()
+	deadline := time.Now().Add(termtest.DefaultTimeout)
+	for {
+		for _, answer := range svc.FakeAgentRecord(t).Responses() {
+			if option := regexp.MustCompile(`"optionId":"([^"]*)"`).FindStringSubmatch(string(answer.Result)); option != nil {
+				return option[1]
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fake agent got no answer to its permission request")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestADigitOnAnEmptyPromptAnswersAtOnce(t *testing.T) {
+	a, svc, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Type("2")
+
+	if option := waitForAnswer(t, svc); option != "no" {
+		t.Errorf("the fake agent was answered %q, want \"no\"", option)
+	}
+	a.WaitForText("Asked.")
+	if text := promptText(t, a.ModelTerm); text != "" {
+		t.Errorf("the prompt is %q, want it empty", text)
 	}
 }
