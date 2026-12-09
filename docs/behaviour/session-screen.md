@@ -40,6 +40,7 @@ The chorister and liturgical colours come in a list of their own.
 ### A prompt whose outcome isn't known
 
 - **Lost before the service got the prompt.** If the connection drops before the service has the prompt, the prompt comes back to the box after reconnecting.
+- **Lost after the service got the prompt.** If the connection drops after the service has the prompt, it is shown once and never sent twice.
 
 ### The header
 
@@ -202,7 +203,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### A prompt whose outcome isn't known
 
-- **Lost after the service got the prompt.** If the connection drops after the service has the prompt, it is shown once and never sent twice.
+
 
 ### The header
 

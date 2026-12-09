@@ -58,3 +58,27 @@ func TestLostBeforeTheServiceGotThePrompt(t *testing.T) {
 		t.Errorf("the fake agent received %d prompts, want none", len(prompts))
 	}
 }
+
+func TestLostAfterTheServiceGotThePrompt(t *testing.T) {
+	a, svc := readySessionThroughTheProxy(t)
+	a.Proxy.DropAfter("session.prompt")
+	a.Type("run the tests")
+	a.WaitForText("run the tests")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("Running them.")
+	a.WaitForText("✓ ready")
+	if n := strings.Count(a.Text(), "run the tests"); n != 1 {
+		t.Errorf("the screen shows \"run the tests\" %d times, want once:\n%s", n, a.Text())
+	}
+	if !underLabel(a.Lines(), "you", "run the tests") {
+		t.Errorf("\"run the tests\" isn't under \"you\":\n%s", a.Text())
+	}
+	if text := promptText(t, a.ModelTerm); text != "" {
+		t.Errorf("the prompt is %q, want it empty", text)
+	}
+	if prompts := svc.FakeAgentRecord(t).Received("session/prompt"); len(prompts) != 1 {
+		t.Errorf("the fake agent received %d prompts, want 1", len(prompts))
+	}
+}
