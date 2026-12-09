@@ -285,7 +285,13 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 
 // rings says the event is one that rings the bell.
 func rings(e service.Event) bool {
-	return e.Kind == service.KindPermissionRequest || e.Kind == service.KindTurnEnd
+	switch e.Kind {
+	case service.KindPermissionRequest, service.KindTurnEnd:
+		return true
+	case service.KindState:
+		return e.State == service.StateFailed || e.State == service.StateStopped
+	}
+	return false
 }
 
 func (m Model) processEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {

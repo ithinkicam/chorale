@@ -46,3 +46,21 @@ func TestBellWhenATurnEnds(t *testing.T) {
 		t.Errorf("Chorale wrote %d bell characters for the turn's end, want 1", rung)
 	}
 }
+
+func TestBellWhenTheSessionFails(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "working")
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"wait_for_file": "`+gate+`"}, {"exit": 3}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("♪ working")
+	before := a.Bells()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a.WaitForText("✗ The session failed.")
+
+	a.WaitFor("a bell", func(string) bool { return a.Bells() > before })
+	if rung := a.Bells() - before; rung != 1 {
+		t.Errorf("Chorale wrote %d bell characters for the failure, want 1", rung)
+	}
+}
