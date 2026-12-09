@@ -274,6 +274,7 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.focusRequest()
+	m.keepReaderReadable()
 	if m.sendFirst && (m.transcript.State() == service.StateFailed || m.transcript.State() == service.StateStopped) {
 		m.sendFirst = false
 		if text, ok := m.transcript.TakeBack(); ok {
@@ -745,4 +746,18 @@ func (m *Model) openReader() {
 // readable says the reader has a request or a tool call to show.
 func (m Model) readable() bool {
 	return (m.readRequest && m.oldestRequest() != nil) || len(m.toolCalls()) > 0
+}
+
+// keepReaderReadable moves the reader off a request that has gone to the newest tool call, and
+// closes it when there is nothing left to read.
+func (m *Model) keepReaderReadable() {
+	if !m.reading || !m.readRequest || m.oldestRequest() != nil {
+		return
+	}
+	m.readRequest = false
+	m.readIndex = len(m.toolCalls()) - 1
+	m.readScroll = 0
+	if m.readIndex < 0 {
+		m.reading = false
+	}
 }

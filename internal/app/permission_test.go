@@ -613,3 +613,18 @@ func promptRowCount(a *termtest.App) int {
 	}
 	return n
 }
+
+func TestAWithdrawnRequestClosesTheReader(t *testing.T) {
+	a, svc, id := askingSession(t, askScript)
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+
+	svc.StopSession(t, id)
+
+	a.WaitFor("the session to be back", func(screen string) bool { return strings.Contains(screen, "■ stopped") })
+	a.Type("abc")
+	a.WaitFor("the typed text", func(screen string) bool { return strings.Contains(screen, "abc") })
+	if text := promptText(t, a.ModelTerm); text != "abc" {
+		t.Errorf("the prompt is %q, want \"abc\"", text)
+	}
+}
