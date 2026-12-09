@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -82,7 +83,12 @@ func find(t *testing.T, lines []string, text string) (x, y int) {
 // startSessionListWithService is startSessionList, and returns the service's environment too.
 func startSessionListWithService(t *testing.T, opts termtest.Options) (*termtest.Term, *serviceEnv) {
 	t.Helper()
+	folder, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
 	env := newServiceEnv(t)
+	env.TrustFolders(t, folder) // so a prompt that is sent really does start a session
 	env.StartService(t)
 	opts.Env = append(opts.Env, "HOME="+env.Home)
 	term := termtest.Start(t, chorale, opts)

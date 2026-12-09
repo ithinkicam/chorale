@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/ithinkicam/chorale/internal/api"
 	"github.com/ithinkicam/chorale/internal/service"
@@ -48,17 +50,29 @@ func TestTheServiceOutlivesChorale(t *testing.T) {
 	env := newServiceEnv(t)
 	env.TrustFolders(t, folder)
 	claude := env.Claude.Path()
+	adapter := filepath.Join(t.TempDir(), "adapter")
+	wrapper := "#!/bin/sh\nexec '" + fakeAgent + "' '" + env.agentScript(t) + "' \"$@\"\n"
+	if err := os.WriteFile(adapter, []byte(wrapper), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { stopServicesRunning(claude) })
 	term := termtest.Start(t, chorale, termtest.Options{
 		Width: 60, Height: 20,
-		Args: []string{"--adapter", fakeAgent, "--claude", claude},
+		Args: []string{"--adapter", adapter, "--claude", claude},
 		Env:  []string{"HOME=" + env.Home},
 	})
 	term.WaitForText("No sessions yet.")
 	term.Send("hello")
 	term.WaitForText("hello")
 	term.Send("\r")
-	term.WaitForText("you")
+	term.WaitForCondition("the prompt to be sent, under \"you\"", func() bool {
+		for _, line := range term.Screen().Lines() {
+			if strings.TrimSpace(line) == "you" {
+				return true
+			}
+		}
+		return false
+	})
 
 	term.Send(ctrlCTwice)
 	term.Wait()
@@ -73,11 +87,17 @@ func TestTheServiceOutlivesChorale(t *testing.T) {
 	var result struct {
 		Sessions []service.SessionInfo `json:"sessions"`
 	}
-	if err := c.Call(ctx, "session.list", nil, &result); err != nil {
-		t.Fatalf("listing the sessions: %v", err)
-	}
-	if len(result.Sessions) != 1 || result.Sessions[0].State == service.StateStopped || result.Sessions[0].State == service.StateFailed {
-		t.Errorf("the service holds %v, want one session still running", result.Sessions)
+	for {
+		if err := c.Call(ctx, "session.list", nil, &result); err != nil {
+			t.Fatalf("listing the sessions: %v", err)
+		}
+		if len(result.Sessions) == 1 && result.Sessions[0].State == service.StateReady {
+			return
+		}
+		if len(result.Sessions) != 1 || result.Sessions[0].State != service.StateStarting && result.Sessions[0].State != service.StateWorking || ctx.Err() != nil {
+			t.Fatalf("the service holds %v, want one session that is running and becomes ready", result.Sessions)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
