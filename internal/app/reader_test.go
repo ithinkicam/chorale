@@ -71,3 +71,12 @@ func TestClosingTheReader(t *testing.T) {
 	}
 	wantNoLine(t, a, "Tool call 1 of 1")
 }
+
+func TestCtrlOWithNothingToRead(t *testing.T) {
+	a, _, _ := openSession(t, "", toolScript(`{"reply": "hi"}`))
+
+	a.Send(ctrlO())
+
+	a.WaitForText("There's no tool call to read yet.")
+	wantLines(t, a, "▸ Prompt")
+}

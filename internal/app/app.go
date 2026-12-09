@@ -86,6 +86,7 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	nothingToRead = "There's no tool call to read yet."
 
 	connecting      = "Connecting to the Chorale service."
 	noSession       = "No sessions yet."
@@ -301,6 +302,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case m.tooSmall():
 	case m.reading:
 		m.read(msg)
+	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0:
+		m.status = nothingToRead
 	case msg.String() == "ctrl+o" && m.transcript != nil:
 		m.reading = true
 		m.readIndex = len(m.toolCalls()) - 1
