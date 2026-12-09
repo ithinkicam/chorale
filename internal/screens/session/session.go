@@ -2,6 +2,7 @@
 package session
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -93,6 +94,8 @@ func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Metho
 		label = th.User.Bold(true).Render(words)
 	case transcript.ReplyEntry:
 		label = th.Agent.Bold(true).Render("claude")
+	case transcript.ToolCallEntry:
+		return toolRows(e, width, method)
 	default:
 		return nil
 	}
@@ -101,4 +104,44 @@ func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Metho
 		rows = append(rows, textIndent+row)
 	}
 	return rows
+}
+
+const maxTitleRows = 3
+
+var toolStatus = map[string]string{
+	"pending":     "○ pending",
+	"in progress": "▸ running",
+	"completed":   "✓ done",
+	"failed":      "✗ failed",
+}
+
+func toolRows(e *transcript.Entry, width int, method ansi.Method) []string {
+	words := toolStatus[e.Tool.Status]
+	if kind := kindWords(e.Tool.Kind); kind != "" && !strings.EqualFold(firstWord(e.Tool.Title), kind) {
+		words += " " + kind
+	}
+	text := strings.TrimRight(words+" "+e.Tool.Title, " ")
+	rows := transcript.Wrap(text, width-len(textIndent), method)
+	if len(rows) > maxTitleRows {
+		left := len(rows) - (maxTitleRows - 1)
+		rows = append(rows[:maxTitleRows-1], fmt.Sprintf("… %d more lines · Ctrl-O shows all", left))
+	}
+	for i, row := range rows {
+		rows[i] = textIndent + row
+	}
+	return rows
+}
+
+func kindWords(kind string) string {
+	if kind == "execute" {
+		return "run"
+	}
+	return strings.ReplaceAll(kind, "_", " ")
+}
+
+func firstWord(title string) string {
+	if fields := strings.Fields(title); len(fields) > 0 {
+		return fields[0]
+	}
+	return ""
 }

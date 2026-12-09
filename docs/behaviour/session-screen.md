@@ -43,6 +43,16 @@ The chorister and liturgical colours come in a list of their own.
 - **Thoughts are not shown.** Claude's thinking stays off the screen.
 - **Escape sequences in a reply are removed.** Agent text is cleaned again before drawing, including bidirectional controls, so no escape sequence reaches the terminal.
 
+### Tool calls
+
+- **A tool call that finishes.** A finished tool call is shown once, marked done, with its kind and title.
+- **A tool call that is running.** A running tool call is marked running.
+- **A pending tool call.** A tool call not yet started is marked pending.
+- **A tool call that fails.** A failed tool call is marked failed.
+- **A title that names its kind.** When the title already names its kind, the kind isn't repeated.
+- **A command's title is shown as it runs.** A command's title is shown exactly, backticks and all.
+- **A long command's title.** A long command shows its first lines and says how many more there are, and that Ctrl-O shows all.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -92,13 +102,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Tool calls
 
-- **A tool call that finishes.** A finished tool call is shown once, marked done, with its kind and title.
-- **A tool call that is running.** A running tool call is marked running.
-- **A pending tool call.** A tool call not yet started is marked pending.
-- **A tool call that fails.** A failed tool call is marked failed.
-- **A title that names its kind.** When the title already names its kind, the kind isn't repeated.
-- **A command's title is shown as it runs.** A command's title is shown exactly, backticks and all.
-- **A long command's title.** A long command shows its first lines and says how many more there are, and that Ctrl-O shows all.
 - **A cut command in the permission box.** A title the service had to cut says so inside the permission box, with the options still shown.
 - **An edit's diff under its tool call.** An edit shows a few lines of its diff, only the lines that changed.
 - **A command's output under its tool call.** A command shows the last lines of its output, and how many lines are hidden.

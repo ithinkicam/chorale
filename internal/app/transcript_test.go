@@ -3,6 +3,7 @@ package app_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -127,4 +128,106 @@ func TestEscapeSequencesInAReplyAreRemoved(t *testing.T) {
 			t.Errorf("chorale wrote %q, which holds %q", written, bad)
 		}
 	}
+}
+
+// toolScript is a fake agent script whose one prompt reports the given steps, then ends the turn.
+func toolScript(steps string) string {
+	return `{"prompts": [{"steps": [` + steps + `]}]}`
+}
+
+func wantLines(t *testing.T, a *termtest.App, wanted ...string) {
+	t.Helper()
+	for _, want := range wanted {
+		found := false
+		for _, line := range a.Lines() {
+			found = found || strings.Contains(line, want)
+		}
+		if !found {
+			t.Errorf("the screen doesn't show %q:\n%s", want, a.Text())
+		}
+	}
+}
+
+func wantNoLine(t *testing.T, a *termtest.App, unwanted string) {
+	t.Helper()
+	if strings.Contains(a.Text(), unwanted) {
+		t.Errorf("the screen shows %q, want it not to:\n%s", unwanted, a.Text())
+	}
+}
+
+func TestAToolCallThatFinishes(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "pytest tests", "kind": "execute", "status": "in_progress"}},
+		{"tool_update": {"id": "c1", "status": "completed"}}`))
+
+	svc.Prompt(t, id, "run the tests")
+
+	a.WaitForText("✓ done run pytest tests")
+	wantNoLine(t, a, "▸ running")
+	if n := strings.Count(a.Text(), "pytest tests"); n != 1 {
+		t.Errorf("the screen shows the tool call %d times, want once:\n%s", n, a.Text())
+	}
+}
+
+func TestAToolCallThatIsRunning(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "pytest tests", "kind": "execute", "status": "in_progress"}},
+		{"pause": "5s"}`))
+
+	svc.PromptWithoutWaiting(t, id, "run the tests")
+
+	a.WaitForText("▸ running run pytest tests")
+}
+
+func TestAPendingToolCall(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "go.mod", "kind": "read", "status": "pending"}},
+		{"pause": "5s"}`))
+
+	svc.PromptWithoutWaiting(t, id, "read it")
+
+	a.WaitForText("○ pending read go.mod")
+}
+
+func TestAToolCallThatFails(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "notes.txt", "kind": "read", "status": "failed"}}`))
+
+	svc.Prompt(t, id, "read it")
+
+	a.WaitForText("✗ failed read notes.txt")
+}
+
+func TestATitleThatNamesItsKind(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "Edit notes.txt", "kind": "edit", "status": "completed"}},
+		{"tool_call": {"id": "c2", "title": "Approve Plan", "kind": "switch_mode", "status": "completed"}}`))
+
+	svc.Prompt(t, id, "go")
+
+	a.WaitForText("✓ done switch mode Approve Plan")
+	wantLines(t, a, "✓ done Edit notes.txt")
+	wantNoLine(t, a, "edit Edit")
+}
+
+func TestACommandsTitleIsShownAsItRuns(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript("{\"tool_call\": {\"id\": \"c1\", \"title\": \"rm `cat my_files.txt`\", \"kind\": \"execute\", \"status\": \"completed\"}}"))
+
+	svc.Prompt(t, id, "go")
+
+	a.WaitForText("✓ done run rm `cat my_files.txt`")
+}
+
+func TestALongCommandsTitle(t *testing.T) {
+	var title []string
+	for i := 1; i <= 10; i++ {
+		title = append(title, "echo "+strconv.Itoa(i))
+	}
+	a, svc, id := openSession(t, "", toolScript(`{"tool_call": {"id": "c1", "title": "`+strings.Join(title, `\n`)+`", "kind": "execute", "status": "completed"}}`))
+
+	svc.Prompt(t, id, "go")
+
+	a.WaitForText("… 8 more lines · Ctrl-O shows all")
+	wantLines(t, a, "echo 1", "echo 2")
+	wantNoLine(t, a, "echo 3")
 }
