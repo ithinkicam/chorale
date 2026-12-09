@@ -236,3 +236,21 @@ func TestStoppingWithCtrlXTwice(t *testing.T) {
 	svc.WaitForState(t, id, service.StateStopped)
 	a.WaitForText("■ stopped")
 }
+
+func TestAnotherKeyCancelsStopping(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": []}`)
+	a.Send(ctrlX)
+	a.WaitForText("Press Ctrl-X again to stop the session.")
+
+	a.Type("a")
+	a.WaitFor("the message to go", func(screen string) bool { return !strings.Contains(screen, "Press Ctrl-X again") })
+	a.Send(ctrlX)
+
+	a.WaitForText("Press Ctrl-X again to stop the session.")
+	for _, session := range svc.Sessions(t) {
+		if session.Session == id && session.State != service.StateReady {
+			t.Errorf("the session is %q, want it still ready", session.State)
+		}
+	}
+	wantLines(t, a, "✓ ready")
+}
