@@ -37,3 +37,20 @@ func TestShiftPageUpScrollsToo(t *testing.T) {
 
 	a.WaitForText("↓ 9 lines below")
 }
+
+func TestScrolledBackWhileAReplyArrives(t *testing.T) {
+	script := `{"prompts": [{"steps": [{"reply": "` + replyOf(57) + `"}, {"pause": "1500ms"}, {"reply": "\nmore 1\nmore 2\nmore 3"}]}]}`
+	a, svc, id := openSession(t, "", script)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitFor("the end of the first part", func(screen string) bool { return strings.Contains(screen, "row 57") })
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	a.WaitForText("↓ 9 lines below")
+	before := a.Lines()[4:14]
+
+	a.WaitFor("the reply to have finished", func(screen string) bool { return strings.Contains(screen, "↓ 12 lines below") })
+
+	after := a.Lines()[4:14]
+	if strings.Join(before, "\n") != strings.Join(after, "\n") {
+		t.Errorf("the transcript moved:\nbefore:\n%s\nafter:\n%s", strings.Join(before, "\n"), strings.Join(after, "\n"))
+	}
+}
