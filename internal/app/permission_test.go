@@ -266,3 +266,24 @@ func statusRows(a *termtest.App) string {
 	}
 	return strings.Join(rows, " ")
 }
+
+func TestTheCursorOnTheFocusedOption(t *testing.T) {
+	a, _, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+
+	a.WaitForText("▶ 2  No (deny once)")
+	row := -1
+	for i, line := range a.Lines() {
+		if strings.Contains(line, "2  No (deny once)") {
+			row = i
+			if !strings.HasPrefix(line, "▶") {
+				t.Errorf("the row %q doesn't start with \"▶\"", line)
+			}
+		}
+	}
+	if x, y, visible := a.Screen().Cursor(); !visible || y != row || x != 0 {
+		t.Errorf("the cursor is at column %d, row %d (visible %v), want the start of row %d", x+1, y+1, visible, row+1)
+	}
+}
