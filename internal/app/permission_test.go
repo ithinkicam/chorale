@@ -27,6 +27,7 @@ func askingSession(t *testing.T, script string) (*termtest.App, *termtest.Servic
 
 func TestPermissionPromptAt60Columns(t *testing.T) {
 	a, _, _ := askingSession(t, askScript)
+	a.WaitForText("⚑ needs you")
 
 	wantLines(t, a, "⚑ Claude asks permission", "rm notes.txt", "1  Yes (allow once)", "2  No (deny once)")
 	if !strings.Contains(a.Lines()[2], "⚑ needs you") {
@@ -51,4 +52,36 @@ func TestTwoRequestsAtOnce(t *testing.T) {
 
 	wantLines(t, a, "rm a.txt")
 	wantNoLine(t, a, "rm b.txt")
+}
+
+func TestALongOptionNameWraps(t *testing.T) {
+	const name = "Yes, and don't ask again for git commit commands in /Users/cami/projects/chorale"
+	a, _, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "git commit", "options": [
+			{"id": "yes", "name": "Yes", "kind": "allow_once"},
+			{"id": "always", "name": "`+name+`", "kind": "allow_always"},
+			{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+
+	var joined []string
+	inOption := false
+	for _, line := range a.Lines() {
+		text := strings.TrimSpace(line)
+		if strings.HasPrefix(text, "2  Yes, and don't ask again") {
+			inOption = true
+		}
+		if inOption {
+			joined = append(joined, text)
+			if strings.HasSuffix(text, "(allow always)") {
+				break
+			}
+		}
+	}
+	if got, want := strings.Join(joined, " "), "2  "+name+" (allow always)"; got != want {
+		t.Errorf("the option's lines joined read %q, want %q", got, want)
+	}
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
 }
