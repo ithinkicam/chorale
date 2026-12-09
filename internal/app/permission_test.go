@@ -298,3 +298,16 @@ func TestTheCursorOnTheFocusedOption(t *testing.T) {
 		t.Errorf("the cursor is at column %d, row %d (visible %v), want the start of row %d", x+1, y+1, visible, row+1)
 	}
 }
+
+func TestWaitingRequestShownOnOpeningASession(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: askScript})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	svc.PromptWithoutWaiting(t, id, "go")
+	svc.WaitForState(t, id, service.StateWaitingForApproval)
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder})
+
+	a.WaitForText("⚑ Claude asks permission")
+	wantLines(t, a, "rm notes.txt")
+}
