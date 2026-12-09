@@ -108,6 +108,10 @@ The chorister and liturgical colours come in a list of their own.
 - **The label while the box has focus.** While the request has focus, only the request shows a focus marker.
 - **Typing while a request waits.** Tab moves to the prompt while a request waits, and only the prompt shows a focus marker.
 
+### After an answer
+
+- **The next request after an answer.** After an answer, the next waiting request takes focus.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -193,7 +197,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### After an answer
 
-- **The next request after an answer.** After an answer, the next waiting request takes focus.
 - **An answer the service refuses.** If the service refuses an answer, the screen shows its message, and the request leaves when the service says it's gone.
 
 ### The row budget at 60 by 20

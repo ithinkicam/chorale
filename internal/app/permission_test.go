@@ -417,3 +417,30 @@ func TestTypingWhileARequestWaits(t *testing.T) {
 	wantNoLine(t, a, "▶")
 	wantNoAnswer(t, svc)
 }
+
+// twoRequests opens a session with the two requests of twoRequestsScript on screen, "rm a.txt" first.
+func twoRequests(t *testing.T) (*termtest.App, *termtest.Service) {
+	t.Helper()
+	gate := filepath.Join(t.TempDir(), "first-request-seen")
+	a, svc, id := openSession(t, "", twoRequestsScript(gate))
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("rm a.txt")
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.WaitForText("⚑ Claude asks permission · 1 of 2")
+	return a, svc
+}
+
+func TestTheNextRequestAfterAnAnswer(t *testing.T) {
+	a, _ := twoRequests(t)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Type("1")
+
+	a.WaitFor("rm b.txt to take the box", func(screen string) bool {
+		return strings.Contains(screen, "rm b.txt") && !strings.Contains(screen, "1 of")
+	})
+	a.WaitForText("▶ 1  Yes (allow once)")
+	wantNoLine(t, a, "rm a.txt")
+}
