@@ -68,6 +68,7 @@ type Model struct {
 	sendFirst     bool
 	sendQueued    bool
 	unsent        bool
+	escOnce       bool
 	queuedText    string
 	replayEnd     int64
 	subscribed    bool
@@ -102,6 +103,8 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	askToCancel   = "Press Esc again to cancel the turn."
+	cancelling    = "Cancelling."
 	takenBack     = "Your queued prompt is back in the box."
 	alreadyQueued = "A prompt is already queued. Esc takes it back."
 	noRefusal     = "This request has no option that refuses. Choose one by its number."
@@ -357,6 +360,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.interrupt()
 	}
 	m.pendingQuit = false
+	escAgain := m.escOnce
+	m.escOnce = false
 	if m.boxFocus && m.oldestRequest() != nil && !m.reading {
 		if cmd, handled := m.boxKey(msg); handled {
 			return m, cmd
@@ -369,6 +374,13 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.read(msg)
 	case msg.String() == "esc" && m.unsent:
 		m.takeBack()
+	case msg.String() == "esc" && m.session != "" && m.turnRunning():
+		if escAgain {
+			m.status = cancelling
+			return m, client.Cancel(m.number, m.client, m.session)
+		}
+		m.escOnce = true
+		m.status = askToCancel
 	case (msg.String() == "pgup" || msg.String() == "shift+pgup") && m.transcript != nil:
 		m.pageUp()
 	case msg.String() == "pgdown" && m.transcript != nil:
@@ -412,6 +424,11 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.status = alreadyQueued
 	}
 	return m, nil
+}
+
+func (m Model) turnRunning() bool {
+	state := m.transcript.State()
+	return state == service.StateWorking || state == service.StateWaitingForApproval
 }
 
 func (m Model) busy() bool {

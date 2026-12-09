@@ -190,3 +190,21 @@ func TestAQueuedPromptComesBackBeforeQuitting(t *testing.T) {
 	requireRunning(t, a.ModelTerm)
 	wantNoLine(t, a, "Press Ctrl-C again to quit.")
 }
+
+func escape() tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyEscape} }
+
+func TestEscTwiceCancelsAWorkingTurn(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"reply": "Working on it."}, {"pause": "30s"}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("Working on it.")
+
+	a.Send(escape())
+	a.WaitForText("Press Esc again to cancel the turn.")
+	a.Send(escape())
+
+	a.WaitForText("Turn ended: cancelled")
+	a.WaitForText("✓ ready")
+	if cancels := svc.FakeAgentRecord(t).Received("session/cancel"); len(cancels) == 0 {
+		t.Errorf("the fake agent received no cancel")
+	}
+}
