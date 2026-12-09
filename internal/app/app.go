@@ -107,9 +107,10 @@ const (
 )
 
 const (
-	textInset  = 3
-	boxChrome  = 12
-	maxBoxRows = 12
+	textInset         = 3
+	boxChrome         = 12
+	maxBoxRows        = 12
+	requestPromptRows = 2
 )
 
 // New returns the model Chorale starts with.
@@ -516,7 +517,14 @@ func (m Model) tooSmallMessage() toosmall.Message {
 
 func (m Model) boxRows(total int) int {
 	extraStatus := len(promptbox.StatusRows(m.shownStatus(), m.width)) - 1
-	return max(1, min(total, maxBoxRows, m.height-boxChrome-extraStatus))
+	rows := min(total, maxBoxRows, m.height-boxChrome-extraStatus)
+	if m.transcript != nil && m.oldestRequest() != nil && !m.tooSmall() {
+		asking := session.RequestHeight(m.config.Theme, m.width, session.View{
+			Request: m.oldestRequest(), Requests: len(m.transcript.Requests()), Method: m.method,
+		})
+		rows = min(rows, requestPromptRows, m.height-boxChrome-extraStatus-asking)
+	}
+	return max(1, rows)
 }
 
 func (m Model) scrolledTop() int {

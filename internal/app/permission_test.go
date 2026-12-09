@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ithinkicam/chorale/internal/screens/promptbox"
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -504,4 +505,60 @@ func TestARequestThatArrivesWhileReading(t *testing.T) {
 	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	a.WaitForText("▶ 1  Yes (allow once)")
+}
+
+// typeLines types "line 1" to "line n" into the prompt, each on a line of its own.
+func typeLines(a *termtest.App, n int) {
+	for i := 1; i <= n; i++ {
+		if i > 1 {
+			a.Send(tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl})
+		}
+		a.Type("line " + strconv.Itoa(i))
+	}
+}
+
+func TestALongCommandAt60By20(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "typed")
+	var echoes []string
+	for i := 1; i <= 10; i++ {
+		echoes = append(echoes, "echo "+strconv.Itoa(i))
+	}
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [
+		{"wait_for_file": "`+gate+`"},
+		{"permission": {"tool_call": "c1", "title": "`+strings.Join(echoes, `\n`)+`", "kind": "execute", "options": [
+			{"id": "yes", "name": "Yes", "kind": "allow_once"},
+			{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("♪ working")
+	typeLines(a, 8)
+	a.WaitForText("line 8")
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a.WaitForText("⚑ Claude asks permission")
+
+	wantLines(t, a, "1  Yes (allow once)", "2  No (deny once)", "echo 1", "echo 2", "… 8 more lines · Ctrl-O shows all")
+	var promptRows []string
+	for _, line := range a.Lines() {
+		if text := strings.TrimSpace(line); strings.HasPrefix(text, "line ") {
+			promptRows = append(promptRows, text)
+		}
+	}
+	if strings.Join(promptRows, ",") != "line 7,line 8" {
+		t.Errorf("the prompt box shows the rows %q, want line 7 and line 8", promptRows)
+	}
+	wantLines(t, a, "6 lines above")
+	lines := a.Lines()
+	if len(lines) != 20 {
+		t.Errorf("the screen has %d rows, want 20", len(lines))
+	}
+	if x, y, visible := a.Screen().Cursor(); !visible || !strings.HasPrefix(strings.TrimSpace(lines[y]), "line 8") || x != promptbox.Indent+len("line 8") {
+		t.Errorf("the cursor is at column %d, row %d (visible %v), want it after \"line 8\"", x+1, y+1, visible)
+	}
+	for _, line := range lines {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
 }

@@ -300,3 +300,6 @@ func titleRows(text string, width int, method ansi.Method) []string {
 	}
 	return rows
 }
+
+// RequestHeight is how many rows the permission box takes, which is none when no request waits.
+func RequestHeight(th theme.Theme, width int, v View) int { return len(asked(th, v, width)) }

@@ -117,6 +117,7 @@ The chorister and liturgical colours come in a list of their own.
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
+- **A long command at 60 by 20.** A long command, its options and a long prompt all fit at 60 by 20, with the prompt box shrunk to 2 rows.
 
 ### The prompt box on the session screen
 
@@ -203,7 +204,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The row budget at 60 by 20
 
-- **A long command at 60 by 20.** A long command, its options and a long prompt all fit at 60 by 20, with the prompt box shrunk to 2 rows.
 - **Many options at 60 by 20.** Many options scroll within the box, which says how many are above and below.
 - **The prompt shrinks while a request waits.** The prompt box shrinks while a request waits, and grows back after.
 - **A very long option at 60 by 20.** An option too long for the screen is cut, says Ctrl-O shows it in full, and the reader shows all of it.
