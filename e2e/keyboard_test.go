@@ -92,22 +92,16 @@ const (
 )
 
 func TestShiftEnterInTheKittyKeyboardForm(t *testing.T) {
-	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
+	term, env := startSessionListWithService(t, termtest.Options{Width: 60, Height: 20})
 	term.Send("a")
 	waitForPrompt(t, term, "a")
 	term.WaitQuiet(termtest.IdleSettle)
-	before := len(term.Raw())
 
 	term.Send(kittyShiftEnter)
 
 	waitForPrompt(t, term, "a\n")
 	term.WaitQuiet(termtest.IdleSettle)
-	if strings.Contains(term.Screen().Text(), noAgentWords) {
-		t.Errorf("Shift-Enter sent the prompt; the screen shows:\n%s", term.Screen().Text())
-	}
-	if written := term.Raw()[before:]; strings.Contains(string(written), noAgentWords) {
-		t.Errorf("Shift-Enter sent the prompt; chorale wrote %q", written)
-	}
+	wantNothingSent(t, env, "Shift-Enter")
 	term.Send("b")
 	waitForPrompt(t, term, "a\nb")
 }
