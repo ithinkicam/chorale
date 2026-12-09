@@ -28,6 +28,8 @@ type Options struct {
 	Width, Height int
 	// NoColor sets NO_COLOR=1 in the program's environment.
 	NoColor bool
+	// TrueColor starts a model with 24-bit colour. NoColor wins over it.
+	TrueColor bool
 	// Args are the program's command-line arguments.
 	Args []string
 	// Env adds variables, as KEY=value, to the fixed environment.

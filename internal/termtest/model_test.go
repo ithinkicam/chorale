@@ -59,3 +59,14 @@ func TestReferenceLeavesNoColourWhenColourIsOff(t *testing.T) {
 		t.Errorf("Cell(0, 0) = %+v, want bold with no colour", got)
 	}
 }
+
+func TestAModelStartedWithTrueColourKeepsItsColours(t *testing.T) {
+	mt := StartModel(t, staticModel{content: "\x1b[38;2;18;52;86mm\x1b[m"}, Options{Width: 12, Height: 3, TrueColor: true})
+	mt.WaitForText("m")
+
+	got := mt.Screen().Cell(0, 0).Fg
+	r, g, b, _ := got.RGBA()
+	if got == nil || r>>8 != 18 || g>>8 != 52 || b>>8 != 86 {
+		t.Errorf("the m has the colour %v, want 24-bit 18, 52, 86", got)
+	}
+}

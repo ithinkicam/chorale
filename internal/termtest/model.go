@@ -27,12 +27,15 @@ type ModelTerm struct {
 	written []byte
 }
 
-// StartModel runs m at the given size. Only opts.Width, Height and NoColor
-// are used.
+// StartModel runs m at the given size. Only opts.Width, Height, NoColor and
+// TrueColor are used.
 func StartModel(t testing.TB, m tea.Model, opts Options) *ModelTerm {
 	t.Helper()
 	profile := colorprofile.ANSI
 	env := []string{"TERM=xterm-256color"}
+	if opts.TrueColor {
+		profile = colorprofile.TrueColor
+	}
 	if opts.NoColor {
 		profile = colorprofile.Ascii
 		env = append(env, "NO_COLOR=1")
