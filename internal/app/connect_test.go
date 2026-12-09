@@ -276,3 +276,17 @@ func TestSendingOnceTheServiceIsUp(t *testing.T) {
 		t.Errorf("the service holds %v, want one session in %s", sessions, svc.Folder)
 	}
 }
+
+func TestTryingAgainStaysStill(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("The Chorale service isn't running.")
+	time.Sleep(500 * time.Millisecond)
+	before := len(a.Written())
+
+	time.Sleep(5 * time.Second)
+
+	if written := a.Written()[before:]; len(written) != 0 {
+		t.Errorf("chorale wrote %d bytes in 5 seconds with nothing changing, want none: %q", len(written), written)
+	}
+}
