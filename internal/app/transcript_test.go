@@ -231,3 +231,38 @@ func TestALongCommandsTitle(t *testing.T) {
 	wantLines(t, a, "echo 1", "echo 2")
 	wantNoLine(t, a, "echo 3")
 }
+
+func TestASessionThatFailsDuringATurn(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"exit": 3}`))
+
+	svc.PromptWithoutWaiting(t, id, "go")
+
+	a.WaitForText("✗ failed")
+	if !strings.Contains(a.Lines()[2], "✗ failed") {
+		t.Errorf("the header's third line reads %q, want \"✗ failed\"", a.Lines()[2])
+	}
+	a.WaitForText("✗ The session failed.")
+	lines := a.Lines()
+	var tail []string
+	for i, line := range lines {
+		if strings.Contains(line, "✗ The session failed.") {
+			for _, row := range lines[i:] {
+				if strings.HasPrefix(row, "─") {
+					break
+				}
+				if text := strings.TrimSpace(row); text != "" {
+					tail = append(tail, text)
+				}
+			}
+		}
+	}
+	got := strings.Join(tail, " ")
+	if !strings.HasPrefix(got, "✗ The session failed.") || !strings.Contains(got, "Claude Code stopped unexpectedly with exit code 3") {
+		t.Errorf("the transcript's last lines read %q, want the failure note and the service's message about exit code 3", got)
+	}
+	for _, line := range lines {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+}

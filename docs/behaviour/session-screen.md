@@ -34,6 +34,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **A session in another folder.** A session opened from a different folder says so in the header and the status rows, so prompts don't go somewhere unexpected.
 - **Header of a working session.** The header names the folder, then the agent, model and folder, then the state in words, such as "working".
+- **A session that fails during a turn.** When the session fails, the header says "failed" and the transcript ends with the service's message, wrapped to 60 columns.
 
 ### The transcript
 
@@ -94,7 +95,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The header
 
-- **A session that fails during a turn.** When the session fails, the header says "failed" and the transcript ends with the service's message, wrapped to 60 columns.
+
 
 ### The transcript
 
