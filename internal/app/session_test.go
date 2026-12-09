@@ -69,13 +69,16 @@ type session struct {
 
 func startSession(t *testing.T, opts termtest.Options) *session {
 	t.Helper()
-	return startSessionOf(t, app.New(app.Config{}), opts)
+	return startSessionOf(t, func(m tea.Model) tea.Model { return m }, opts)
 }
 
-func startSessionOf(t *testing.T, model tea.Model, opts termtest.Options) *session {
+func startSessionOf(t *testing.T, prepare func(tea.Model) tea.Model, opts termtest.Options) *session {
 	t.Helper()
 	seen := &observed{}
-	mt := termtest.StartModel(t, probe{inner: model, seen: seen}, opts)
+	svc := termtest.StartService(t, termtest.ServiceOptions{})
+	mt := termtest.StartApp(t, svc, termtest.AppOptions{Options: opts, Wrap: func(m tea.Model) tea.Model {
+		return probe{inner: prepare(m), seen: seen}
+	}}).ModelTerm
 	mt.WaitForText(emptyWords)
 	return &session{t: t, mt: mt, seen: seen}
 }

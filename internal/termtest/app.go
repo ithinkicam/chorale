@@ -3,6 +3,8 @@ package termtest
 import (
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/ithinkicam/chorale/internal/app"
 )
 
@@ -13,6 +15,8 @@ type AppOptions struct {
 	Folder string
 	// Proxy puts a Proxy between the app and the service.
 	Proxy bool
+	// Wrap, when set, wraps the app's model before the program runs it.
+	Wrap func(tea.Model) tea.Model
 }
 
 // App is the app running through termtest against an in-process service.
@@ -36,6 +40,10 @@ func StartApp(t testing.TB, svc *Service, opts AppOptions) *App {
 		a.Proxy = StartProxy(t, svc.Socket)
 		a.Config.Socket = a.Proxy.Socket
 	}
-	a.ModelTerm = StartModel(t, app.New(a.Config), opts.Options)
+	var model tea.Model = app.New(a.Config)
+	if opts.Wrap != nil {
+		model = opts.Wrap(model)
+	}
+	a.ModelTerm = StartModel(t, model, opts.Options)
 	return a
 }

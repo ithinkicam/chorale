@@ -461,7 +461,7 @@ func TestEnterGivesTheSendHookThePrompt(t *testing.T) {
 		sent = append(sent, prompt)
 		return ""
 	}
-	s := startSessionOf(t, app.WithSend(app.New(app.Config{}), hook), termtest.Options{Width: 60, Height: 20})
+	s := startSessionOf(t, func(m tea.Model) tea.Model { return app.WithSend(m, hook) }, termtest.Options{Width: 60, Height: 20})
 	s.typeText("run the tests")
 
 	s.press(named(tea.KeyEnter, 0))

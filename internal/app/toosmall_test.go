@@ -6,7 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ithinkicam/chorale/internal/app"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -17,7 +16,7 @@ const (
 )
 
 func TestStartedAt40Columns(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 40, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 40, Height: 20})
 	mt.WaitForText(tooSmallWords)
 	mt.WaitForText(tooSmallKeys)
 	mt.RequireGolden()
@@ -25,7 +24,7 @@ func TestStartedAt40Columns(t *testing.T) {
 }
 
 func TestStartedAt15Rows(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 80, Height: 15})
+	mt := startApp(t, termtest.Options{Width: 80, Height: 15})
 	mt.WaitForText(tooSmallWords)
 	mt.WaitForText(tooSmallKeys)
 	mt.RequireGolden()
@@ -33,7 +32,7 @@ func TestStartedAt15Rows(t *testing.T) {
 }
 
 func TestMessageWrapsInATinyWindow(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 20, Height: 10})
+	mt := startApp(t, termtest.Options{Width: 20, Height: 10})
 	mt.WaitFor("the wrapped message", func(screen string) bool {
 		return strings.Contains(joinWithSpaces(screen), tooSmallWords)
 	})
@@ -43,14 +42,14 @@ func TestMessageWrapsInATinyWindow(t *testing.T) {
 }
 
 func TestTooSmallSnapshotWithColourOff(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 40, Height: 20, NoColor: true})
+	mt := startApp(t, termtest.Options{Width: 40, Height: 20, NoColor: true})
 	mt.WaitForText(tooSmallWords)
 	mt.WaitForText(tooSmallKeys)
 	mt.RequireGolden()
 }
 
 func TestWindowWidenedTo60Columns(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 40, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 40, Height: 20})
 	mt.WaitForText(tooSmallWords)
 
 	mt.Resize(60, 20)
@@ -64,7 +63,7 @@ func TestWindowWidenedTo60Columns(t *testing.T) {
 }
 
 func TestWindowNarrowedWhileRunning(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Resize(40, 20)
@@ -87,7 +86,7 @@ func joinWithSpaces(screen string) string {
 }
 
 func TestMessageComesFirstInAVeryShortWindow(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 20, Height: 2})
+	mt := startApp(t, termtest.Options{Width: 20, Height: 2})
 	mt.WaitFor("the whole message", func(screen string) bool {
 		return strings.Contains(joinWithSpaces(screen), tooSmallWords)
 	})

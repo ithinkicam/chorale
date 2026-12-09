@@ -48,7 +48,7 @@ func waitForNo(t testing.TB, mt *termtest.ModelTerm, words string) {
 }
 
 func TestQTypesOnTheSessionList(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Type("q")
@@ -58,7 +58,7 @@ func TestQTypesOnTheSessionList(t *testing.T) {
 }
 
 func TestTheFirstCtrlCAsksBeforeQuitting(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Send(ctrlC())
@@ -68,7 +68,7 @@ func TestTheFirstCtrlCAsksBeforeQuitting(t *testing.T) {
 }
 
 func TestAnotherKeyCancelsQuitting(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Send(ctrlC())
@@ -82,7 +82,7 @@ func TestAnotherKeyCancelsQuitting(t *testing.T) {
 }
 
 func TestClearingThenCtrlCDoesNotQuit(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 	mt.Type("half a thought")
 	waitForPrompt(t, mt, "half a thought")
@@ -100,7 +100,7 @@ func TestClearingThenCtrlCDoesNotQuit(t *testing.T) {
 }
 
 func TestTwoCtrlCsEndTheProgramOnTheSessionList(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Send(ctrlC())
@@ -110,7 +110,7 @@ func TestTwoCtrlCsEndTheProgramOnTheSessionList(t *testing.T) {
 }
 
 func TestTwoCtrlCsEndTheProgramOnTheTooSmallScreen(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 40, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 40, Height: 20})
 	mt.WaitForText(tooSmallWords)
 
 	mt.Send(ctrlC())
@@ -120,7 +120,7 @@ func TestTwoCtrlCsEndTheProgramOnTheTooSmallScreen(t *testing.T) {
 }
 
 func TestAPasteCancelsQuitting(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Send(ctrlC())
@@ -132,7 +132,7 @@ func TestAPasteCancelsQuitting(t *testing.T) {
 }
 
 func TestAResizeCancelsQuitting(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Send(ctrlC())
@@ -183,7 +183,7 @@ func TestKeysThatDoNothingClearTheRememberedColumn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+			mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 			mt.WaitForText(emptyWords)
 			mt.Send(tea.PasteMsg{Content: "abcdef\nab\nabcdef"})
 			waitForPrompt(t, mt, "abcdef\nab\nabcdef")
@@ -212,13 +212,13 @@ func TestTypedTextIsCleanedLikeAPaste(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pasted := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+			pasted := startApp(t, termtest.Options{Width: 60, Height: 20})
 			pasted.WaitForText(emptyWords)
 			pasted.Send(tea.PasteMsg{Content: tt.text})
 			pasted.Send(tea.PasteMsg{Content: "!"})
 			waitForPrompt(t, pasted, tt.want)
 
-			typed := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+			typed := startApp(t, termtest.Options{Width: 60, Height: 20})
 			typed.WaitForText(emptyWords)
 			typed.Send(tea.KeyPressMsg{Text: tt.text})
 			typed.Send(tea.PasteMsg{Content: "!"})
@@ -229,7 +229,7 @@ func TestTypedTextIsCleanedLikeAPaste(t *testing.T) {
 }
 
 func TestCancellingTheQuitOnTheTooSmallScreen(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 40, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 40, Height: 20})
 	mt.WaitForText(tooSmallWords)
 
 	mt.Send(ctrlC())
@@ -244,7 +244,7 @@ func TestCancellingTheQuitOnTheTooSmallScreen(t *testing.T) {
 }
 
 func TestCtrlCClearsTheRememberedColumnOnTheSessionList(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 	mt.Send(tea.PasteMsg{Content: "abcdef\nab\nabcdef"})
 	waitForPrompt(t, mt, "abcdef\nab\nabcdef")
@@ -262,7 +262,7 @@ func TestCtrlCClearsTheRememberedColumnOnTheSessionList(t *testing.T) {
 }
 
 func TestCtrlCOnTheTooSmallScreenKeepsTheRememberedColumn(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 	mt.Send(tea.PasteMsg{Content: "abcdef\nab\nabcdef"})
 	waitForPrompt(t, mt, "abcdef\nab\nabcdef")
@@ -285,7 +285,7 @@ func TestCtrlCOnTheTooSmallScreenKeepsTheRememberedColumn(t *testing.T) {
 }
 
 func TestEnterEndsTheUndoGroup(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
+	mt := startApp(t, termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	mt.Type("ab")
