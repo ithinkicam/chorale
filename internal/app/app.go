@@ -476,6 +476,8 @@ func (m Model) interrupt() (tea.Model, tea.Cmd) {
 	switch {
 	case m.pendingQuit:
 		return m, m.quit()
+	case !m.tooSmall() && m.unsent && m.prompt.Text() == "":
+		m.takeBack()
 	case m.tooSmall() || m.prompt.Text() == "":
 		m.pendingQuit = true
 	case m.prompt.HasSelection():

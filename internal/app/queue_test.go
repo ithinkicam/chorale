@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -148,4 +149,30 @@ func TestATakenBackPromptGoesAfterTheTextInTheBox(t *testing.T) {
 	}
 	a.Send(tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl})
 	a.WaitFor("the undo", func(string) bool { return !strings.Contains(a.Text(), "queued one") })
+}
+
+func TestCtrlCTakesBackTheFirstPromptWhileStarting(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"initialize": [{"pause": "3s"}]}`})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("No sessions yet.")
+	a.Type("hello")
+	a.WaitForText("hello")
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+	a.WaitForText("you · queued")
+
+	a.Send(ctrlC())
+
+	waitForStatus(a, "Your queued prompt is back in the box.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "hello") {
+		t.Errorf("the prompt starts %q, want \"hello\"", text)
+	}
+	requireRunning(t, a.ModelTerm)
+	sessions := svc.Sessions(t)
+	if len(sessions) != 1 {
+		t.Fatalf("the service holds %d sessions, want 1", len(sessions))
+	}
+	svc.WaitForState(t, sessions[0].Session, service.StateReady)
+	if prompts := svc.FakeAgentRecord(t).Received("session/prompt"); len(prompts) != 0 {
+		t.Errorf("the fake agent received %d prompts, want none", len(prompts))
+	}
 }
