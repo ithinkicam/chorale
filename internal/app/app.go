@@ -538,6 +538,10 @@ func (m Model) refused(err error) Model {
 }
 
 func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
+	var refused *api.Error
+	if msg.Number == m.number && msg.Method == "session.subscribe" && errors.As(msg.Err, &refused) {
+		return m.backToTheList(refused.Message), nil
+	}
 	if msg.Number == m.number && msg.Method == "session.subscribe" && msg.Err == nil && !m.subscribed {
 		m.subscribed, m.replayEnd = true, msg.LastSeq
 		held := m.held
@@ -969,6 +973,17 @@ func (m *Model) choose(request *transcript.Request, option int, key string) tea.
 	}
 	m.pressed = ""
 	return client.Answer(m.number, m.client, request.ID, request.Options[option].ID)
+}
+
+// backToTheList drops the open session, which the service no longer has, and shows the session
+// list with the service's message.
+func (m Model) backToTheList(message string) Model {
+	m.transcript, m.session, m.held, m.subscribed = nil, "", nil, false
+	m.unsent, m.sendFirst, m.sendQueued, m.inFlight, m.unknown = false, false, false, false, false
+	m.reading, m.boxFocus = false, false
+	m.listMessage = noSession
+	m.status = message
+	return m
 }
 
 // settle returns a prompt whose outcome was unknown to the box once the catch-up has not shown it.

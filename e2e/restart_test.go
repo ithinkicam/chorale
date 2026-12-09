@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,5 +41,37 @@ func TestTheServiceRestarts(t *testing.T) {
 	})
 	if rung := termtest.CountBells(term.Raw()) - before; rung != 1 {
 		t.Errorf("chorale wrote %d bell characters for the catch-up, want 1", rung)
+	}
+}
+
+func TestTheServiceNoLongerKnowsTheSession(t *testing.T) {
+	env := newServiceEnv(t)
+	env.Script = `{"prompts": [{"steps": [{"reply": "There are two files."}]}]}`
+	folder := projectFolder(t)
+	env.TrustFolders(t, folder)
+	service := env.StartService(t)
+	c := env.Connect(t)
+	id, _ := startAndWait(t, c, folder, "ready")
+	mustPrompt(t, c, id, "list the files")
+	term := termtest.Start(t, chorale, termtest.Options{
+		Width: 60, Height: 20,
+		Args: []string{"--adapter", filepath.Join(t.TempDir(), "missing-adapter")},
+		Env:  []string{"HOME=" + env.Home},
+	})
+	term.WaitForText("There are two files.")
+	service.Kill(t)
+	term.WaitForText("✗ not connected")
+	if err := os.RemoveAll(filepath.Join(env.ServiceFolder(), "sessions")); err != nil {
+		t.Fatal(err)
+	}
+	env.StartService(t)
+
+	term.WaitForText("No sessions yet.")
+
+	term.WaitForText("No session has the identifier " + id)
+	for _, line := range term.Screen().Lines() {
+		if strings.Contains(line, "There are two files.") {
+			t.Errorf("the session list still shows the old transcript:\n%s", term.Screen().Text())
+		}
 	}
 }
