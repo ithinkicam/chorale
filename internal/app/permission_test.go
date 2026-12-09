@@ -33,3 +33,22 @@ func TestPermissionPromptAt60Columns(t *testing.T) {
 		t.Errorf("the header's third line reads %q, want \"⚑ needs you\"", a.Lines()[2])
 	}
 }
+
+const twoRequestsScript = `{"prompts": [{"steps": [
+	{"permission": {"tool_call": "c1", "title": "rm a.txt", "no_wait": true, "options": [
+		{"id": "yes", "name": "Yes", "kind": "allow_once"},
+		{"id": "no", "name": "No", "kind": "reject_once"}]}},
+	{"pause": "300ms"},
+	{"permission": {"tool_call": "c2", "title": "rm b.txt", "options": [
+		{"id": "yes", "name": "Yes", "kind": "allow_once"},
+		{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`
+
+func TestTwoRequestsAtOnce(t *testing.T) {
+	a, svc, id := openSession(t, "", twoRequestsScript)
+	svc.PromptWithoutWaiting(t, id, "go")
+
+	a.WaitForText("⚑ Claude asks permission · 1 of 2")
+
+	wantLines(t, a, "rm a.txt")
+	wantNoLine(t, a, "rm b.txt")
+}
