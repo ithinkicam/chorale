@@ -330,3 +330,13 @@ func (s *Service) Prompt(t testing.TB, session, text string) {
 		}
 	}
 }
+
+// PromptWithoutWaiting sends a prompt to the session and returns once the service has taken it.
+func (s *Service) PromptWithoutWaiting(t testing.TB, session, text string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
+	defer cancel()
+	if err := s.Dial(t).Call(ctx, "session.prompt", map[string]string{"session": session, "text": text}, nil); err != nil {
+		t.Fatalf("prompting %s: %v", session, err)
+	}
+}

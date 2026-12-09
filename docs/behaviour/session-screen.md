@@ -33,6 +33,15 @@ The chorister and liturgical colours come in a list of their own.
 ### The header
 
 - **A session in another folder.** A session opened from a different folder says so in the header and the status rows, so prompts don't go somewhere unexpected.
+- **Header of a working session.** The header names the folder, then the agent, model and folder, then the state in words, such as "working".
+
+### The transcript
+
+- **A reply arriving in chunks.** Reply chunks join into one reply under "claude".
+- **A long reply wraps.** Replies wrap to the window's width, never breaking a word that fits.
+- **A reply keeps its line breaks.** A reply's line breaks and indentation are kept.
+- **Thoughts are not shown.** Claude's thinking stays off the screen.
+- **Escape sequences in a reply are removed.** Agent text is cleaned again before drawing, including bidirectional controls, so no escape sequence reaches the terminal.
 
 ### The row budget at 60 by 20
 
@@ -75,16 +84,11 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The header
 
-- **Header of a working session.** The header names the folder, then the agent, model and folder, then the state in words, such as "working".
 - **A session that fails during a turn.** When the session fails, the header says "failed" and the transcript ends with the service's message, wrapped to 60 columns.
 
 ### The transcript
 
-- **A reply arriving in chunks.** Reply chunks join into one reply under "claude".
-- **A long reply wraps.** Replies wrap to the window's width, never breaking a word that fits.
-- **A reply keeps its line breaks.** A reply's line breaks and indentation are kept.
-- **Thoughts are not shown.** Claude's thinking stays off the screen.
-- **Escape sequences in a reply are removed.** Agent text is cleaned again before drawing, including bidirectional controls, so no escape sequence reaches the terminal.
+
 
 ### Tool calls
 
