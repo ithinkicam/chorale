@@ -169,6 +169,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Keys that insert a new line.** Shift-Enter, Option-Enter and Ctrl-J each insert a new line.
 - **Enter on a blank prompt.** Enter on a prompt of only spaces and new lines does nothing.
 
+### Losing the service
+
+- **Nothing is shown twice after a dropped connection.** After a dropped connection, Chorale catches up without showing anything twice.
+
 ### Themes
 
 - **The contrast theme's colours pass 7 to 1.** Every text colour in the contrast theme reaches a contrast ratio of at least 7 to 1 against black.
@@ -264,7 +268,6 @@ The chorister and liturgical colours come in a list of their own.
 ### Losing the service
 
 - **The service restarts.** When the service goes away, the screen says the connection is lost and keeps the transcript. Chorale starts the service again, and the session is shown as stopped by the restart, with one bell.
-- **Nothing is shown twice after a dropped connection.** After a dropped connection, Chorale catches up without showing anything twice.
 
 ### Themes
 

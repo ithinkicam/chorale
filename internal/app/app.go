@@ -76,6 +76,8 @@ type Model struct {
 	replayEnd     int64
 	subscribed    bool
 	held          []service.Event
+	lastSeq       int64
+	reconnected   bool
 	pressed       string
 	pressedFor    string
 	startUntil    time.Time
@@ -178,6 +180,8 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.replied(msg)
 	case client.EventsMsg:
 		return m.applyEvents(msg)
+	case client.LostMsg:
+		return m.lost(msg)
 	case client.RetryMsg:
 		if msg.Number != m.number {
 			return m, nil
@@ -186,6 +190,17 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, client.Connect(m.number, m.config.Socket, client.ConnectLimit)
 	}
 	return m, nil
+}
+
+// lost closes a connection that ended and connects again.
+func (m Model) lost(msg client.LostMsg) (tea.Model, tea.Cmd) {
+	if msg.Number != m.number || m.client == nil {
+		return m, nil
+	}
+	_ = m.client.Close() // the connection is already gone
+	m.client = nil
+	m.number++
+	return m, client.Connect(m.number, m.config.Socket, client.ConnectLimit)
 }
 
 func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
@@ -200,6 +215,9 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 	}
 	m.unreachable, m.startUntil = false, time.Time{}
 	m.client = msg.Client
+	if m.transcript != nil && m.session != "" {
+		return m.resubscribe()
+	}
 	for _, info := range msg.Sessions {
 		if info.State != service.StateStopped && info.State != service.StateFailed {
 			return m.open(info)
@@ -214,6 +232,15 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 		return m.startSession()
 	}
 	return m, nil
+}
+
+// resubscribe asks for the open session's events after the last one applied, on a new connection.
+func (m Model) resubscribe() (tea.Model, tea.Cmd) {
+	m.subscribed, m.held, m.reconnected = false, nil, true
+	return m, tea.Batch(
+		client.Subscribe(m.number, m.client, m.session, m.lastSeq),
+		client.Events(m.number, m.client),
+	)
 }
 
 func (m Model) failedToConnect(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
@@ -270,7 +297,7 @@ func (m Model) couldntStart(reason string) (tea.Model, tea.Cmd) {
 
 func (m Model) open(info service.SessionInfo) (tea.Model, tea.Cmd) {
 	m.session = info.Session
-	m.subscribed, m.held = false, nil
+	m.subscribed, m.held, m.lastSeq, m.reconnected = false, nil, 0, false
 	m.folder = info.Folder
 	m.transcript = transcript.New()
 	if info.Folder != m.config.Folder {
@@ -321,6 +348,7 @@ func (m Model) processEvents(events []service.Event) (tea.Model, tea.Cmd) {
 	for _, e := range events {
 		if e.Session == m.session {
 			m.transcript.Apply(e)
+			m.lastSeq = max(m.lastSeq, e.Seq)
 		}
 	}
 	m.focusRequest()
@@ -465,7 +493,7 @@ func (m Model) startSession() (tea.Model, tea.Cmd) {
 	m.firstPrompt = m.prompt.Text()
 	m.prompt.Clear()
 	m.folder = m.config.Folder
-	m.session, m.subscribed, m.held = "", false, nil
+	m.session, m.subscribed, m.held, m.lastSeq, m.reconnected = "", false, nil, 0, false
 	m.transcript = transcript.New()
 	m.transcript.QueuePrompt(m.firstPrompt)
 	m.unsent = true
@@ -507,7 +535,7 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 		return m.refused(msg.Err), nil
 	}
 	m.session = msg.Session
-	m.subscribed, m.held = false, nil
+	m.subscribed, m.held, m.lastSeq, m.reconnected = false, nil, 0, false
 	m.sendFirst = m.unsent
 	return m, tea.Batch(client.Subscribe(m.number, m.client, m.session, 0), client.Events(m.number, m.client))
 }
