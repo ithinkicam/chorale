@@ -69,7 +69,7 @@ type session struct {
 
 func startSession(t *testing.T, opts termtest.Options) *session {
 	t.Helper()
-	return startSessionOf(t, app.New(), opts)
+	return startSessionOf(t, app.New(app.Config{}), opts)
 }
 
 func startSessionOf(t *testing.T, model tea.Model, opts termtest.Options) *session {

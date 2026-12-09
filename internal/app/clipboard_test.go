@@ -34,7 +34,7 @@ func modelWithTestsSelected(t *testing.T) tea.Model {
 
 func modelWithText(t *testing.T, text string) tea.Model {
 	t.Helper()
-	var m tea.Model = app.New()
+	var m tea.Model = app.New(app.Config{})
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
 	for _, r := range text {
 		m, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})

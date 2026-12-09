@@ -9,9 +9,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/ithinkicam/chorale/internal/screens"
+	"github.com/ithinkicam/chorale/internal/theme"
 )
-
-var keyStyle = lipgloss.NewStyle().Bold(true)
 
 const (
 	promptKept = "Your prompt is kept."
@@ -24,10 +23,10 @@ type Message struct {
 	AskToQuit  string
 }
 
-// Render draws the message for a window of the given size, saying the size
+// Render draws the message, in the theme, for a window of the given size, saying the size
 // Chorale needs. Parts that don't fit are left out, the later ones first,
 // except that a pending quit's warning takes room before the kept line.
-func Render(width, height, minWidth, minHeight int, message Message) screens.Screen {
+func Render(th theme.Theme, width, height, minWidth, minHeight int, message Message) screens.Screen {
 	size := wrap(fmt.Sprintf("Chorale needs at least %d by %d.", minWidth, minHeight), width)
 	rows := make([]string, max(height, 1))
 	copy(rows, size)
@@ -35,7 +34,7 @@ func Render(width, height, minWidth, minHeight int, message Message) screens.Scr
 
 	key := wrap(quitKey, width)
 	for i, line := range key {
-		key[i] = strings.Replace(line, "Ctrl-C", keyStyle.Render("Ctrl-C"), 1)
+		key[i] = strings.Replace(line, "Ctrl-C", th.Text.Bold(true).Render("Ctrl-C"), 1)
 	}
 	pending := message.AskToQuit != ""
 	if pending {

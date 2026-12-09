@@ -18,7 +18,7 @@ const (
 )
 
 func TestEmptySessionListAt60By20WithColour(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(), termtest.Options{Width: 60, Height: 20})
+	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20})
 	mt.WaitForText(emptyWords)
 
 	lines := mt.Lines()
@@ -36,7 +36,7 @@ func TestEmptySessionListAt60By20WithColour(t *testing.T) {
 }
 
 func TestEmptySessionListAt120By30WithColour(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(), termtest.Options{Width: 120, Height: 30})
+	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 120, Height: 30})
 	mt.WaitForText(emptyWords)
 
 	lines := mt.Lines()
@@ -55,7 +55,7 @@ func TestEmptySessionListAt120By30WithColour(t *testing.T) {
 }
 
 func TestEmptySessionListSnapshotWithColourOff(t *testing.T) {
-	mt := termtest.StartModel(t, app.New(), termtest.Options{Width: 60, Height: 20, NoColor: true})
+	mt := termtest.StartModel(t, app.New(app.Config{}), termtest.Options{Width: 60, Height: 20, NoColor: true})
 	mt.WaitForText(emptyWords)
 	for _, words := range []string{titleWords, emptyWords, labelWords, sessionKeys} {
 		if !strings.Contains(mt.Text(), words) {

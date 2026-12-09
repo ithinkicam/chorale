@@ -12,6 +12,7 @@ import (
 	"github.com/ithinkicam/chorale/internal/screens"
 	"github.com/ithinkicam/chorale/internal/screens/sessionlist"
 	"github.com/ithinkicam/chorale/internal/screens/toosmall"
+	"github.com/ithinkicam/chorale/internal/theme"
 )
 
 // MinWidth and MinHeight are the smallest window Chorale draws its screens in.
@@ -20,8 +21,17 @@ const (
 	MinHeight = 20
 )
 
+// Config is what Chorale starts with: the project folder, the path of the
+// service's socket, and the theme. A Config with no theme uses the terminal theme.
+type Config struct {
+	Folder string
+	Socket string
+	Theme  theme.Theme
+}
+
 // Model is Chorale's top-level Bubble Tea model.
 type Model struct {
+	config        Config
 	width, height int
 	prompt        *editor.Editor
 	method        ansi.Method
@@ -46,8 +56,11 @@ const (
 )
 
 // New returns the model Chorale starts with.
-func New() Model {
-	return Model{prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
+func New(config Config) Model {
+	if config.Theme.Name == "" {
+		config.Theme = theme.Terminal()
+	}
+	return Model{config: config, prompt: editor.New(MinWidth-textInset, ansi.WcWidth), method: ansi.WcWidth, send: noAgent}
 }
 
 func noAgent(string) string { return noAgentMessage }
@@ -174,9 +187,9 @@ func (m Model) View() tea.View {
 
 	var screen screens.Screen
 	if m.tooSmall() {
-		screen = toosmall.Render(m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
+		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
-		screen = sessionlist.Render(m.height, m.promptBox())
+		screen = sessionlist.Render(m.config.Theme, m.height, m.promptBox())
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)

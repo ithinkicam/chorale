@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/ithinkicam/chorale/internal/app"
+	"github.com/ithinkicam/chorale/internal/theme"
 	"github.com/ithinkicam/chorale/internal/version"
 )
 
@@ -38,7 +40,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	if _, err := tea.NewProgram(app.New()).Run(); err != nil {
+	folder, err := os.Getwd()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
+		return 1
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
+		return 1
+	}
+	config := app.Config{
+		Folder: folder,
+		Socket: filepath.Join(serviceDir(home), "serve.sock"),
+		Theme:  theme.Terminal(),
+	}
+	if _, err := tea.NewProgram(app.New(config)).Run(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
 		return 1
 	}

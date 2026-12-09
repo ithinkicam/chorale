@@ -5,22 +5,14 @@ import (
 	"strconv"
 	"strings"
 
-	"charm.land/lipgloss/v2"
-
 	"github.com/ithinkicam/chorale/internal/screens"
+	"github.com/ithinkicam/chorale/internal/theme"
 )
 
 // Title and Empty are the words on the empty session list.
 const (
 	Title = "♪ chorale"
 	Empty = "No sessions yet."
-)
-
-var (
-	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Magenta)
-	keyStyle   = lipgloss.NewStyle().Bold(true)
-	labelStyle = lipgloss.NewStyle().Bold(true)
-	markStyle  = lipgloss.NewStyle().Reverse(true)
 )
 
 const (
@@ -48,22 +40,23 @@ type Prompt struct {
 	CtrlC     string
 }
 
-// Render draws the empty session list for a window of the given height,
+// Render draws the empty session list, in the theme, for a window of the given height,
 // which must be at least 20 rows, with the prompt box above the key line.
-func Render(height int, prompt Prompt) screens.Screen {
+func Render(th theme.Theme, height int, prompt Prompt) screens.Screen {
 	statusRow := height - 2
 	textTop := statusRow - len(prompt.Rows)
+	strong := th.Text.Bold(true)
 	rows := make([]string, height)
-	rows[0] = titleStyle.Render(Title)
+	rows[0] = th.Title.Render(Title)
 	rows[emptyRow] = strings.Repeat(" ", emptyColumn) + Empty
-	rows[textTop-1] = labelStyle.Render(label) + counts(prompt.Above, prompt.Below)
+	rows[textTop-1] = strong.Render(label) + counts(prompt.Above, prompt.Below)
 	for i, row := range prompt.Rows {
-		rows[textTop+i] = strings.Repeat(" ", indent) + row.Before + marked(row.Selected) + row.After
+		rows[textTop+i] = strings.Repeat(" ", indent) + row.Before + marked(th, row.Selected) + row.After
 	}
 	if prompt.Status != "" {
 		rows[statusRow] = strings.Repeat(" ", indent) + prompt.Status
 	}
-	rows[height-1] = keyStyle.Render("Enter") + " send · " + keyStyle.Render("Ctrl-C") + " " + prompt.CtrlC
+	rows[height-1] = strong.Render("Enter") + " send · " + strong.Render("Ctrl-C") + " " + prompt.CtrlC
 	return screens.Screen{
 		Content: strings.Join(rows, "\n"),
 		CursorX: indent + prompt.CursorCol,
@@ -71,11 +64,11 @@ func Render(height int, prompt Prompt) screens.Screen {
 	}
 }
 
-func marked(text string) string {
+func marked(th theme.Theme, text string) string {
 	if text == "" {
 		return ""
 	}
-	return markStyle.Render(text)
+	return th.Selection.Render(text)
 }
 
 func counts(above, below int) string {

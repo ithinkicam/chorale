@@ -60,12 +60,16 @@ func runServe(args []string, stderr io.Writer) int {
 	return 0
 }
 
+func serviceDir(home string) string {
+	return filepath.Join(home, "Library", "Application Support", "Chorale")
+}
+
 func serve(cfg serveConfig) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(home, "Library", "Application Support", "Chorale")
+	dir := serviceDir(home)
 	sock := filepath.Join(dir, "serve.sock")
 	if err := api.CheckSocketPath(sock); err != nil {
 		return err
