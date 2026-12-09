@@ -581,7 +581,7 @@ func (m Model) readerScreen() screens.Screen {
 
 func (m *Model) read(msg tea.KeyPressMsg) {
 	switch msg.String() {
-	case "esc":
+	case "esc", "ctrl+o":
 		m.reading = false
 	case "up":
 		m.readScroll = max(m.readScroll-1, 0)

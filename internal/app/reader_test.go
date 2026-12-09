@@ -127,3 +127,16 @@ func TestScrollingTheReader(t *testing.T) {
 		t.Errorf("the first line reads %q, want the header to stay", a.Lines()[0])
 	}
 }
+
+func TestCtrlOClosesTheReader(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"tool_call": {"id": "c1", "title": "first", "kind": "other", "status": "completed"}}`))
+	svc.Prompt(t, id, "go")
+	a.WaitForText("first")
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+
+	a.Send(ctrlO())
+
+	a.WaitForText("▸ Prompt")
+	wantNoLine(t, a, "Tool call 1 of 1")
+}
