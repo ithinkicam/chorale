@@ -1,9 +1,12 @@
 package e2e
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/ithinkicam/chorale/internal/fakeagent"
+	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -74,4 +77,37 @@ func find(t *testing.T, lines []string, text string) (x, y int) {
 	}
 	t.Fatalf("the screen doesn't show %q", text)
 	return 0, 0
+}
+
+// startSessionListWithService is startSessionList, and returns the service's environment too.
+func startSessionListWithService(t *testing.T, opts termtest.Options) (*termtest.Term, *serviceEnv) {
+	t.Helper()
+	env := newServiceEnv(t)
+	env.StartService(t)
+	opts.Env = append(opts.Env, "HOME="+env.Home)
+	term := termtest.Start(t, chorale, opts)
+	for _, words := range sessionListWords {
+		term.WaitForText(words)
+	}
+	term.WaitQuiet(termtest.IdleSettle)
+	return term, env
+}
+
+// wantNothingSent fails the test if the service holds a session or the fake agent got a prompt.
+func wantNothingSent(t *testing.T, env *serviceEnv, what string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), serviceWait)
+	defer cancel()
+	var result struct {
+		Sessions []service.SessionInfo `json:"sessions"`
+	}
+	if err := env.Connect(t).Call(ctx, "session.list", nil, &result); err != nil {
+		t.Fatalf("listing the sessions: %v", err)
+	}
+	if len(result.Sessions) != 0 {
+		t.Errorf("%s started a session: the service holds %v", what, result.Sessions)
+	}
+	if rec, err := fakeagent.ReadRecord(env.Record); err == nil && len(rec.Received("session/prompt")) != 0 {
+		t.Errorf("%s sent a prompt: the fake agent received %d", what, len(rec.Received("session/prompt")))
+	}
 }

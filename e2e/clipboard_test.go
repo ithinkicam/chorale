@@ -149,19 +149,13 @@ func TestCuttingASelection(t *testing.T) {
 }
 
 func TestPastingSeveralLines(t *testing.T) {
-	term := startSessionList(t, termtest.Options{Width: 60, Height: 20})
-	before := len(term.Raw())
+	term, env := startSessionListWithService(t, termtest.Options{Width: 60, Height: 20})
 
 	term.Send(pasteStart + "first\r\nsecond\nthird" + pasteEnd)
 
 	waitForPrompt(t, term, "first\nsecond\nthird")
 	term.WaitQuiet(termtest.IdleSettle)
-	if written := term.Raw()[before:]; strings.Contains(string(written), noAgentWords) {
-		t.Errorf("the paste sent the prompt; chorale wrote %q", written)
-	}
-	if strings.Contains(term.Screen().Text(), noAgentWords) {
-		t.Errorf("the paste sent the prompt; the screen shows %q", noAgentWords)
-	}
+	wantNothingSent(t, env, "the paste")
 	term.Send(ctrlZKey)
 	waitForPrompt(t, term, "")
 }
