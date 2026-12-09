@@ -548,7 +548,7 @@ func (m Model) boxRows(total int) int {
 	extraStatus := len(promptbox.StatusRows(m.shownStatus(), m.width)) - 1
 	rows := min(total, maxBoxRows, m.height-boxChrome-extraStatus)
 	if m.transcript != nil && m.oldestRequest() != nil && !m.tooSmall() {
-		asking := session.RequestHeight(m.config.Theme, m.width, session.View{
+		asking := session.RequestHeight(m.config.Theme, m.width, m.height, extraStatus+1, session.View{
 			Request: m.oldestRequest(), Requests: len(m.transcript.Requests()), Method: m.method,
 		})
 		rows = min(rows, requestPromptRows, m.height-boxChrome-extraStatus-asking)

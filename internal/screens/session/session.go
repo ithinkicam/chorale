@@ -54,7 +54,7 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 		v.State,
 		ruleRow,
 	}
-	asking, focused := requestRows(th, v, width)
+	asking, focused := requestRows(th, v, width, RequestBudget(height, len(promptbox.StatusRows(v.Prompt.Status, width))))
 	room := max(height-len(rows)-len(box)-len(asking)-2, 0)
 	all := transcriptRows(th, v, width)
 	shown, below := window(all, room, v)
@@ -285,11 +285,11 @@ func window(all []string, room int, v View) ([]string, int) {
 // Measure returns how many transcript rows fit and how many the transcript has.
 func Measure(th theme.Theme, width, height int, v View) (room, total int) {
 	box, _, _ := promptbox.Render(th, width, v.Prompt)
-	return max(height-headerRows-1-len(box)-len(asked(th, v, width))-2, 0), len(transcriptRows(th, v, width))
+	return max(height-headerRows-1-len(box)-len(asked(th, v, width, height))-2, 0), len(transcriptRows(th, v, width))
 }
 
-func asked(th theme.Theme, v View, width int) []string {
-	rows, _ := requestRows(th, v, width)
+func asked(th theme.Theme, v View, width, height int) []string {
+	rows, _ := requestRows(th, v, width, RequestBudget(height, len(promptbox.StatusRows(v.Prompt.Status, width))))
 	return rows
 }
 
@@ -304,4 +304,13 @@ func titleRows(text string, width int, method ansi.Method) []string {
 }
 
 // RequestHeight is how many rows the permission box takes, which is none when no request waits.
-func RequestHeight(th theme.Theme, width int, v View) int { return len(asked(th, v, width)) }
+func RequestHeight(th theme.Theme, width, height, statusRows int, v View) int {
+	rows, _ := requestRows(th, v, width, RequestBudget(height, statusRows))
+	return len(rows)
+}
+
+// RequestBudget is how many rows the permission box may take: what is left of the window after
+// the header, both rules, the key line, and a prompt box of one text row and statusRows status rows.
+func RequestBudget(height, statusRows int) int {
+	return max(height-headerRows-1-2-(3+statusRows), 3)
+}

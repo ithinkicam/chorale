@@ -628,3 +628,57 @@ func TestAWithdrawnRequestClosesTheReader(t *testing.T) {
 		t.Errorf("the prompt is %q, want \"abc\"", text)
 	}
 }
+
+// optionsScript asks permission for "rm notes.txt" with the given option names, all allow_once.
+func optionsScript(names ...string) string {
+	var options []string
+	for i, name := range names {
+		options = append(options, `{"id": "o`+strconv.Itoa(i+1)+`", "name": "`+name+`", "kind": "allow_once"}`)
+	}
+	return `{"prompts": [{"steps": [{"permission": {"tool_call": "c1", "title": "rm notes.txt", "kind": "execute", "options": [` +
+		strings.Join(options, ",") + `]}}]}]}`
+}
+
+func hasLineWith(a *termtest.App, prefix, suffix string) bool {
+	for _, line := range a.Lines() {
+		if strings.HasPrefix(line, prefix) && strings.HasSuffix(strings.TrimRight(line, " "), suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestManyOptionsAt60By20(t *testing.T) {
+	var names []string
+	for i := 1; i <= 14; i++ {
+		names = append(names, "Option "+strconv.Itoa(i))
+	}
+	a, svc, _ := askingSession(t, optionsScript(names...))
+	a.WaitForText("▶ 1  Option 1 (allow once)")
+	if !hasLineWith(a, "↓", "more options") {
+		t.Errorf("before the keys no line starts with \"↓\" and ends with \"more options\":\n%s", a.Text())
+	}
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyUp})
+	for range 13 {
+		a.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	}
+
+	a.WaitForText("▶ 14  Option 14 (allow once)")
+	row := -1
+	for i, line := range a.Lines() {
+		if strings.HasPrefix(line, "▶") && strings.Contains(line, "14  Option 14 (allow once)") {
+			row = i
+		}
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+	if _, y, visible := a.Screen().Cursor(); !visible || y != row {
+		t.Errorf("the cursor is on row %d (visible %v), want the focused option's row %d:\n%s", y, visible, row, a.Text())
+	}
+	if !hasLineWith(a, "↑", "more options") {
+		t.Errorf("after the keys no line starts with \"↑\" and ends with \"more options\":\n%s", a.Text())
+	}
+	wantNoAnswer(t, svc)
+}

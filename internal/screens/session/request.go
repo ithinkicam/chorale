@@ -14,9 +14,10 @@ var optionKinds = map[string]string{
 	"reject_always": "deny always",
 }
 
-// requestRows draws the box of the oldest waiting request: its heading, title and options. It
-// also returns the row of the focused option when the box has focus, and -1 otherwise.
-func requestRows(th theme.Theme, v View, width int) ([]string, int) {
+// requestRows draws the box of the oldest waiting request: its heading, title and options, in at
+// most budget rows where it can. It also returns the row of the focused option when the box has
+// focus, and -1 otherwise.
+func requestRows(th theme.Theme, v View, width, budget int) ([]string, int) {
 	if v.Request == nil {
 		return nil, -1
 	}
@@ -30,15 +31,59 @@ func requestRows(th theme.Theme, v View, width int) ([]string, int) {
 		rows = append(rows, indented(transcript.Wrap("Chorale received only part of this title.", width-len(textIndent), v.Method))...)
 	}
 	rows = append(rows, limitedRows(allContentRows(transcript.ToolCall{Content: v.Request.Content}, width, v.Method), false)...)
-	focused := -1
+	blocks := make([][]string, len(v.Request.Options))
 	for i, option := range v.Request.Options {
 		words := fmt.Sprintf("%d  %s (%s)", i+1, option.Name, optionKinds[option.Kind])
-		optionRows := indented(transcript.Wrap(words, width-len(textIndent), v.Method))
+		blocks[i] = indented(transcript.Wrap(words, width-len(textIndent), v.Method))
+		if v.BoxFocus && i == v.Option {
+			blocks[i][0] = th.Focus.Render("▶") + blocks[i][0][1:]
+		}
+	}
+	top, end := optionWindow(blocks, v.Option, budget-len(rows))
+	if top > 0 {
+		rows = append(rows, fmt.Sprintf("↑ %d more options", top))
+	}
+	focused := -1
+	for i := top; i < end; i++ {
 		if v.BoxFocus && i == v.Option {
 			focused = len(rows)
-			optionRows[0] = th.Focus.Render("▶") + optionRows[0][1:]
 		}
-		rows = append(rows, optionRows...)
+		rows = append(rows, blocks[i]...)
+	}
+	if end < len(blocks) {
+		rows = append(rows, fmt.Sprintf("↓ %d more options", len(blocks)-end))
 	}
 	return rows, focused
+}
+
+// optionWindow picks the options to show in room rows, the focused one among them: the first
+// window that holds it, with a row for each of the "more options" lines it needs. When even the
+// focused option alone doesn't fit, it is the window.
+func optionWindow(blocks [][]string, focused, room int) (top, end int) {
+	if len(blocks) == 0 {
+		return 0, 0
+	}
+	focused = min(max(focused, 0), len(blocks)-1)
+	for top := 0; top <= focused; top++ {
+		used := 0
+		if top > 0 {
+			used++
+		}
+		end := top
+		for end < len(blocks) {
+			more := 0
+			if end+1 < len(blocks) {
+				more = 1
+			}
+			if used+len(blocks[end])+more > room {
+				break
+			}
+			used += len(blocks[end])
+			end++
+		}
+		if end > focused {
+			return top, end
+		}
+	}
+	return focused, focused + 1
 }
