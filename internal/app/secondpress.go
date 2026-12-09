@@ -27,5 +27,8 @@ func secondPress(option service.Option) (string, bool) {
 		}
 		return "change how this session asks permission.", true
 	}
+	if option.Kind == "allow_always" {
+		return "stop being asked: " + option.Name, true
+	}
 	return "", false
 }

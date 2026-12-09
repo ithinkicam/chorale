@@ -95,3 +95,23 @@ func TestWhatEachPlanOptionSaysOnTheFirstPress(t *testing.T) {
 		a.WaitFor("the message to go", func(screen string) bool { return !strings.Contains(screen, "Press "+n+" again") })
 	}
 }
+
+func TestAnAllowAlwaysOptionNeedsASecondPress(t *testing.T) {
+	a, svc, _ := askingSession(t, `{"prompts": [{"steps": [{"permission": {"tool_call": "c1", "title": "git status", "kind": "execute", "options": [
+		{"id": "allow", "name": "Yes", "kind": "allow_once"},
+		{"id": "allow-with-updates", "name": "Yes, and don't ask again for git status commands", "kind": "allow_always"},
+		{"id": "reject", "name": "No", "kind": "reject_once"}]}}]}]}`)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Type("2")
+
+	waitForStatus(a, "Press 2 again to stop being asked: Yes, and don't ask again for git status commands")
+	if got := statusRows(a); got != "Press 2 again to stop being asked: Yes, and don't ask again for git status commands" {
+		t.Errorf("the status rows read %q, want only the press message", got)
+	}
+	wantNoAnswer(t, svc)
+	a.Type("2")
+	if option := waitForAnswer(t, svc); option != "allow-with-updates" {
+		t.Errorf("the fake agent was answered %q, want \"allow-with-updates\"", option)
+	}
+}
