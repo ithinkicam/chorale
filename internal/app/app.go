@@ -242,6 +242,9 @@ func (m Model) open(info service.SessionInfo) (tea.Model, tea.Cmd) {
 	m.session = info.Session
 	m.folder = info.Folder
 	m.transcript = transcript.New()
+	if info.Folder != m.config.Folder {
+		m.status = "This session runs in another folder: " + info.Folder + ". Prompts go there."
+	}
 	return m, tea.Batch(
 		client.Subscribe(m.number, m.client, info.Session, 0),
 		client.Events(m.number, m.client),
@@ -433,6 +436,7 @@ func (m Model) sessionView() session.View {
 	return session.View{
 		Name:       filepath.Base(m.folder),
 		Path:       m.folder,
+		Elsewhere:  m.folder != m.config.Folder,
 		State:      stateWords(m.transcript.State()),
 		Transcript: m.transcript,
 		Method:     m.method,

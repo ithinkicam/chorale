@@ -290,3 +290,50 @@ func TestTryingAgainStaysStill(t *testing.T) {
 		t.Errorf("chorale wrote %d bytes in 5 seconds with nothing changing, want none: %q", len(written), written)
 	}
 }
+
+func TestASessionInAnotherFolder(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: t.TempDir()})
+
+	a.WaitForText("another folder")
+	if second := a.Lines()[1]; !strings.HasPrefix(second, "claude · another folder ·") || !strings.HasSuffix(second, filepath.Base(svc.Folder)) {
+		t.Errorf("the second line reads %q, want it to start with \"claude · another folder ·\" and end with %q", second, filepath.Base(svc.Folder))
+	}
+	want := "This session runs in another folder: " + svc.Folder + ". Prompts go there."
+	if got := strings.ReplaceAll(statusWords(t, a), " ", ""); got != strings.ReplaceAll(want, " ", "") {
+		t.Errorf("the status rows read %q, want %q, apart from spaces where it wraps", statusWords(t, a), want)
+	}
+	if words := statusWords(t, a); !strings.HasPrefix(words, "This session runs in another folder:") || !strings.HasSuffix(words, "Prompts go there.") {
+		t.Errorf("the status rows read %q, want them to start with \"This session runs in another folder:\" and end with \"Prompts go there.\"", words)
+	}
+}
+
+func TestALongMessageAt60Columns(t *testing.T) {
+	long := t.TempDir()
+	for len(long) < 120 {
+		long = filepath.Join(long, "a-folder-with-a-long-name")
+	}
+	long = long[:120]
+	if err := os.MkdirAll(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	svc := termtest.StartService(t, termtest.ServiceOptions{Folder: long})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: t.TempDir()})
+
+	a.WaitForText("another folder")
+	want := "This session runs in another folder: " + svc.Folder + ". Prompts go there."
+	if got := strings.ReplaceAll(statusWords(t, a), " ", ""); got != strings.ReplaceAll(want, " ", "") {
+		t.Errorf("the status rows read %q, want the whole message %q, apart from spaces where it wraps", statusWords(t, a), want)
+	}
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+}

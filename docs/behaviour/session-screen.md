@@ -30,6 +30,14 @@ The chorister and liturgical colours come in a list of their own.
 - **Starting in an untrusted folder.** In a folder Claude Code hasn't trusted, the status rows show the service's message, and the prompt stays in the box.
 - **The first prompt comes back when the session fails.** If the session fails before the first prompt is sent, the prompt comes back to the box and the screen says it wasn't sent.
 
+### The header
+
+- **A session in another folder.** A session opened from a different folder says so in the header and the status rows, so prompts don't go somewhere unexpected.
+
+### The row budget at 60 by 20
+
+- **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
+
 ### Themes
 
 - **The contrast theme's colours pass 7 to 1.** Every text colour in the contrast theme reaches a contrast ratio of at least 7 to 1 against black.
@@ -63,7 +71,6 @@ The chorister and liturgical colours come in a list of their own.
 ### The header
 
 - **Header of a working session.** The header names the folder, then the agent, model and folder, then the state in words, such as "working".
-- **A session in another folder.** A session opened from a different folder says so in the header and the status rows, so prompts don't go somewhere unexpected.
 - **A session that fails during a turn.** When the session fails, the header says "failed" and the transcript ends with the service's message, wrapped to 60 columns.
 
 ### The transcript
@@ -156,7 +163,6 @@ The chorister and liturgical colours come in a list of their own.
 - **Many options at 60 by 20.** Many options scroll within the box, which says how many are above and below.
 - **The prompt shrinks while a request waits.** The prompt box shrinks while a request waits, and grows back after.
 - **A very long option at 60 by 20.** An option too long for the screen is cut, says Ctrl-O shows it in full, and the reader shows all of it.
-- **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
 
 ### The bell
 

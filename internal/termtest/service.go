@@ -58,6 +58,8 @@ type ServiceOptions struct {
 	Script string
 	// Untrusted leaves the project folder out of the folders Claude Code trusts.
 	Untrusted bool
+	// Folder is the project folder, which must exist. Empty means a new temporary folder.
+	Folder string
 	// LoggedOut makes the fake claude report that it isn't logged in.
 	LoggedOut bool
 	// NotListening leaves the service ready but not listening, until Launch.
@@ -106,6 +108,11 @@ func StartService(t testing.TB, opts ServiceOptions) *Service {
 	folder, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatalf("resolving the project folder: %v", err)
+	}
+	if opts.Folder != "" {
+		if folder, err = filepath.EvalSymlinks(opts.Folder); err != nil {
+			t.Fatalf("resolving the project folder %s: %v", opts.Folder, err)
+		}
 	}
 	s.Folder = folder
 	s.Claude = filepath.Join(t.TempDir(), "claude-bin")

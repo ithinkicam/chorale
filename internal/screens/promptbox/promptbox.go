@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ithinkicam/chorale/internal/theme"
 )
@@ -15,8 +14,6 @@ const (
 	// Indent is how far the box's text and status rows are indented.
 	Indent = 2
 	label  = "▸ Prompt"
-	// MaxStatusRows is the most rows a status message takes.
-	MaxStatusRows = 3
 )
 
 // Row is one text row of the prompt box, split around the part that is selected.
@@ -52,7 +49,6 @@ func Render(th theme.Theme, width int, prompt Prompt) (rows []string, cursorX, c
 }
 
 // StatusRows wraps a status message to the rows it takes at the window's width, at least one.
-// A message that needs more than MaxStatusRows is cut, with "…" ending the last.
 func StatusRows(text string, width int) []string {
 	if text == "" {
 		return []string{""}
@@ -60,10 +56,6 @@ func StatusRows(text string, width int) []string {
 	rows := strings.Split(lipgloss.NewStyle().Width(max(width-Indent, 1)).Render(text), "\n")
 	for i, row := range rows {
 		rows[i] = strings.TrimRight(row, " ")
-	}
-	if len(rows) > MaxStatusRows {
-		rows = rows[:MaxStatusRows]
-		rows[MaxStatusRows-1] = ansi.Truncate(rows[MaxStatusRows-1], max(width-Indent-1, 1), "") + "…"
 	}
 	return rows
 }

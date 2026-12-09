@@ -20,8 +20,10 @@ const (
 
 // View is what the screen shows.
 type View struct {
-	Name       string
-	Path       string
+	Name string
+	Path string
+	// Elsewhere says the session runs in a folder other than the one Chorale started in.
+	Elsewhere  bool
 	State      string
 	Transcript *transcript.Transcript
 	Method     ansi.Method
@@ -34,7 +36,7 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 	ruleRow := strings.Repeat(rule, width)
 	rows := []string{
 		th.Title.Render(v.Name),
-		th.Muted.Render(pathRow(v.Path, width)),
+		th.Muted.Render(pathRow(v.Path, v.Elsewhere, width)),
 		v.State,
 		ruleRow,
 	}
@@ -53,8 +55,11 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 	}
 }
 
-func pathRow(path string, width int) string {
-	const lead = "claude · "
+func pathRow(path string, elsewhere bool, width int) string {
+	lead := "claude · "
+	if elsewhere {
+		lead += "another folder · "
+	}
 	room := width - ansi.StringWidth(lead)
 	if excess := ansi.StringWidth(path) - room; excess > 0 {
 		path = ansi.TruncateLeft(path, excess+1, "…")
