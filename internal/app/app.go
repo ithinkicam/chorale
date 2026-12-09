@@ -78,6 +78,7 @@ type Model struct {
 	top           int
 	reading       bool
 	readRequest   bool
+	focusOnClose  bool
 	readIndex     int
 	readScroll    int
 	scrolled      bool
@@ -630,6 +631,10 @@ func (m *Model) read(msg tea.KeyPressMsg) {
 	switch msg.String() {
 	case "esc", "ctrl+o":
 		m.reading = false
+		if m.focusOnClose && m.oldestRequest() != nil && m.prompt.Text() == "" {
+			m.boxFocus = true
+		}
+		m.focusOnClose = false
 	case "up":
 		m.readScroll = max(m.readScroll-1, 0)
 	case "down":
@@ -687,6 +692,7 @@ func (m *Model) focusRequest() {
 	case request.ID != m.asked:
 		m.asked, m.option = request.ID, 0
 		m.boxFocus = m.boxFocus || (m.prompt.Text() == "" && !m.reading)
+		m.focusOnClose = m.reading && !m.boxFocus
 	}
 }
 

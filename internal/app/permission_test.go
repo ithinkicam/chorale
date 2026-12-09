@@ -478,3 +478,30 @@ func TestAnAnswerTheServiceRefuses(t *testing.T) {
 		return !strings.Contains(screen, "⚑ Claude asks permission")
 	})
 }
+
+func TestARequestThatArrivesWhileReading(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "reader-open")
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [
+		{"tool_call": {"id": "c1", "title": "first", "kind": "other", "status": "completed"}},
+		{"wait_for_file": "`+gate+`"},
+		{"permission": {"tool_call": "c2", "title": "rm notes.txt", "options": [
+			{"id": "yes", "name": "Yes", "kind": "allow_once"},
+			{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("first")
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc.WaitForState(t, id, service.StateWaitingForApproval)
+
+	wantNoAnswer(t, svc)
+	if !strings.Contains(a.Lines()[0], "Tool call 1 of 1") {
+		t.Errorf("the first line reads %q, want the reader still open", a.Lines()[0])
+	}
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	a.WaitForText("▶ 1  Yes (allow once)")
+}
