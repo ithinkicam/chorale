@@ -274,7 +274,7 @@ func TestAPlanThatProgresses(t *testing.T) {
 
 	svc.Prompt(t, id, "go")
 
-	a.WaitForText("○ tidy up")
+	a.WaitForText("▸ run it")
 	wantLines(t, a, "✓ write the test", "▸ run it")
 	if n := strings.Count(a.Text(), "write the test"); n != 1 {
 		t.Errorf("the screen shows \"write the test\" %d times, want once:\n%s", n, a.Text())
