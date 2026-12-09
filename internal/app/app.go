@@ -64,6 +64,7 @@ type Model struct {
 	unreachable   bool
 	downStatus    string
 	firstPrompt   string
+	sendWhenUp    bool
 	sendFirst     bool
 	startUntil    time.Time
 	session       string
@@ -177,6 +178,10 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 	m.listMessage = noSession
 	if len(msg.Sessions) > 0 {
 		m.listMessage = noneRunning
+	}
+	if m.sendWhenUp {
+		m.sendWhenUp = false
+		return m.startSession()
 	}
 	return m, nil
 }
@@ -310,6 +315,7 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 	switch {
 	case m.client == nil:
 		m.status = m.downStatus
+		m.sendWhenUp = m.downStatus == ""
 	case m.transcript == nil:
 		return m.startSession()
 	}

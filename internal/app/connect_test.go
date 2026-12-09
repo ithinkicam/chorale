@@ -255,3 +255,24 @@ func TestTheFirstPromptComesBackWhenTheSessionFails(t *testing.T) {
 		t.Errorf("the fake agent received a prompt, want none")
 	}
 }
+
+func TestSendingOnceTheServiceIsUp(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	starter := svc.Starter(t)
+	starter.Hold()
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Starter: starter})
+	a.WaitForText("Starting the Chorale service.")
+	a.Type("hello")
+	a.WaitForText("hello")
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	starter.Release()
+
+	a.WaitFor("the transcript to hold \"hello\" under \"you\"", func(string) bool {
+		return underLabel(a.Lines(), "you", "hello")
+	})
+	sessions := svc.Sessions(t)
+	if len(sessions) != 1 || sessions[0].Folder != svc.Folder {
+		t.Errorf("the service holds %v, want one session in %s", sessions, svc.Folder)
+	}
+}
