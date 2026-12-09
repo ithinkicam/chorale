@@ -58,6 +58,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **A plan that progresses.** A plan shows each step once, marked done, in progress or pending.
 - **A turn that ends in an error.** A turn that ends in an error says so, with the reason.
+- **A finished turn adds nothing.** A turn that simply finishes adds no extra line.
 
 ### The row budget at 60 by 20
 
@@ -124,7 +125,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The plan and how a turn ended
 
-- **A finished turn adds nothing.** A turn that simply finishes adds no extra line.
+
 
 ### Scrolling
 

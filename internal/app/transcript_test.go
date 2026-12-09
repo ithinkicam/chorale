@@ -288,3 +288,12 @@ func TestATurnThatEndsInAnError(t *testing.T) {
 
 	a.WaitForText("Turn ended: error. Usage limit reached")
 }
+
+func TestAFinishedTurnAddsNothing(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"reply": "Done."}`))
+
+	svc.Prompt(t, id, "hello")
+
+	a.WaitForText("Done.")
+	wantNoLine(t, a, "Turn ended")
+}
