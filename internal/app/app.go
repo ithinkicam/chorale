@@ -2,6 +2,7 @@
 package app
 
 import (
+	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -315,9 +316,23 @@ func (m Model) startSession() (tea.Model, tea.Cmd) {
 	return m, client.Start(m.number, m.client, m.folder)
 }
 
+func (m Model) refused(err error) Model {
+	m.prompt.Insert(m.firstPrompt)
+	m.transcript = nil
+	m.status = err.Error()
+	var refusal *api.Error
+	if errors.As(err, &refusal) {
+		m.status = refusal.Message
+	}
+	return m
+}
+
 func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
-	if msg.Number != m.number || msg.Method != "session.start" || msg.Err != nil {
+	if msg.Number != m.number || msg.Method != "session.start" {
 		return m, nil
+	}
+	if msg.Err != nil {
+		return m.refused(msg.Err), nil
 	}
 	m.session = msg.Session
 	m.sendFirst = true

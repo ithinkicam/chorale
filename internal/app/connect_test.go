@@ -208,3 +208,27 @@ func TestHeaderWhileStarting(t *testing.T) {
 		t.Errorf("the screen doesn't show \"hello\" under \"you · queued\":\n%s", a.Text())
 	}
 }
+
+func TestStartingInAnUntrustedFolder(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Untrusted: true})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("No sessions yet.")
+	a.Type("hello")
+	a.WaitForText("hello")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForWithin(5*time.Second, "the service's message about the untrusted folder", func(string) bool {
+		return strings.Contains(statusWords(t, a), "hasn't trusted")
+	})
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+	lines := a.Lines()
+	label := labelRow(t, lines)
+	if got := strings.TrimSpace(lines[label+1]); got != "hello" {
+		t.Errorf("the prompt reads %q, want \"hello\":\n%s", got, a.Text())
+	}
+}
