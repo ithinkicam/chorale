@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,13 +41,17 @@ func TestShiftPageUpScrollsToo(t *testing.T) {
 }
 
 func TestScrolledBackWhileAReplyArrives(t *testing.T) {
-	script := `{"prompts": [{"steps": [{"reply": "` + replyOf(57) + `"}, {"pause": "1500ms"}, {"reply": "\nmore 1\nmore 2\nmore 3"}]}]}`
+	gate := filepath.Join(t.TempDir(), "scrolled-back")
+	script := `{"prompts": [{"steps": [{"reply": "` + replyOf(57) + `"}, {"wait_for_file": "` + gate + `"}, {"reply": "\nmore 1\nmore 2\nmore 3"}]}]}`
 	a, svc, id := openSession(t, "", script)
 	svc.PromptWithoutWaiting(t, id, "go")
 	a.WaitFor("the end of the first part", func(screen string) bool { return strings.Contains(screen, "row 57") })
 	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
 	a.WaitForText("↓ 9 lines below")
 	before := a.Lines()[4:14]
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	a.WaitFor("the reply to have finished", func(screen string) bool { return strings.Contains(screen, "↓ 12 lines below") })
 
