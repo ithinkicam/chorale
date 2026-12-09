@@ -81,3 +81,27 @@ func TestSessionScreenSnapshotAt120By30(t *testing.T) {
 	requireHeaderAndRule(t, a)
 	a.RequireGolden()
 }
+func goldenReader(t *testing.T, opts termtest.Options, th theme.Theme) *termtest.App {
+	t.Helper()
+	a := goldenSession(t, opts, th)
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+	return a
+}
+
+func TestReaderSnapshotAt60By20(t *testing.T) {
+	a := goldenReader(t, screen60x20, theme.Terminal())
+	a.RequireGolden()
+}
+
+func TestReaderSnapshotInTheContrastTheme(t *testing.T) {
+	a := goldenReader(t, screen60x20, theme.Contrast())
+	a.RequireGolden()
+}
+
+func TestReaderSnapshotWithColourOff(t *testing.T) {
+	opts := screen60x20
+	opts.NoColor = true
+	a := goldenReader(t, opts, theme.Terminal())
+	a.RequireGolden()
+}
