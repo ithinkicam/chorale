@@ -78,6 +78,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Scrolling back.** Page Up scrolls back, and the screen says how many lines are below.
 - **Shift-Page Up scrolls too.** Shift-Page Up does the same as Page Up.
 - **Scrolled back while a reply arrives.** New text doesn't move the view while scrolled back. The count of lines below grows instead.
+- **Page Down back to the end.** Page Down returns to the end of the transcript.
 
 ### The row budget at 60 by 20
 
@@ -141,7 +142,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Scrolling
 
-- **Page Down back to the end.** Page Down returns to the end of the transcript.
+
 
 ### Permission requests
 

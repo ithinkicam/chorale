@@ -54,3 +54,17 @@ func TestScrolledBackWhileAReplyArrives(t *testing.T) {
 		t.Errorf("the transcript moved:\nbefore:\n%s\nafter:\n%s", strings.Join(before, "\n"), strings.Join(after, "\n"))
 	}
 }
+
+func TestPageDownBackToTheEnd(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"reply": "`+replyOf(70)+`"}`))
+	svc.Prompt(t, id, "go")
+	a.WaitFor("the end of the reply", func(screen string) bool { return strings.Contains(screen, "row 70") })
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	a.WaitForText("↓ 9 lines below")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown})
+
+	a.WaitFor("the end of the transcript", func(screen string) bool {
+		return strings.Contains(screen, "row 70") && !strings.Contains(screen, "lines below")
+	})
+}

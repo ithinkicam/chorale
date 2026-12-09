@@ -307,6 +307,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.read(msg)
 	case (msg.String() == "pgup" || msg.String() == "shift+pgup") && m.transcript != nil:
 		m.pageUp()
+	case msg.String() == "pgdown" && m.transcript != nil:
+		m.pageDown()
 	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0:
 		m.status = nothingToRead
 	case msg.String() == "ctrl+o" && m.transcript != nil:
@@ -615,4 +617,16 @@ func (m *Model) pageUp() {
 	}
 	m.scrolled = true
 	m.scrollTop = max(top-(room-1), 0)
+}
+
+// pageDown scrolls the transcript forward by its height less one row, and follows its end again on reaching it.
+func (m *Model) pageDown() {
+	if !m.scrolled {
+		return
+	}
+	room, total := session.Measure(m.config.Theme, m.width, m.height, m.sessionView())
+	m.scrollTop += room - 1
+	if m.scrollTop >= total-room {
+		m.scrolled = false
+	}
 }
