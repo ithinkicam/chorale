@@ -14,10 +14,11 @@ var optionKinds = map[string]string{
 	"reject_always": "deny always",
 }
 
-// requestRows draws the box of the oldest waiting request: its heading, title and options.
-func requestRows(th theme.Theme, v View, width int) []string {
+// requestRows draws the box of the oldest waiting request: its heading, title and options. It
+// also returns the row of the focused option when the box has focus, and -1 otherwise.
+func requestRows(th theme.Theme, v View, width int) ([]string, int) {
 	if v.Request == nil {
-		return nil
+		return nil, -1
 	}
 	heading := "⚑ Claude asks permission"
 	if v.Requests > 1 {
@@ -25,9 +26,15 @@ func requestRows(th theme.Theme, v View, width int) []string {
 	}
 	rows := []string{th.Title.Render(heading)}
 	rows = append(rows, indented(transcript.Wrap(v.Request.Title, width-len(textIndent), v.Method))...)
+	focused := -1
 	for i, option := range v.Request.Options {
 		words := fmt.Sprintf("%d  %s (%s)", i+1, option.Name, optionKinds[option.Kind])
-		rows = append(rows, indented(transcript.Wrap(words, width-len(textIndent), v.Method))...)
+		optionRows := indented(transcript.Wrap(words, width-len(textIndent), v.Method))
+		if v.BoxFocus && i == v.Option {
+			focused = len(rows)
+			optionRows[0] = th.Focus.Render("▶") + optionRows[0][1:]
+		}
+		rows = append(rows, optionRows...)
 	}
-	return rows
+	return rows, focused
 }

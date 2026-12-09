@@ -80,6 +80,9 @@ type Model struct {
 	readIndex     int
 	readScroll    int
 	scrolled      bool
+	boxFocus      bool
+	option        int
+	asked         string
 	scrollTop     int
 }
 
@@ -266,6 +269,7 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 			m.transcript.Apply(e)
 		}
 	}
+	m.focusRequest()
 	if m.sendFirst && (m.transcript.State() == service.StateFailed || m.transcript.State() == service.StateStopped) {
 		m.sendFirst = false
 		if text, ok := m.transcript.TakeBack(); ok {
@@ -464,6 +468,8 @@ func (m Model) sessionView() session.View {
 		ScrollTop:  m.scrollTop,
 		Request:    m.oldestRequest(),
 		Requests:   len(m.transcript.Requests()),
+		BoxFocus:   m.boxFocus,
+		Option:     m.option,
 	}
 }
 
@@ -520,6 +526,7 @@ func (m Model) promptBox() promptbox.Prompt {
 	all := m.prompt.Rows()
 	shown := m.boxRows(len(all))
 	prompt := promptbox.Prompt{
+		Unfocused: m.boxFocus,
 		CursorRow: caretRow - m.top,
 		CursorCol: col,
 		Above:     m.top,
@@ -638,4 +645,17 @@ func (m Model) oldestRequest() *transcript.Request {
 		return &requests[0]
 	}
 	return nil
+}
+
+// focusRequest gives the box focus when a request arrives and the prompt has focus, is empty and
+// the reader is closed. After an answer the next request keeps the focus the box had.
+func (m *Model) focusRequest() {
+	request := m.oldestRequest()
+	switch {
+	case request == nil:
+		m.asked, m.boxFocus = "", false
+	case request.ID != m.asked:
+		m.asked, m.option = request.ID, 0
+		m.boxFocus = m.boxFocus || (m.prompt.Text() == "" && !m.reading)
+	}
 }

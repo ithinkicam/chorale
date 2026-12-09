@@ -32,12 +32,18 @@ type Prompt struct {
 	Below     int
 	Status    string
 	CtrlC     string
+	// Unfocused says the permission box has focus instead, so the label has no marker.
+	Unfocused bool
 }
 
 // Render returns the rows of the box, from its label to its key row, and where in them the cursor is.
 func Render(th theme.Theme, width int, prompt Prompt) (rows []string, cursorX, cursorY int) {
 	strong := th.Text.Bold(true)
-	rows = append(rows, strong.Render(label)+counts(prompt.Above, prompt.Below))
+	words := label
+	if prompt.Unfocused {
+		words = "  " + strings.TrimPrefix(label, "▸ ")
+	}
+	rows = append(rows, strong.Render(words)+counts(prompt.Above, prompt.Below))
 	for _, row := range prompt.Rows {
 		rows = append(rows, strings.Repeat(" ", Indent)+row.Before+marked(th, row.Selected)+row.After)
 	}

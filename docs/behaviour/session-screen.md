@@ -86,6 +86,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Two requests at once.** Several requests are shown one at a time, oldest first, as "1 of 2".
 - **A long option name wraps.** A long option is shown in full, wrapped to 60 columns.
 
+### Focus and answering
+
+- **A request takes focus when the prompt is empty.** With the prompt empty, a request takes focus, with the marker and the cursor on its first option.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -160,7 +164,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Focus and answering
 
-- **A request takes focus when the prompt is empty.** With the prompt empty, a request takes focus, with the marker and the cursor on its first option.
 - **A digit on an empty prompt answers at once.** With focus on the request, a number key answers at once.
 - **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
 - **Answering with a number key.** A number key answers with that option.

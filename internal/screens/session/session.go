@@ -37,6 +37,9 @@ type View struct {
 	// Request is the oldest waiting permission request, and Requests how many wait.
 	Request  *transcript.Request
 	Requests int
+	// BoxFocus says the request's box has focus, with Option as its focused option.
+	BoxFocus bool
+	Option   int
 }
 
 // Render draws the session for a window of the given size, with the prompt box at the bottom.
@@ -49,7 +52,7 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 		v.State,
 		ruleRow,
 	}
-	asking := requestRows(th, v, width)
+	asking, focused := requestRows(th, v, width)
 	room := max(height-len(rows)-len(box)-len(asking)-2, 0)
 	all := transcriptRows(th, v, width)
 	shown, below := window(all, room, v)
@@ -57,6 +60,7 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 	for len(rows) < height-len(box)-len(asking)-2 {
 		rows = append(rows, "")
 	}
+	askingTop := len(rows)
 	rows = append(rows, asking...)
 	if below > 0 {
 		ruleRow = ansi.Truncate(fmt.Sprintf("%s %s ", belowWords(below), strings.Repeat(rule, width)), width, "")
@@ -64,6 +68,9 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 	rows = append(rows, ruleRow, "")
 	top := len(rows)
 	rows = append(rows, box...)
+	if focused >= 0 {
+		cursorX, cursorY = 0, askingTop+focused-top
+	}
 	return screens.Screen{
 		Content: strings.Join(rows, "\n"),
 		CursorX: cursorX,
@@ -277,5 +284,10 @@ func window(all []string, room int, v View) ([]string, int) {
 // Measure returns how many transcript rows fit and how many the transcript has.
 func Measure(th theme.Theme, width, height int, v View) (room, total int) {
 	box, _, _ := promptbox.Render(th, width, v.Prompt)
-	return max(height-headerRows-1-len(box)-len(requestRows(th, v, width))-2, 0), len(transcriptRows(th, v, width))
+	return max(height-headerRows-1-len(box)-len(asked(th, v, width))-2, 0), len(transcriptRows(th, v, width))
+}
+
+func asked(th theme.Theme, v View, width int) []string {
+	rows, _ := requestRows(th, v, width)
+	return rows
 }

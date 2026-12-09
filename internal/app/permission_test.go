@@ -85,3 +85,22 @@ func TestALongOptionNameWraps(t *testing.T) {
 		}
 	}
 }
+
+func TestARequestTakesFocusWhenThePromptIsEmpty(t *testing.T) {
+	a, _, _ := askingSession(t, askScript)
+
+	a.WaitForText("▶ 1  Yes (allow once)")
+	lines := a.Lines()
+	row := -1
+	for i, line := range lines {
+		if strings.HasPrefix(line, "▶") && strings.Contains(line, "1  Yes (allow once)") {
+			row = i
+		}
+	}
+	if row < 0 {
+		t.Fatalf("no row showing \"1  Yes (allow once)\" starts with \"▶\":\n%s", a.Text())
+	}
+	if _, y, visible := a.Screen().Cursor(); !visible || y != row {
+		t.Errorf("the cursor is on row %d (visible %v), want row %d, the first option", y+1, visible, row+1)
+	}
+}
