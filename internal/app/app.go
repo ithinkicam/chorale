@@ -672,5 +672,15 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if n, err := strconv.Atoi(msg.String()); err == nil && n >= 1 && n <= min(9, len(request.Options)) {
 		return client.Answer(m.number, m.client, request.ID, request.Options[n-1].ID), true
 	}
+	switch msg.String() {
+	case "up":
+		m.option = max(m.option-1, 0)
+		return nil, true
+	case "down":
+		m.option = min(m.option+1, len(request.Options)-1)
+		return nil, true
+	case "enter":
+		return client.Answer(m.number, m.client, request.ID, request.Options[m.option].ID), true
+	}
 	return nil, false
 }

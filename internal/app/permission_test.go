@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -179,4 +181,17 @@ func TestAnsweringWithANumberKey(t *testing.T) {
 	a.WaitFor("the request to have gone", func(screen string) bool {
 		return strings.Contains(screen, "Asked.") && !strings.Contains(screen, "⚑ Claude asks permission")
 	})
+}
+
+func TestAnsweringWithTheArrowsAndEnter(t *testing.T) {
+	a, svc, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	a.WaitForText("▶ 2  No (deny once)")
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	if option := waitForAnswer(t, svc); option != "no" {
+		t.Errorf("the fake agent was answered %q, want \"no\"", option)
+	}
 }
