@@ -2,19 +2,44 @@
 
 A voice-first terminal workbench for coding agents, built for low vision. Chorale runs Claude Code, Codex and Antigravity CLI sessions side by side on a Mac. You dictate prompts with local transcription. An iOS companion is planned.
 
-Milestone 0, the project skeleton, is built: the test harness, `make check`, continuous integration and the first screen. So is the first part of milestone 1, the prompt editor: the prompt box works like a normal text box from the keyboard, with selection, undo, soft wrapping, paste and copy. The terminal app can't connect to an agent yet, but the background service can run Claude Code sessions, as "Running the service" describes. To set up a clone on your Mac, follow `docs/getting-started.md`. Then start here:
+Milestone 0, the project skeleton, is built: the test harness, `make check`, continuous integration and the first screen. So is the first part of milestone 1, the prompt editor: the prompt box works like a normal text box from the keyboard, with selection, undo, soft wrapping, paste and copy. The terminal app now shows a Claude Code session, as "Using Chorale" describes, and the background service runs it, as "Running the service" describes. To set up a clone on your Mac, follow `docs/getting-started.md`. Then start here:
 
 - `STATE.md` says where things stand and what's next.
 - `docs/plan.md` is the roadmap.
-- `docs/keys.md` lists every key the prompt box understands, and which keys depend on your terminal.
+- `docs/keys.md` lists every key the prompt box and the session screen understand, and which keys depend on your terminal.
 - `docs/testing.md` is the test standard.
 - `AGENTS.md` holds the working rules for every agent.
 - `docs/repository.md` describes how the repo is set up on GitHub: the required checks, security scanning and Dependabot.
 - `openspec/` holds the specs and changes. Chorale is built with OpenSpec, and the first change, now archived, is in `openspec/changes/archive/2026-11-22-add-project-skeleton/`.
 
+## Using Chorale
+
+Build `chorale` with `make build`, then start it in the project folder you want to work in:
+
+```
+cd ~/Dev/my-project
+/path/to/chorale/bin/chorale
+```
+
+Chorale shows the session for that folder. If the service isn't running, Chorale starts it. Type a prompt and press Enter to send it. `docs/keys.md` lists every key.
+
+A session runs only in a folder Claude Code has already trusted. Open Claude Code in the folder once, with `claude`, accept its question about trusting the folder, and quit it. If the folder isn't trusted, Chorale says so on the screen.
+
+### Themes
+
+`--theme` picks the colours. The default is `terminal`, which uses only your terminal's own palette. The other is `contrast`, which paints every cell black and uses fixed colours that each reach a contrast ratio of at least 7 to 1 against it:
+
+```
+chorale --theme contrast
+```
+
+The contrast theme needs a terminal with 24-bit colour. With any other theme name, Chorale exits with status 2 and names both themes.
+
+With the `NO_COLOR` variable set, Chorale writes no colour at all, even in the contrast theme.
+
 ## Running the service
 
-`chorale serve` is Chorale's background service. It runs Claude Code sessions through the `claude-agent-acp` adapter and Claude Code's own `claude` command, and clients reach it on a socket at `~/Library/Application Support/Chorale/serve.sock`. The terminal app doesn't use it yet.
+`chorale serve` is Chorale's background service. It runs Claude Code sessions through the `claude-agent-acp` adapter and Claude Code's own `claude` command, and clients reach it on a socket at `~/Library/Application Support/Chorale/serve.sock`. The terminal app is one of them.
 
 ### Trust the project folder first
 
