@@ -702,6 +702,8 @@ func (m Model) promptBox() promptbox.Prompt {
 		prompt.CtrlC = "copy"
 	case m.prompt.Text() != "":
 		prompt.CtrlC = "clear"
+	case m.unsent && m.transcript != nil:
+		prompt.CtrlC = "take back"
 	default:
 		prompt.CtrlC = "quit"
 	}

@@ -333,3 +333,11 @@ func TestKeysWhileAPromptIsQueued(t *testing.T) {
 
 	a.WaitForText("Esc take back · PgUp scroll")
 }
+
+func TestKeyLineWithAQueuedPrompt(t *testing.T) {
+	a, _, _ := workingSession(t)
+
+	queueAPrompt(a, "also check the docs")
+
+	a.WaitForText("Enter send · Ctrl-C take back")
+}
