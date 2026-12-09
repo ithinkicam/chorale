@@ -23,6 +23,8 @@ type ModelTerm struct {
 	profile colorprofile.Profile
 
 	finished bool
+
+	written []byte
 }
 
 // StartModel runs m at the given size. Only opts.Width, Height and NoColor
@@ -57,6 +59,7 @@ func (mt *ModelTerm) pump() {
 		mt.t.Fatalf("reading the program's output: %v", err)
 	}
 	if len(data) > 0 {
+		mt.written = append(mt.written, data...)
 		_, _ = mt.screen.Write(onlcr(data))
 	}
 }
@@ -168,4 +171,16 @@ func (mt *ModelTerm) end() {
 func (mt *ModelTerm) RequireGolden() {
 	mt.t.Helper()
 	golden.RequireEqual(mt.t, mt.Text()+"\n")
+}
+
+// Written returns every byte the program has written so far.
+func (mt *ModelTerm) Written() []byte {
+	mt.pump()
+	return bytes.Clone(mt.written)
+}
+
+// Bells returns how many bell characters the program has written, leaving out the one that
+// ends an operating system command such as a clipboard copy.
+func (mt *ModelTerm) Bells() int {
+	return CountBells(mt.Written())
 }

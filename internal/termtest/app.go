@@ -1,0 +1,41 @@
+package termtest
+
+import (
+	"testing"
+
+	"github.com/ithinkicam/chorale/internal/app"
+)
+
+// AppOptions say how StartApp runs the app.
+type AppOptions struct {
+	Options
+	// Folder is the folder the app is started in. Empty means the service's project folder.
+	Folder string
+	// Proxy puts a Proxy between the app and the service.
+	Proxy bool
+}
+
+// App is the app running through termtest against an in-process service.
+type App struct {
+	*ModelTerm
+	// Config is what the app was started with.
+	Config app.Config
+	// Proxy is the proxy between the app and the service, or nil.
+	Proxy *Proxy
+}
+
+// StartApp starts the app through app.New with the service's project folder and socket, or the
+// proxy's socket, so no test changes the working directory or the environment.
+func StartApp(t testing.TB, svc *Service, opts AppOptions) *App {
+	t.Helper()
+	a := &App{Config: app.Config{Folder: svc.Folder, Socket: svc.Socket}}
+	if opts.Folder != "" {
+		a.Config.Folder = opts.Folder
+	}
+	if opts.Proxy {
+		a.Proxy = StartProxy(t, svc.Socket)
+		a.Config.Socket = a.Proxy.Socket
+	}
+	a.ModelTerm = StartModel(t, app.New(a.Config), opts.Options)
+	return a
+}
