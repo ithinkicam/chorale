@@ -62,6 +62,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **Reading a command's whole output.** Ctrl-O opens a full-screen reader on the latest tool call, with the cursor on its first line.
 - **Moving between tool calls in the reader.** Left and Right move between tool calls in the reader.
+- **Closing the reader.** Esc closes the reader and returns to the session.
 
 ### The plan and how a turn ended
 
@@ -123,7 +124,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Reading a tool call in full
 
-- **Closing the reader.** Esc closes the reader and returns to the session.
 - **Ctrl-O with nothing to read.** With no tool call yet, Ctrl-O says there's nothing to read.
 - **A request that arrives while reading.** A permission request waits until the reader closes, and then takes focus.
 

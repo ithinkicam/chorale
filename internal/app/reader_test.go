@@ -55,3 +55,19 @@ func TestMovingBetweenToolCallsInTheReader(t *testing.T) {
 	wantLines(t, a, "first")
 	wantNoLine(t, a, "second")
 }
+
+func TestClosingTheReader(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"tool_call": {"id": "c1", "title": "first", "kind": "other", "status": "completed"}}`))
+	svc.Prompt(t, id, "go")
+	a.WaitForText("first")
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	a.WaitForText("▸ Prompt")
+	if !strings.Contains(a.Lines()[2], "✓ ready") {
+		t.Errorf("the header's third line reads %q, want \"✓ ready\"", a.Lines()[2])
+	}
+	wantNoLine(t, a, "Tool call 1 of 1")
+}
