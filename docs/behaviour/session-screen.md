@@ -158,6 +158,7 @@ The chorister and liturgical colours come in a list of their own.
 ### The key line
 
 - **Keys while working.** While Claude works, the key line names cancel and scroll.
+- **Keys while a prompt is queued.** While a prompt is queued, the key line names take back and scroll.
 
 ### The prompt box on the session screen
 
@@ -251,7 +252,6 @@ The chorister and liturgical colours come in a list of their own.
 ### The key line
 
 - **Keys while a request waits.** While a request waits, the key line names the numbers, deny and Tab.
-- **Keys while a prompt is queued.** While a prompt is queued, the key line names take back and scroll.
 - **Keys while ready.** While ready, the key line names scroll, read and stop.
 - **Key line with a queued prompt.** With a prompt queued and the box empty, the prompt's key line says Ctrl-C takes it back.
 

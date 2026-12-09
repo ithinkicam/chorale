@@ -612,7 +612,10 @@ func (m Model) keyLine() string {
 	if m.oldestRequest() != nil && !m.boxFocus {
 		return "Tab to answer · PgUp scroll"
 	}
-	if !m.unsent && m.transcript.State() == service.StateWorking {
+	if m.unsent {
+		return "Esc take back · PgUp scroll"
+	}
+	if m.transcript.State() == service.StateWorking {
 		return "Esc cancel · PgUp scroll"
 	}
 	return ""

@@ -325,3 +325,11 @@ func TestCancellingStaysUntilTheTurnEnds(t *testing.T) {
 	a.WaitForText("Turn ended: cancelled")
 	wantNoLine(t, a, "Cancelling.")
 }
+
+func TestKeysWhileAPromptIsQueued(t *testing.T) {
+	a, _, _ := workingSession(t)
+
+	queueAPrompt(a, "also check the docs")
+
+	a.WaitForText("Esc take back · PgUp scroll")
+}
