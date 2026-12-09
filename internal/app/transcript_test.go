@@ -297,3 +297,37 @@ func TestAFinishedTurnAddsNothing(t *testing.T) {
 	a.WaitForText("Done.")
 	wantNoLine(t, a, "Turn ended")
 }
+
+func TestSessionScreenAt120By30(t *testing.T) {
+	var words []string
+	for len(strings.Join(words, " ")) < 196 {
+		words = append(words, "wordy")
+	}
+	reply := strings.Join(words, " ")
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: toolScript(`{"reply": "` + reply + `"}`)})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: termtest.Options{Width: 120, Height: 30}, Folder: svc.Folder})
+	a.WaitForText("✓ ready")
+
+	svc.Prompt(t, id, "talk")
+
+	a.WaitForText("wordy")
+	var rows []string
+	for _, line := range a.Lines() {
+		if strings.Contains(line, "wordy") {
+			rows = append(rows, strings.TrimSpace(line))
+		}
+	}
+	if len(rows) != 2 {
+		t.Fatalf("the reply is on %d rows, want 2 at 120 columns:\n%s", len(rows), a.Text())
+	}
+	if w := len([]rune(rows[0])); w < 100 || w > 118 {
+		t.Errorf("the reply's first row is %d columns wide, want it to fill most of 120", w)
+	}
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 120 {
+			t.Errorf("a row is %d columns wide, over 120: %q", w, line)
+		}
+	}
+}
