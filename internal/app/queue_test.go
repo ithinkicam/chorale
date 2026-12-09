@@ -254,3 +254,18 @@ func TestAnotherKeyCancelsStopping(t *testing.T) {
 	}
 	wantLines(t, a, "✓ ready")
 }
+func TestCmdXWithNothingSelectedDoesntStop(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": []}`)
+
+	a.Send(tea.KeyPressMsg{Code: 'x', Mod: tea.ModSuper})
+	a.Send(tea.KeyPressMsg{Code: 'x', Mod: tea.ModSuper})
+	a.Send(tea.KeyPressMsg{Code: 'x', Mod: tea.ModSuper})
+	a.Send(ctrlX)
+	a.WaitForText("Press Ctrl-X again to stop the session.")
+
+	for _, session := range svc.Sessions(t) {
+		if session.Session == id && session.State != service.StateReady {
+			t.Errorf("the session is %q, want it still ready", session.State)
+		}
+	}
+}

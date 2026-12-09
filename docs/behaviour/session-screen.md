@@ -152,6 +152,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Another key keeps the turn.** Any other key between the two presses keeps the turn going.
 - **Stopping with Ctrl-X twice.** Ctrl-X pressed twice stops the session.
 - **Another key cancels stopping.** Any other key between the two presses keeps the session.
+- **Cmd-X with nothing selected doesn't stop.** Cmd-X never stops the session.
 
 ### The prompt box on the session screen
 
@@ -240,7 +241,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Cancelling, stopping and quitting
 
-- **Cmd-X with nothing selected doesn't stop.** Cmd-X never stops the session.
 - **A new session after stopping.** After stopping, the next prompt starts a new session in the project folder.
 - **Quitting and coming back.** Quitting leaves the session running, and starting Chorale again shows it as it was.
 
