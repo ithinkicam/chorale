@@ -105,3 +105,37 @@ func TestReaderSnapshotWithColourOff(t *testing.T) {
 	a := goldenReader(t, opts, theme.Terminal())
 	a.RequireGolden()
 }
+
+// goldenRequest opens a session whose fake agent asks to approve a plan, and waits until the
+// request is on screen with the header saying it needs the user.
+func goldenRequest(t *testing.T, opts termtest.Options, th theme.Theme) *termtest.App {
+	t.Helper()
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: planScript, Folder: goldenFolder(t)})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: opts, Folder: svc.Folder, Theme: th})
+	a.WaitForText("✓ ready")
+	svc.PromptWithoutWaiting(t, id, "plan it")
+	a.WaitForText("▶ 1  Yes, and use auto mode (allow always)")
+	a.WaitFor("the header to say it needs the user", func(screen string) bool {
+		return strings.HasPrefix(strings.SplitN(screen, "\n", 4)[2], "⚑ needs you")
+	})
+	return a
+}
+
+func TestPermissionBoxSnapshotAt60By20(t *testing.T) {
+	a := goldenRequest(t, screen60x20, theme.Terminal())
+	a.RequireGolden()
+}
+
+func TestPermissionBoxSnapshotInTheContrastTheme(t *testing.T) {
+	a := goldenRequest(t, screen60x20, theme.Contrast())
+	a.RequireGolden()
+}
+
+func TestPermissionBoxSnapshotWithColourOff(t *testing.T) {
+	opts := screen60x20
+	opts.NoColor = true
+	a := goldenRequest(t, opts, theme.Terminal())
+	a.RequireGolden()
+}
