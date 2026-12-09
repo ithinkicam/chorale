@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -79,4 +80,50 @@ func TestCtrlOWithNothingToRead(t *testing.T) {
 
 	a.WaitForText("There's no tool call to read yet.")
 	wantLines(t, a, "▸ Prompt")
+}
+
+func hasLine(a interface{ Lines() []string }, want string) bool {
+	for _, line := range a.Lines() {
+		if strings.TrimSpace(line) == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestScrollingTheReader(t *testing.T) {
+	var numbers []string
+	for i := 1; i <= 40; i++ {
+		numbers = append(numbers, strconv.Itoa(i))
+	}
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "seq 40", "kind": "execute", "status": "completed",
+			"content": [{"type": "content", "content": {"type": "text", "text": "`+strings.Join(numbers, `\n`)+`"}}]}}`))
+	svc.Prompt(t, id, "count")
+	a.WaitForText("Ctrl-O shows all")
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+	if !hasLine(a, "1") || hasLine(a, "40") {
+		t.Fatalf("the reader should open on the start of the output:\n%s", a.Text())
+	}
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyDown}) // the title is the first row that scrolls off
+	a.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	a.WaitFor("line 1 scrolled off", func(screen string) bool { return !strings.Contains("\n"+screen, "\n    1\n") })
+	if !hasLine(a, "2") {
+		t.Errorf("after Down the screen doesn't show 2:\n%s", a.Text())
+	}
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	a.WaitFor("40 on a line of its own", func(screen string) bool { return strings.Contains("\n"+screen+"\n", "\n    40\n") })
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	a.Send(tea.KeyPressMsg{Code: tea.KeyUp})
+	a.WaitFor("the top again", func(screen string) bool { return strings.Contains("\n"+screen, "\n    1\n") })
+	if hasLine(a, "40") {
+		t.Errorf("back at the top the screen still shows 40:\n%s", a.Text())
+	}
+	if !strings.Contains(a.Lines()[0], "Tool call 1 of 1") {
+		t.Errorf("the first line reads %q, want the header to stay", a.Lines()[0])
+	}
 }

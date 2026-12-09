@@ -78,6 +78,7 @@ type Model struct {
 	top           int
 	reading       bool
 	readIndex     int
+	readScroll    int
 }
 
 const (
@@ -307,6 +308,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case msg.String() == "ctrl+o" && m.transcript != nil:
 		m.reading = true
 		m.readIndex = len(m.toolCalls()) - 1
+		m.readScroll = 0
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
 	case bound && action.Kind == editor.ActionCut:
@@ -573,6 +575,7 @@ func (m Model) readerScreen() screens.Screen {
 		Total:  len(calls),
 		Tool:   calls[m.readIndex].Tool,
 		Method: m.method,
+		Scroll: m.readScroll,
 	})
 }
 
@@ -580,9 +583,19 @@ func (m *Model) read(msg tea.KeyPressMsg) {
 	switch msg.String() {
 	case "esc":
 		m.reading = false
+	case "up":
+		m.readScroll = max(m.readScroll-1, 0)
+	case "down":
+		m.readScroll++
+	case "pgup":
+		m.readScroll = max(m.readScroll-session.ReaderPage(m.height), 0)
+	case "pgdown":
+		m.readScroll += session.ReaderPage(m.height)
 	case "left":
 		m.readIndex = max(m.readIndex-1, 0)
+		m.readScroll = 0
 	case "right":
 		m.readIndex = min(m.readIndex+1, len(m.toolCalls())-1)
+		m.readScroll = 0
 	}
 }

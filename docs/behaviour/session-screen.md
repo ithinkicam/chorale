@@ -64,6 +64,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Moving between tool calls in the reader.** Left and Right move between tool calls in the reader.
 - **Closing the reader.** Esc closes the reader and returns to the session.
 - **Ctrl-O with nothing to read.** With no tool call yet, Ctrl-O says there's nothing to read.
+- **Scrolling the reader.** Up, Down, Page Up and Page Down scroll the reader through a tool call longer than the window.
 
 ### The plan and how a turn ended
 
@@ -126,6 +127,7 @@ The chorister and liturgical colours come in a list of their own.
 ### Reading a tool call in full
 
 - **A request that arrives while reading.** A permission request waits until the reader closes, and then takes focus.
+- **Ctrl-O closes the reader.** Ctrl-O closes the reader as Esc does.
 
 ### The plan and how a turn ended
 
