@@ -378,30 +378,6 @@ The last line of the screen SHALL name what Ctrl-C does at that moment: "Enter s
 - **WHEN** Shift-Option-Left is pressed
 - **THEN** the last line shows "Enter send · Ctrl-C copy"
 
-### Requirement: New lines and sending
-
-Enter SHALL send the prompt. Shift-Enter, Option-Enter and Ctrl-J SHALL insert a new line instead. Enter on a prompt that is empty or only spaces and new lines SHALL do nothing. While no agent is connected, sending SHALL keep the prompt as it is and show "No agent is connected yet. Your prompt is kept." in the status row.
-
-#### Scenario: New line keys
-
-- **GIVEN** a terminal 60 columns wide and 20 rows tall, in the default theme, with colour on, showing the empty session list
-- **WHEN** "a", Shift-Enter, "b", Option-Enter, "c", Ctrl-J and "d" are typed in that order
-- **THEN** the prompt is "a\nb\nc\nd"
-
-#### Scenario: Sending with no agent connected
-
-- **GIVEN** a terminal 60 columns wide and 20 rows tall, in the default theme, with colour on, and the prompt is "run the tests"
-- **WHEN** Enter is pressed
-- **THEN** the screen shows "No agent is connected yet. Your prompt is kept."
-- **AND** the prompt is still "run the tests"
-
-#### Scenario: Enter on an empty prompt
-
-- **GIVEN** a terminal 60 columns wide and 20 rows tall, in the default theme, with colour on, and the prompt is "  \n "
-- **WHEN** Enter is pressed
-- **THEN** the screen does not show "No agent is connected yet."
-- **AND** the prompt is still "  \n "
-
 ### Requirement: Growing and scrolling
 
 The prompt box SHALL show one text row when empty and grow with its text, up to the window's height minus 12 rows, and never more than 12 text rows. So it reaches 8 text rows in a window 20 rows tall and 12 in a window 24 rows tall or taller. Past that, it SHALL scroll by the least amount that keeps the insertion point in view. When rows are out of sight, the label row SHALL say in words how many, such as "▸ Prompt · 3 lines above · 2 lines below".
