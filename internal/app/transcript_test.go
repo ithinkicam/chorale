@@ -370,8 +370,8 @@ func TestADiffWithoutOldTextOnScreen(t *testing.T) {
 	svc.Prompt(t, id, "write it")
 
 	a.WaitForText("+ hello")
-	if !below(a.Lines(), "Write notes.txt", "(no old text given)", "+ hello") {
-		t.Errorf("below \"Write notes.txt\" the screen doesn't show \"(no old text given)\" and then \"+ hello\":\n%s", a.Text())
+	if !below(a.Lines(), "✓ done edit Write notes.txt", "(no old text given)", "+ hello") {
+		t.Errorf("below \"✓ done edit Write notes.txt\" the screen doesn't show \"(no old text given)\" and then \"+ hello\":\n%s", a.Text())
 	}
 	wantNoLine(t, a, "new file")
 }
