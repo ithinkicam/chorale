@@ -323,6 +323,7 @@ func TestCancellingStaysUntilTheTurnEnds(t *testing.T) {
 	}
 	a.Proxy.Release()
 	a.WaitForText("Turn ended: cancelled")
+	a.WaitForText("✓ ready")
 	wantNoLine(t, a, "Cancelling.")
 }
 
