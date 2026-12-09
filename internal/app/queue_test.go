@@ -105,3 +105,47 @@ func TestASecondPromptWhileOneIsQueued(t *testing.T) {
 		t.Errorf("the prompt is %q, want \"second\"", text)
 	}
 }
+
+func openGate(t *testing.T, gate string) {
+	t.Helper()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEscTakesBackAQueuedPrompt(t *testing.T) {
+	a, svc, gate := workingSession(t)
+	queueAPrompt(a, "also check the docs")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	waitForStatus(a, "Your queued prompt is back in the box.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "also check the docs") {
+		t.Errorf("the prompt starts %q, want \"also check the docs\"", text)
+	}
+	wantNoLine(t, a, "you · queued")
+	openGate(t, gate)
+	a.WaitForText("Gate open.")
+	a.WaitForText("✓ ready")
+	for _, p := range svc.FakeAgentRecord(t).Received("session/prompt") {
+		if strings.Contains(string(p.Params), "also check the docs") {
+			t.Errorf("the fake agent received the taken back prompt: %s", p.Params)
+		}
+	}
+}
+
+func TestATakenBackPromptGoesAfterTheTextInTheBox(t *testing.T) {
+	a, _, _ := workingSession(t)
+	queueAPrompt(a, "queued one")
+	a.Type("typed")
+	a.WaitForText("typed")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	waitForStatus(a, "Your queued prompt is back in the box.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "typed\nqueued one") {
+		t.Errorf("the prompt starts %q, want \"typed\\nqueued one\"", text)
+	}
+	a.Send(tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl})
+	a.WaitFor("the undo", func(string) bool { return !strings.Contains(a.Text(), "queued one") })
+}

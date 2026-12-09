@@ -34,6 +34,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **A prompt queued during a turn.** A prompt sent while Claude works is shown as queued, and sent when the turn ends.
 - **A second prompt while one is queued.** Only one prompt can be queued. A second is kept in the box, and the screen says Esc takes back the first.
+- **Esc takes back a queued prompt.** Esc returns a queued prompt to the box, and it is never sent.
 
 ### The header
 
@@ -168,7 +169,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Queued prompts
 
-- **Esc takes back a queued prompt.** Esc returns a queued prompt to the box, and it is never sent.
 - **Ctrl-C takes back the first prompt while starting.** Ctrl-C returns the first prompt to the box while the session starts, without quitting.
 
 ### A prompt whose outcome isn't known

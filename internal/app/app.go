@@ -67,6 +67,7 @@ type Model struct {
 	sendWhenUp    bool
 	sendFirst     bool
 	sendQueued    bool
+	unsent        bool
 	queuedText    string
 	replayEnd     int64
 	subscribed    bool
@@ -101,6 +102,7 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	takenBack     = "Your queued prompt is back in the box."
 	alreadyQueued = "A prompt is already queued. Esc takes it back."
 	noRefusal     = "This request has no option that refuses. Choose one by its number."
 	nothingToRead = "There's no tool call to read yet."
@@ -317,19 +319,19 @@ func (m Model) processEvents(events []service.Event) (tea.Model, tea.Cmd) {
 	m.focusRequest()
 	m.keepReaderReadable()
 	if m.sendFirst && (m.transcript.State() == service.StateFailed || m.transcript.State() == service.StateStopped) {
-		m.sendFirst = false
+		m.sendFirst, m.unsent = false, false
 		if text, ok := m.transcript.TakeBack(); ok {
 			m.prompt.Insert(text)
 			m.status = promptNotSent
 		}
 		return m, nil
 	}
-	if m.sendFirst && m.transcript.State() == service.StateReady {
-		m.sendFirst = false
+	if m.sendFirst && m.unsent && m.transcript.State() == service.StateReady {
+		m.sendFirst, m.unsent = false, false
 		return m, client.Prompt(m.number, m.client, m.session, m.firstPrompt)
 	}
-	if m.sendQueued && m.transcript.Pending() != nil && m.transcript.State() == service.StateReady {
-		m.sendQueued = false
+	if m.sendQueued && m.unsent && m.transcript.State() == service.StateReady {
+		m.sendQueued, m.unsent = false, false
 		return m, client.Prompt(m.number, m.client, m.session, m.queuedText)
 	}
 	return m, nil
@@ -365,6 +367,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case m.tooSmall():
 	case m.reading:
 		m.read(msg)
+	case msg.String() == "esc" && m.unsent:
+		m.takeBack()
 	case (msg.String() == "pgup" || msg.String() == "shift+pgup") && m.transcript != nil:
 		m.pageUp()
 	case msg.String() == "pgdown" && m.transcript != nil:
@@ -403,6 +407,7 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.queuedText = m.prompt.Text()
 		m.prompt.Clear()
 		m.sendQueued = true
+		m.unsent = true
 	case m.session != "" && m.busy():
 		m.status = alreadyQueued
 	}
@@ -423,10 +428,12 @@ func (m Model) startSession() (tea.Model, tea.Cmd) {
 	m.folder = m.config.Folder
 	m.transcript = transcript.New()
 	m.transcript.QueuePrompt(m.firstPrompt)
+	m.unsent = true
 	return m, client.Start(m.number, m.client, m.folder)
 }
 
 func (m Model) refused(err error) Model {
+	m.unsent = false
 	m.prompt.Insert(m.firstPrompt)
 	m.transcript = nil
 	m.status = err.Error()
@@ -461,7 +468,7 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 	}
 	m.session = msg.Session
 	m.subscribed, m.held = false, nil
-	m.sendFirst = true
+	m.sendFirst = m.unsent
 	return m, tea.Batch(client.Subscribe(m.number, m.client, m.session, 0), client.Events(m.number, m.client))
 }
 
@@ -835,6 +842,22 @@ func (m *Model) choose(request *transcript.Request, option int, key string) tea.
 	}
 	m.pressed = ""
 	return client.Answer(m.number, m.client, request.ID, request.Options[option].ID)
+}
+
+// takeBack puts the queued prompt back in the box, after any text there, and keeps it from being sent.
+func (m *Model) takeBack() {
+	m.unsent, m.sendFirst, m.sendQueued = false, false, false
+	text, ok := m.transcript.TakeBack()
+	if !ok {
+		return
+	}
+	if m.prompt.Text() != "" {
+		text = "\n" + text
+	}
+	m.prompt.EndGroup()
+	m.prompt.Move(editor.MoveEnd, false)
+	m.prompt.Paste(text)
+	m.status = takenBack
 }
 
 // openReader opens the reader on the waiting request, or else the newest tool call.
