@@ -334,6 +334,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.status = nothingToRead
 	case msg.String() == "ctrl+o" && m.transcript != nil:
 		m.openReader()
+	case msg.String() == "tab" && m.transcript != nil && m.oldestRequest() != nil:
+		m.boxFocus = true
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
 	case bound && action.Kind == editor.ActionCut:
@@ -505,7 +507,15 @@ func (m Model) sessionView() session.View {
 		Requests:   len(m.transcript.Requests()),
 		BoxFocus:   m.boxFocus,
 		Option:     m.option,
+		KeyLine:    m.keyLine(),
 	}
+}
+
+func (m Model) keyLine() string {
+	if m.oldestRequest() != nil && !m.boxFocus {
+		return "Tab to answer · PgUp scroll"
+	}
+	return ""
 }
 
 func stateWords(state service.State) string {
@@ -732,6 +742,9 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch msg.String() {
 	case "ctrl+o":
 		m.openReader()
+		return nil, true
+	case "tab":
+		m.boxFocus = false
 		return nil, true
 	case "up":
 		m.option = max(m.option-1, 0)

@@ -40,6 +40,8 @@ type View struct {
 	// BoxFocus says the request's box has focus, with Option as its focused option.
 	BoxFocus bool
 	Option   int
+	// KeyLine names the keys for the moment, on the row above the prompt box.
+	KeyLine string
 }
 
 // Render draws the session for a window of the given size, with the prompt box at the bottom.
@@ -65,7 +67,7 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 	if below > 0 {
 		ruleRow = ansi.Truncate(fmt.Sprintf("%s %s ", belowWords(below), strings.Repeat(rule, width)), width, "")
 	}
-	rows = append(rows, ruleRow, "")
+	rows = append(rows, ruleRow, th.Muted.Render(ansi.Truncate(v.KeyLine, width, "")))
 	top := len(rows)
 	rows = append(rows, box...)
 	if focused >= 0 {

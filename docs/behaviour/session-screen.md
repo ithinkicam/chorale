@@ -107,6 +107,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Esc denies.** Esc answers with the first option that refuses.
 - **Esc when no option refuses.** When no option refuses, Esc does nothing and the screen says to choose by number.
 - **The cursor on the focused option.** The terminal cursor sits on the focused option, so macOS Zoom follows it.
+- **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
 
 ### One focus marker
 
@@ -189,7 +190,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Focus and answering
 
-- **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
+
 
 ### Options that need a second press
 
