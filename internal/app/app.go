@@ -3,6 +3,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -611,7 +612,7 @@ func (m Model) sessionView() session.View {
 func (m Model) keyLine() string {
 	if m.oldestRequest() != nil {
 		if m.boxFocus {
-			return ""
+			return fmt.Sprintf("1–%d choose · Esc deny · Tab prompt", min(9, len(m.oldestRequest().Options)))
 		}
 		return "Tab to answer · PgUp scroll"
 	}

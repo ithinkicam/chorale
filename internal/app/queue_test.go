@@ -347,3 +347,9 @@ func TestKeysWhileReady(t *testing.T) {
 
 	a.WaitForText("PgUp scroll · Ctrl-O read · Ctrl-X stop")
 }
+
+func TestKeysWhileARequestWaits(t *testing.T) {
+	a, _, _ := askingSession(t, askScript)
+
+	a.WaitForText("1–2 choose · Esc deny · Tab prompt")
+}
