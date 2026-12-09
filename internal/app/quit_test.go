@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ithinkicam/chorale/internal/app"
+	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -322,4 +323,18 @@ func isQuit(cmd tea.Cmd) bool {
 	}
 	_, quit := cmd().(tea.QuitMsg)
 	return quit
+}
+
+func TestCtrlCQuitsFromTheSessionScreen(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": []}`)
+
+	a.Send(ctrlC())
+	a.Send(ctrlC())
+
+	a.WaitFinished()
+	for _, session := range svc.Sessions(t) {
+		if session.Session == id && session.State != service.StateReady {
+			t.Errorf("the session is %q, want it still ready", session.State)
+		}
+	}
 }

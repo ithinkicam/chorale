@@ -147,6 +147,7 @@ The chorister and liturgical colours come in a list of their own.
 ### Cancelling, stopping and quitting
 
 - **A queued prompt comes back before quitting.** With a prompt queued, the first Ctrl-C takes it back instead of offering to quit.
+- **Ctrl-C quits from the session screen.** Ctrl-C twice quits from the session screen, leaving the session ready.
 
 ### The prompt box on the session screen
 
@@ -242,7 +243,6 @@ The chorister and liturgical colours come in a list of their own.
 - **Cmd-X with nothing selected doesn't stop.** Cmd-X never stops the session.
 - **A new session after stopping.** After stopping, the next prompt starts a new session in the project folder.
 - **Quitting and coming back.** Quitting leaves the session running, and starting Chorale again shows it as it was.
-- **Ctrl-C quits from the session screen.** Ctrl-C twice quits from the session screen, leaving the session ready.
 
 ### The key line
 
