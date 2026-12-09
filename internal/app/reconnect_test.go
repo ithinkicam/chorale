@@ -98,3 +98,19 @@ func TestASubscriptionThatFailsIsTriedAgain(t *testing.T) {
 		t.Errorf("the screen shows \"run the tests\" %d times, want once:\n%s", n, a.Text())
 	}
 }
+
+func TestAPromptTheServiceRefuses(t *testing.T) {
+	a, svc := readySessionThroughTheProxy(t)
+	a.Proxy.Hold()
+	svc.StopSession(t, svc.Sessions(t)[0].Session)
+	a.Type("run the tests")
+	a.WaitForText("run the tests")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	waitForStatus(a, "The session is stopped.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "run the tests") {
+		t.Errorf("the prompt starts %q, want \"run the tests\"", text)
+	}
+	wantNoLine(t, a, "you · queued")
+}

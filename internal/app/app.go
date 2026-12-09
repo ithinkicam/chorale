@@ -562,6 +562,14 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 		m.inFlight = false
 		return m, nil
 	}
+	if msg.Number == m.number && msg.Method == "session.prompt" && errors.As(msg.Err, &refused) {
+		m.inFlight = false
+		if text, ok := m.transcript.TakeBack(); ok {
+			m.prompt.Insert(text)
+		}
+		m.status = refused.Message
+		return m, nil
+	}
 	if msg.Number != m.number || msg.Method != "session.start" {
 		return m, nil
 	}
