@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/ithinkicam/chorale/internal/app"
+	"github.com/ithinkicam/chorale/internal/theme"
 )
 
 // AppOptions say how StartApp runs the app.
@@ -19,6 +20,8 @@ type AppOptions struct {
 	Starter app.Starter
 	// Proxy puts a Proxy between the app and the service.
 	Proxy bool
+	// Theme is the theme the app draws in. The zero value is the terminal theme.
+	Theme theme.Theme
 	// Wrap, when set, wraps the app's model before the program runs it.
 	Wrap func(tea.Model) tea.Model
 }
@@ -41,6 +44,7 @@ func StartApp(t testing.TB, svc *Service, opts AppOptions) *App {
 		a.Config.Folder = opts.Folder
 	}
 	a.Config.Starter = opts.Starter
+	a.Config.Theme = opts.Theme
 	if opts.Socket != "" {
 		a.Config.Socket = opts.Socket
 	}
