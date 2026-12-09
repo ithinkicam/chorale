@@ -3,6 +3,8 @@ package session
 import (
 	"fmt"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/ithinkicam/chorale/internal/theme"
 	"github.com/ithinkicam/chorale/internal/transcript"
 )
@@ -23,6 +25,9 @@ func requestRows(th theme.Theme, v View, width, budget int) ([]string, int) {
 	}
 	rows, blocks := requestParts(th, v, width)
 	top, end := optionWindow(blocks, v.Option, budget-len(rows))
+	if end-top == 1 {
+		blocks[top] = cutOption(blocks[top], budget-len(rows)-indicators(top, end, len(blocks)), width, v.Method)
+	}
 	if top > 0 {
 		rows = append(rows, fmt.Sprintf("↑ %d more options", top))
 	}
@@ -37,6 +42,27 @@ func requestRows(th theme.Theme, v View, width, budget int) ([]string, int) {
 		rows = append(rows, fmt.Sprintf("↓ %d more options", len(blocks)-end))
 	}
 	return rows, focused
+}
+
+func indicators(top, end, total int) int {
+	n := 0
+	if top > 0 {
+		n++
+	}
+	if end < total {
+		n++
+	}
+	return n
+}
+
+// cutOption cuts an option that is longer than room rows, ending it with a note that Ctrl-O shows
+// it in full.
+func cutOption(rows []string, room, width int, method ansi.Method) []string {
+	room = max(room, 2)
+	if len(rows) <= room {
+		return rows
+	}
+	return append(rows[:room-1:room-1], indented(transcript.Wrap("… Ctrl-O shows it in full", width-len(textIndent), method))...)
 }
 
 // OptionsOnScreen says which options, from first to end, the box shows in a window of the given

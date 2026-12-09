@@ -701,3 +701,21 @@ func TestANumberKeyForAnOptionOutOfSightMovesFocusToIt(t *testing.T) {
 		t.Errorf("the fake agent was answered %q, want \"o9\"", option)
 	}
 }
+
+func TestAVeryLongOptionAt60By20(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("allow every kind of change ", 55)) + " stop"
+	a, _, _ := askingSession(t, optionsScript(long, "Skip it"))
+
+	a.WaitForText("Ctrl-O shows it in full")
+
+	for _, line := range a.Lines() {
+		if w := len([]rune(line)); w > 60 {
+			t.Errorf("a row is %d columns wide, over 60: %q", w, line)
+		}
+	}
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 1 of 1")
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	a.WaitForText("stop")
+}
