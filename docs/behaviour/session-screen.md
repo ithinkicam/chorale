@@ -58,6 +58,10 @@ The chorister and liturgical colours come in a list of their own.
 - **A command's output under its tool call.** A command shows the last lines of its output, and how many lines are hidden.
 - **Content Chorale can't show.** Content such as an image is named in words as something Chorale can't show.
 
+### Reading a tool call in full
+
+- **Reading a command's whole output.** Ctrl-O opens a full-screen reader on the latest tool call, with the cursor on its first line.
+
 ### The plan and how a turn ended
 
 - **A plan that progresses.** A plan shows each step once, marked done, in progress or pending.
@@ -118,7 +122,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Reading a tool call in full
 
-- **Reading a command's whole output.** Ctrl-O opens a full-screen reader on the latest tool call, with the cursor on its first line.
 - **Moving between tool calls in the reader.** Left and Right move between tool calls in the reader.
 - **Closing the reader.** Esc closes the reader and returns to the session.
 - **Ctrl-O with nothing to read.** With no tool call yet, Ctrl-O says there's nothing to read.

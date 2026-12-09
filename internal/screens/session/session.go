@@ -145,6 +145,18 @@ func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []stri
 	if !contentKinds[tool.Kind] && tool.Status != "failed" {
 		return nil
 	}
+	rows := allContentRows(tool, width, method)
+	if len(rows) <= contentLimit {
+		return rows
+	}
+	more := contentIndent + fmt.Sprintf("… %d more lines · Ctrl-O shows all", len(rows)-contentLimit)
+	if tool.Kind == "execute" || tool.Status == "failed" {
+		return append([]string{more}, rows[len(rows)-contentLimit:]...)
+	}
+	return append(rows[:contentLimit:contentLimit], more)
+}
+
+func allContentRows(tool transcript.ToolCall, width int, method ansi.Method) []string {
 	var rows []string
 	for _, item := range tool.Content {
 		switch item.Type {
@@ -160,14 +172,7 @@ func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []stri
 			}
 		}
 	}
-	if len(rows) <= contentLimit {
-		return rows
-	}
-	more := contentIndent + fmt.Sprintf("… %d more lines · Ctrl-O shows all", len(rows)-contentLimit)
-	if tool.Kind == "execute" || tool.Status == "failed" {
-		return append([]string{more}, rows[len(rows)-contentLimit:]...)
-	}
-	return append(rows[:contentLimit:contentLimit], more)
+	return rows
 }
 
 // unfenced removes one fence of three or more backticks around the whole text.

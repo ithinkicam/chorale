@@ -76,6 +76,7 @@ type Model struct {
 	pendingQuit   bool
 	status        string
 	top           int
+	reading       bool
 }
 
 const (
@@ -297,6 +298,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.pendingQuit = false
 	switch {
 	case m.tooSmall():
+	case msg.String() == "ctrl+o" && m.transcript != nil:
+		m.reading = true
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
 	case bound && action.Kind == editor.ActionCut:
@@ -416,14 +419,15 @@ func (m Model) View() tea.View {
 	}
 
 	var screen screens.Screen
-	if m.tooSmall() {
+	switch {
+	case m.tooSmall():
 		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
-	} else {
-		if m.transcript != nil {
-			screen = session.Render(m.config.Theme, m.width, m.height, m.sessionView())
-		} else {
-			screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
-		}
+	case m.reading:
+		screen = m.readerScreen()
+	case m.transcript != nil:
+		screen = session.Render(m.config.Theme, m.width, m.height, m.sessionView())
+	default:
+		screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)
@@ -543,4 +547,24 @@ func selectedCount(n int) string {
 		return "1 character selected"
 	}
 	return strconv.Itoa(n) + " characters selected"
+}
+
+func (m Model) toolCalls() []*transcript.Entry {
+	var calls []*transcript.Entry
+	for _, e := range m.transcript.Entries() {
+		if e.Kind == transcript.ToolCallEntry {
+			calls = append(calls, e)
+		}
+	}
+	return calls
+}
+
+func (m Model) readerScreen() screens.Screen {
+	calls := m.toolCalls()
+	return session.RenderReader(m.config.Theme, m.width, m.height, session.ReaderView{
+		Number: len(calls),
+		Total:  len(calls),
+		Tool:   calls[len(calls)-1].Tool,
+		Method: m.method,
+	})
 }
