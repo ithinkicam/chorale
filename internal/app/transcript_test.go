@@ -280,3 +280,11 @@ func TestAPlanThatProgresses(t *testing.T) {
 		t.Errorf("the screen shows \"write the test\" %d times, want once:\n%s", n, a.Text())
 	}
 }
+
+func TestATurnThatEndsInAnError(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"error": {"message": "Usage limit reached"}}`))
+
+	svc.Prompt(t, id, "hello")
+
+	a.WaitForText("Turn ended: error. Usage limit reached")
+}
