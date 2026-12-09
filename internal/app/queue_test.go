@@ -208,3 +208,20 @@ func TestEscTwiceCancelsAWorkingTurn(t *testing.T) {
 		t.Errorf("the fake agent received no cancel")
 	}
 }
+
+func TestAnotherKeyKeepsTheTurn(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"reply": "Working on it."}, {"pause": "30s"}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("Working on it.")
+	a.Send(escape())
+	a.WaitForText("Press Esc again to cancel the turn.")
+
+	a.Type("a")
+	a.WaitFor("the message to go", func(screen string) bool { return !strings.Contains(screen, "Press Esc again") })
+	a.Send(escape())
+
+	a.WaitForText("Press Esc again to cancel the turn.")
+	if cancels := svc.FakeAgentRecord(t).Received("session/cancel"); len(cancels) != 0 {
+		t.Errorf("the fake agent received %d cancels, want none", len(cancels))
+	}
+}
