@@ -737,6 +737,11 @@ func (m *Model) focusRequest() {
 func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	request := m.oldestRequest()
 	if n, err := strconv.Atoi(msg.String()); err == nil && n >= 1 && n <= min(9, len(request.Options)) {
+		first, end := session.OptionsOnScreen(m.config.Theme, m.width, m.height, len(promptbox.StatusRows(m.shownStatus(), m.width)), m.sessionView())
+		if n-1 < first || n-1 >= end {
+			m.option = n - 1
+			return nil, true
+		}
 		return client.Answer(m.number, m.client, request.ID, request.Options[n-1].ID), true
 	}
 	switch msg.String() {

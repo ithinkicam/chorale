@@ -682,3 +682,22 @@ func TestManyOptionsAt60By20(t *testing.T) {
 	}
 	wantNoAnswer(t, svc)
 }
+
+func TestANumberKeyForAnOptionOutOfSightMovesFocusToIt(t *testing.T) {
+	var names []string
+	for i := 1; i <= 14; i++ {
+		names = append(names, "Option "+strconv.Itoa(i))
+	}
+	a, svc, _ := askingSession(t, optionsScript(names...))
+	a.WaitForText("↓")
+	a.WaitForText("▶ 1  Option 1 (allow once)")
+
+	a.Type("9")
+
+	a.WaitForText("▶ 9  Option 9 (allow once)")
+	wantNoAnswer(t, svc)
+	a.Type("9")
+	if option := waitForAnswer(t, svc); option != "o9" {
+		t.Errorf("the fake agent was answered %q, want \"o9\"", option)
+	}
+}

@@ -21,6 +21,33 @@ func requestRows(th theme.Theme, v View, width, budget int) ([]string, int) {
 	if v.Request == nil {
 		return nil, -1
 	}
+	rows, blocks := requestParts(th, v, width)
+	top, end := optionWindow(blocks, v.Option, budget-len(rows))
+	if top > 0 {
+		rows = append(rows, fmt.Sprintf("↑ %d more options", top))
+	}
+	focused := -1
+	for i := top; i < end; i++ {
+		if v.BoxFocus && i == v.Option {
+			focused = len(rows)
+		}
+		rows = append(rows, blocks[i]...)
+	}
+	if end < len(blocks) {
+		rows = append(rows, fmt.Sprintf("↓ %d more options", len(blocks)-end))
+	}
+	return rows, focused
+}
+
+// OptionsOnScreen says which options, from first to end, the box shows in a window of the given
+// height with statusRows status rows.
+func OptionsOnScreen(th theme.Theme, width, height, statusRows int, v View) (first, end int) {
+	rows, blocks := requestParts(th, v, width)
+	return optionWindow(blocks, v.Option, RequestBudget(height, statusRows)-len(rows))
+}
+
+// requestParts returns the rows above the options, and each option's rows.
+func requestParts(th theme.Theme, v View, width int) ([]string, [][]string) {
 	heading := "⚑ Claude asks permission"
 	if v.Requests > 1 {
 		heading += fmt.Sprintf(" · 1 of %d", v.Requests)
@@ -39,21 +66,7 @@ func requestRows(th theme.Theme, v View, width, budget int) ([]string, int) {
 			blocks[i][0] = th.Focus.Render("▶") + blocks[i][0][1:]
 		}
 	}
-	top, end := optionWindow(blocks, v.Option, budget-len(rows))
-	if top > 0 {
-		rows = append(rows, fmt.Sprintf("↑ %d more options", top))
-	}
-	focused := -1
-	for i := top; i < end; i++ {
-		if v.BoxFocus && i == v.Option {
-			focused = len(rows)
-		}
-		rows = append(rows, blocks[i]...)
-	}
-	if end < len(blocks) {
-		rows = append(rows, fmt.Sprintf("↓ %d more options", len(blocks)-end))
-	}
-	return rows, focused
+	return rows, blocks
 }
 
 // optionWindow picks the options to show in room rows, the focused one among them: the first
