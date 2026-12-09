@@ -346,3 +346,27 @@ func TestADiffInThePermissionBox(t *testing.T) {
 		}
 	}
 }
+
+func TestThePlanInAPlanApprovalRequest(t *testing.T) {
+	var steps []string
+	for i := 1; i <= 12; i++ {
+		steps = append(steps, "Step "+strconv.Itoa(i))
+	}
+	a, _, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "Approve Plan",
+			"content": [{"type": "content", "content": {"type": "text", "text": "`+strings.Join(steps, `\n`)+`"}}],
+			"options": [
+				{"id": "yes", "name": "Yes", "kind": "allow_once"},
+				{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+
+	a.WaitForText("Ctrl-O shows all")
+
+	wantLines(t, a, "Step 1", "… 8 more lines · Ctrl-O shows all")
+	a.Send(ctrlO())
+	a.WaitForText("Step 12")
+	for _, step := range steps {
+		if !hasLine(a, step) {
+			t.Errorf("the reader doesn't show %q on a line of its own:\n%s", step, a.Text())
+		}
+	}
+}

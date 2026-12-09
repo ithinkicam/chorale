@@ -18,14 +18,27 @@ type ReaderView struct {
 	Method        ansi.Method
 	// Scroll is how many rows of the body are scrolled off the top.
 	Scroll int
+	// Request, when set, is the waiting request the reader shows instead of Tool, with its options.
+	Request *transcript.Request
 }
 
 // RenderReader draws a tool call's whole title and content over the full window, with the cursor on the first line.
 func RenderReader(th theme.Theme, width, height int, v ReaderView) screens.Screen {
-	rows := []string{th.Title.Render(fmt.Sprintf("Tool call %d of %d · %s", v.Number, v.Total, toolStatus[v.Tool.Status]))}
+	status := toolStatus[v.Tool.Status]
+	if v.Request != nil {
+		v.Tool = transcript.ToolCall{Title: v.Request.Title, Content: v.Request.Content}
+		status = "⚑ waiting"
+	}
+	rows := []string{th.Title.Render(fmt.Sprintf("Tool call %d of %d · %s", v.Number, v.Total, status))}
 	rows = append(rows, transcript.Wrap(v.Tool.Title, width-len(textIndent), v.Method)...)
 	rows = append(rows[:1], indented(rows[1:])...)
 	rows = append(rows, allContentRows(v.Tool, width, v.Method)...)
+	if v.Request != nil {
+		for i, option := range v.Request.Options {
+			words := fmt.Sprintf("%d  %s (%s)", i+1, option.Name, optionKinds[option.Kind])
+			rows = append(rows, indented(transcript.Wrap(words, width-len(textIndent), v.Method))...)
+		}
+	}
 	body := rows[1:]
 	v.Scroll = min(max(v.Scroll, 0), max(len(body)-(height-1), 0))
 	rows = append(rows[:1], body[v.Scroll:]...)

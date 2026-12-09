@@ -77,6 +77,7 @@ type Model struct {
 	status        string
 	top           int
 	reading       bool
+	readRequest   bool
 	readIndex     int
 	readScroll    int
 	scrolled      bool
@@ -320,12 +321,10 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.pageUp()
 	case msg.String() == "pgdown" && m.transcript != nil:
 		m.pageDown()
-	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0:
+	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0 && m.oldestRequest() == nil:
 		m.status = nothingToRead
 	case msg.String() == "ctrl+o" && m.transcript != nil:
-		m.reading = true
-		m.readIndex = len(m.toolCalls()) - 1
-		m.readScroll = 0
+		m.openReader()
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
 	case bound && action.Kind == editor.ActionCut:
@@ -448,7 +447,7 @@ func (m Model) View() tea.View {
 	switch {
 	case m.tooSmall():
 		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
-	case m.reading:
+	case m.reading && m.readable():
 		screen = m.readerScreen()
 	case m.transcript != nil:
 		screen = session.Render(m.config.Theme, m.width, m.height, m.sessionView())
@@ -594,10 +593,26 @@ func (m Model) toolCalls() []*transcript.Entry {
 
 func (m Model) readerScreen() screens.Screen {
 	calls := m.toolCalls()
+	if request := m.oldestRequest(); request != nil && m.readRequest {
+		number := len(calls) + 1
+		for i, call := range calls {
+			if call.Tool.ID == request.ToolCall {
+				number = i + 1
+			}
+		}
+		return session.RenderReader(m.config.Theme, m.width, m.height, session.ReaderView{
+			Number:  number,
+			Total:   max(len(calls), number),
+			Request: request,
+			Method:  m.method,
+			Scroll:  m.readScroll,
+		})
+	}
+	index := min(max(m.readIndex, 0), len(calls)-1)
 	return session.RenderReader(m.config.Theme, m.width, m.height, session.ReaderView{
-		Number: m.readIndex + 1,
+		Number: index + 1,
 		Total:  len(calls),
-		Tool:   calls[m.readIndex].Tool,
+		Tool:   calls[index].Tool,
 		Method: m.method,
 		Scroll: m.readScroll,
 	})
@@ -674,6 +689,9 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return client.Answer(m.number, m.client, request.ID, request.Options[n-1].ID), true
 	}
 	switch msg.String() {
+	case "ctrl+o":
+		m.openReader()
+		return nil, true
 	case "up":
 		m.option = max(m.option-1, 0)
 		return nil, true
@@ -692,4 +710,17 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	return nil, false
+}
+
+// openReader opens the reader on the waiting request, or else the newest tool call.
+func (m *Model) openReader() {
+	m.reading = true
+	m.readRequest = m.oldestRequest() != nil
+	m.readIndex = len(m.toolCalls()) - 1
+	m.readScroll = 0
+}
+
+// readable says the reader has a request or a tool call to show.
+func (m Model) readable() bool {
+	return (m.readRequest && m.oldestRequest() != nil) || len(m.toolCalls()) > 0
 }

@@ -89,6 +89,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Waiting request shown on opening a session.** A request already waiting is shown when Chorale opens the session.
 - **A request withdrawn by the service.** A request the service withdraws leaves the screen.
 - **A diff in the permission box.** A request to edit shows a few lines of the diff inside the box.
+- **The plan in a plan-approval request.** A plan to approve shows its first steps in the box, and Ctrl-O shows the whole plan.
 
 ### Focus and answering
 
@@ -167,7 +168,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Permission requests
 
-- **The plan in a plan-approval request.** A plan to approve shows its first steps in the box, and Ctrl-O shows the whole plan.
+
 
 ### Focus and answering
 
