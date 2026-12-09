@@ -216,3 +216,18 @@ func TestTheArrowsNeverAnswer(t *testing.T) {
 
 	wantNoAnswer(t, svc)
 }
+
+func TestEscDenies(t *testing.T) {
+	a, svc, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "rm notes.txt", "options": [
+			{"id": "allow", "name": "Allow", "kind": "allow_once"},
+			{"id": "always", "name": "Always", "kind": "allow_always"},
+			{"id": "deny", "name": "Deny", "kind": "reject_once"}]}}]}]}`)
+	a.WaitForText("▶ 1  Allow (allow once)")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	if option := waitForAnswer(t, svc); option != "deny" {
+		t.Errorf("the fake agent was answered %q, want \"deny\"", option)
+	}
+}

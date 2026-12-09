@@ -681,6 +681,12 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	case "enter":
 		return client.Answer(m.number, m.client, request.ID, request.Options[m.option].ID), true
+	case "esc":
+		for _, option := range request.Options {
+			if option.Kind == "reject_once" || option.Kind == "reject_always" {
+				return client.Answer(m.number, m.client, request.ID, option.ID), true
+			}
+		}
 	}
 	return nil, false
 }
