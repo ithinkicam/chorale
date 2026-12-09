@@ -38,3 +38,11 @@ func TestTheContrastThemeUsesFixedColours(t *testing.T) {
 		t.Errorf("the first cell has no background, want black")
 	}
 }
+
+func TestColourOffWinsOverTheContrastTheme(t *testing.T) {
+	term := startSessionList(t, termtest.Options{Width: 60, Height: 20, NoColor: true, Args: []string{"--theme", "contrast"}})
+
+	if codes := termtest.ColourCodes(term.Raw()); len(codes) != 0 {
+		t.Errorf("chorale sent %d colour codes with NO_COLOR=1 and --theme contrast, want 0; the first is %q", len(codes), codes[0].Sequence)
+	}
+}
