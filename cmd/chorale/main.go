@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/ithinkicam/chorale/internal/app"
 	"github.com/ithinkicam/chorale/internal/theme"
@@ -82,7 +83,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Theme:   chosen,
 		Starter: serviceStarter{executable: executable, adapter: *adapter, claude: *claude},
 	}
-	if _, err := tea.NewProgram(app.New(config)).Run(); err != nil {
+	var options []tea.ProgramOption
+	if chosen.Name == theme.ContrastName && os.Getenv("NO_COLOR") == "" {
+		options = append(options, tea.WithColorProfile(colorprofile.TrueColor))
+	}
+	if _, err := tea.NewProgram(app.New(config), options...).Run(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "chorale: %v\n", err)
 		return 1
 	}

@@ -20,3 +20,21 @@ func TestAnUnknownTheme(t *testing.T) {
 		}
 	}
 }
+
+func TestTheContrastThemeUsesFixedColours(t *testing.T) {
+	term := startSessionList(t, termtest.Options{Width: 60, Height: 20, Args: []string{"--theme", "contrast"}})
+
+	var fixed int
+	for _, code := range termtest.ColourCodes(term.Raw()) {
+		if strings.Contains(code.Sequence, "38;2;") || strings.Contains(code.Sequence, "38:2:") {
+			fixed++
+		}
+	}
+	if fixed == 0 {
+		t.Errorf("chorale sent no 24-bit text colours with --theme contrast")
+	}
+	cell := term.Screen().Cell(0, 0)
+	if cell.Bg == nil {
+		t.Errorf("the first cell has no background, want black")
+	}
+}

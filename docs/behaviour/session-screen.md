@@ -184,6 +184,7 @@ The chorister and liturgical colours come in a list of their own.
 - **The contrast theme's colours pass 7 to 1.** Every text colour in the contrast theme reaches a contrast ratio of at least 7 to 1 against black.
 - **Session screen at 120 by 30.** At a wide window, replies wrap at its width, not at 60.
 - **An unknown theme.** An unknown `--theme` exits with status 2 and names the themes there are.
+- **Session screen in the contrast theme.** `--theme contrast` paints every cell black, with fixed 24-bit text colours, and the same words as the default theme.
 
 ## Not built yet
 
@@ -278,4 +279,3 @@ The chorister and liturgical colours come in a list of their own.
 ### Themes
 
 - **Colour off wins over the contrast theme.** With colour off, even the contrast theme writes no colour codes.
-- **Session screen in the contrast theme.** `--theme contrast` paints every cell black, with fixed 24-bit text colours, and the same words as the default theme.

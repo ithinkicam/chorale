@@ -653,6 +653,9 @@ func (m Model) View() tea.View {
 	default:
 		screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
 	}
+	if m.config.Theme.Name == theme.ContrastName {
+		screen.Content = theme.Paint(screen.Content, m.width, m.height)
+	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)
 	cursor.Blink = false // nothing animates
