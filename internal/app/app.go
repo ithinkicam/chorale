@@ -425,6 +425,8 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.sendWhenUp = m.downStatus == ""
 	case m.transcript == nil:
 		return m.startSession()
+	case m.session != "" && !m.sessionOpen():
+		return m.startSession()
 	case m.session != "" && m.busy() && m.transcript.QueuePrompt(m.prompt.Text()):
 		m.queuedText = m.prompt.Text()
 		m.prompt.Clear()
@@ -458,6 +460,7 @@ func (m Model) startSession() (tea.Model, tea.Cmd) {
 	m.firstPrompt = m.prompt.Text()
 	m.prompt.Clear()
 	m.folder = m.config.Folder
+	m.session, m.subscribed, m.held = "", false, nil
 	m.transcript = transcript.New()
 	m.transcript.QueuePrompt(m.firstPrompt)
 	m.unsent = true

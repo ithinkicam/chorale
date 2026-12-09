@@ -269,3 +269,28 @@ func TestCmdXWithNothingSelectedDoesntStop(t *testing.T) {
 		}
 	}
 }
+
+func TestANewSessionAfterStopping(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"reply": "Started again."}]}]}`)
+	svc.StopSession(t, id)
+	a.WaitForText("■ stopped")
+	a.Type("start again")
+	a.WaitForText("start again")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("Started again.")
+	var fresh []service.SessionInfo
+	for _, session := range svc.Sessions(t) {
+		if session.Session != id {
+			fresh = append(fresh, session)
+		}
+	}
+	if len(fresh) != 1 || fresh[0].Folder != svc.Folder {
+		t.Fatalf("the service holds %v besides the stopped session, want one in %s", fresh, svc.Folder)
+	}
+	prompts := svc.FakeAgentRecord(t).Received("session/prompt")
+	if len(prompts) == 0 || !strings.Contains(string(prompts[len(prompts)-1].Params), "start again") {
+		t.Errorf("the fake agent received %v, want the prompt \"start again\"", prompts)
+	}
+}
