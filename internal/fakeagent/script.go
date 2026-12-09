@@ -33,10 +33,14 @@ const (
 	StepChildAnswering    StepKind = "child_answering"
 	StepStderr            StepKind = "stderr"
 	StepPause             StepKind = "pause"
+	StepWaitForFile       StepKind = "wait_for_file"
 	StepExit              StepKind = "exit"
 	StepIgnore            StepKind = "ignore"
 	StepCloseOutput       StepKind = "close_output"
 )
+
+// WaitForFileLimit is how long a wait_for_file step waits for its file before it fails.
+var WaitForFileLimit = 10 * time.Second
 
 var promptOnly = map[StepKind]bool{
 	StepReply:      true,
@@ -93,6 +97,7 @@ type Step struct {
 	StopReason string
 	Answer     *Answer
 	Pause      time.Duration
+	Path       string
 	ExitCode   int
 }
 
@@ -248,6 +253,10 @@ func parseStep(kind StepKind, body json.RawMessage) (Step, error) {
 		var text string
 		if err = decodeStrict(body, &text); err == nil {
 			step.Pause, err = time.ParseDuration(text)
+		}
+	case StepWaitForFile:
+		if err = decodeStrict(body, &step.Path); err == nil && !filepath.IsAbs(step.Path) {
+			err = fmt.Errorf("path %q is not absolute", step.Path)
 		}
 	case StepExit:
 		err = decodeStrict(body, &step.ExitCode)

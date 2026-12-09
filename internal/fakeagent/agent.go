@@ -198,6 +198,10 @@ func (a *agent) run(ctx context.Context, session acp.SessionId, steps []Step) (a
 			}
 			<-ctx.Done()
 			return "", errExited
+		case StepWaitForFile:
+			if err := waitForFile(ctx, step.Path); err != nil {
+				return "", err
+			}
 		case StepPause:
 			select {
 			case <-time.After(step.Pause):
@@ -343,4 +347,20 @@ func permissionRequest(session acp.SessionId, p *Permission) (acp.RequestPermiss
 		toolCall.Content = acp.PatchSet(content)
 	}
 	return acp.RequestPermissionRequest{SessionId: session, ToolCall: toolCall, Options: options}, nil
+}
+
+func waitForFile(ctx context.Context, path string) error {
+	deadline := time.After(WaitForFileLimit)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		}
+		select {
+		case <-time.After(10 * time.Millisecond):
+		case <-deadline:
+			return acp.NewRequestError(-32603, fmt.Sprintf("the file %s did not appear within %v", path, WaitForFileLimit), nil)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 }

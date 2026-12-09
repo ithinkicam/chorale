@@ -378,3 +378,21 @@ func equalPtr[T comparable](got, want *T) bool {
 	}
 	return *got == *want
 }
+
+func TestAWaitForFileStepParses(t *testing.T) {
+	script, err := fakeagent.ParseScript([]byte(`{"record": "/tmp/r", "prompts": [{"steps": [{"wait_for_file": "/tmp/gate"}]}]}`))
+	if err != nil {
+		t.Fatalf("ParseScript returned %v, want no error", err)
+	}
+	assertStep(t, script.Prompts[0].Steps[0], fakeagent.Step{Kind: fakeagent.StepWaitForFile})
+	if got := script.Prompts[0].Steps[0].Path; got != "/tmp/gate" {
+		t.Errorf("path is %q, want %q", got, "/tmp/gate")
+	}
+}
+
+func TestAWaitForFileWithARelativePathIsAScriptError(t *testing.T) {
+	_, err := fakeagent.ParseScript([]byte(`{"record": "/tmp/r", "prompts": [{"steps": [{"wait_for_file": "gate"}]}]}`))
+	if err == nil || !strings.Contains(err.Error(), "absolute") {
+		t.Errorf("ParseScript returned %v, want an error saying the path must be absolute", err)
+	}
+}

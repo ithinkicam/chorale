@@ -840,3 +840,38 @@ func TestPermissionContentIsSentWithTheRequestsToolCall(t *testing.T) {
 	second.answer <- acp.NewRequestPermissionOutcomeSelected("yes")
 	done.wait(t)
 }
+
+func TestAWaitForFileHoldsTheScriptUntilTheFileExists(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "gate")
+	h := startAgent(t, `{"prompts": [{"steps": [{"wait_for_file": "`+gate+`"}, {"stderr": "past the gate"}]}]}`)
+	session := h.ready(t)
+
+	done := h.promptAsync(session, "go")
+	time.Sleep(300 * time.Millisecond)
+	if got := h.stderr.String(); got != "" {
+		t.Fatalf("standard error is %q before the file exists, want nothing", got)
+	}
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	done.wait(t)
+	if got := h.stderr.String(); got != "past the gate\n" {
+		t.Errorf("standard error is %q once the file exists, want %q", got, "past the gate\n")
+	}
+}
+
+func TestAWaitForFileGivesUpWithAnError(t *testing.T) {
+	old := fakeagent.WaitForFileLimit
+	fakeagent.WaitForFileLimit = 200 * time.Millisecond
+	t.Cleanup(func() { fakeagent.WaitForFileLimit = old })
+	gate := filepath.Join(t.TempDir(), "never")
+	h := startAgent(t, `{"prompts": [{"steps": [{"wait_for_file": "`+gate+`"}]}]}`)
+	session := h.ready(t)
+
+	_, err := h.client.Prompt(h.ctx(t), acp.PromptRequest{
+		SessionId: acp.SessionId(session),
+		Prompt:    []acp.ContentBlock{acp.TextBlock("go")},
+	})
+	assertRequestError(t, err, -32603, "the file "+gate+" did not appear within 200ms")
+}
