@@ -27,3 +27,13 @@ func TestScrollingBack(t *testing.T) {
 	a.WaitForText("↓ 9 lines below")
 	wantNoLine(t, a, "row 57")
 }
+
+func TestShiftPageUpScrollsToo(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"reply": "`+replyOf(57)+`"}`))
+	svc.Prompt(t, id, "go")
+	a.WaitFor("the end of the reply", func(screen string) bool { return strings.Contains(screen, "row 57") })
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp, Mod: tea.ModShift})
+
+	a.WaitForText("↓ 9 lines below")
+}

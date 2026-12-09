@@ -305,7 +305,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case m.tooSmall():
 	case m.reading:
 		m.read(msg)
-	case msg.String() == "pgup" && m.transcript != nil:
+	case (msg.String() == "pgup" || msg.String() == "shift+pgup") && m.transcript != nil:
 		m.pageUp()
 	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0:
 		m.status = nothingToRead
