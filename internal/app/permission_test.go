@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -41,18 +43,27 @@ func TestPermissionPromptAt60Columns(t *testing.T) {
 	}
 }
 
-const twoRequestsScript = `{"prompts": [{"steps": [
+// twoRequestsScript asks permission for "rm a.txt" without waiting, then holds until the file gate
+// exists and asks for "rm b.txt".
+func twoRequestsScript(gate string) string {
+	return `{"prompts": [{"steps": [
 	{"permission": {"tool_call": "c1", "title": "rm a.txt", "no_wait": true, "options": [
 		{"id": "yes", "name": "Yes", "kind": "allow_once"},
 		{"id": "no", "name": "No", "kind": "reject_once"}]}},
-	{"pause": "300ms"},
+	{"wait_for_file": "` + gate + `"},
 	{"permission": {"tool_call": "c2", "title": "rm b.txt", "options": [
 		{"id": "yes", "name": "Yes", "kind": "allow_once"},
 		{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`
+}
 
 func TestTwoRequestsAtOnce(t *testing.T) {
-	a, svc, id := openSession(t, "", twoRequestsScript)
+	gate := filepath.Join(t.TempDir(), "first-request-seen")
+	a, svc, id := openSession(t, "", twoRequestsScript(gate))
 	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("rm a.txt")
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	a.WaitForText("⚑ Claude asks permission · 1 of 2")
 
