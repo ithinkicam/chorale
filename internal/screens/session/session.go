@@ -165,12 +165,16 @@ func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []stri
 	if !contentKinds[tool.Kind] && tool.Status != "failed" {
 		return nil
 	}
-	rows := allContentRows(tool, width, method)
+	return limitedRows(allContentRows(tool, width, method), tool.Kind == "execute" || tool.Status == "failed")
+}
+
+// limitedRows keeps the first contentLimit rows, or the last when fromEnd, with a note for the rest.
+func limitedRows(rows []string, fromEnd bool) []string {
 	if len(rows) <= contentLimit {
 		return rows
 	}
 	more := contentIndent + fmt.Sprintf("… %d more lines · Ctrl-O shows all", len(rows)-contentLimit)
-	if tool.Kind == "execute" || tool.Status == "failed" {
+	if fromEnd {
 		return append([]string{more}, rows[len(rows)-contentLimit:]...)
 	}
 	return append(rows[:contentLimit:contentLimit], more)

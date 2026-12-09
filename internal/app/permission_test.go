@@ -321,3 +321,28 @@ func TestARequestWithdrawnByTheService(t *testing.T) {
 		return strings.Contains(screen, "■ stopped") && !strings.Contains(screen, "⚑ Claude asks permission")
 	})
 }
+
+func TestADiffInThePermissionBox(t *testing.T) {
+	a, _, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "Edit notes.txt", "kind": "edit",
+			"content": [{"type": "diff", "path": "/p/notes.txt", "oldText": "a\nb\n", "newText": "a\nc\n"}],
+			"options": [
+				{"id": "yes", "name": "Yes", "kind": "allow_once"},
+				{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+
+	a.WaitForText("+ c")
+
+	lines := a.Lines()
+	if !below(lines, "Edit notes.txt", "- b", "+ c") {
+		t.Errorf("below \"Edit notes.txt\" the box doesn't show \"- b\" and then \"+ c\":\n%s", a.Text())
+	}
+	heading := -1
+	for i, line := range lines {
+		if strings.Contains(line, "⚑ Claude asks permission") {
+			heading = i
+		}
+		if strings.TrimSpace(line) == "- b" && i < heading {
+			t.Errorf("\"- b\" is above the box's heading, want it inside the box")
+		}
+	}
+}

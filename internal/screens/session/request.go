@@ -26,6 +26,7 @@ func requestRows(th theme.Theme, v View, width int) ([]string, int) {
 	}
 	rows := []string{th.Title.Render(heading)}
 	rows = append(rows, indented(transcript.Wrap(v.Request.Title, width-len(textIndent), v.Method))...)
+	rows = append(rows, limitedRows(allContentRows(transcript.ToolCall{Content: v.Request.Content}, width, v.Method), false)...)
 	focused := -1
 	for i, option := range v.Request.Options {
 		words := fmt.Sprintf("%d  %s (%s)", i+1, option.Name, optionKinds[option.Kind])
