@@ -2,31 +2,35 @@
 
 ## Where things stand
 
-Milestone 0 is built and archived, in pull request 2. That covers the Go project, test layers 1 to 4, the empty session list and the too-small screen, `scripts/check-scenarios`, `make check`, continuous integration on macOS and Linux, and the code style guide in `docs/style.md`. The behaviour it built is in `openspec/specs/app-shell/spec.md`.
+Chorale is paused while Cami tries herdr in its place. Nothing on `main` is broken, and `make check` passes there.
 
-The `harden-repository` change is merged, in pull request 4. It added CodeQL, `govulncheck` in `make check`, dependency review, OpenSSF Scorecard, Dependabot with auto-merge for patch and minor updates, the "Required checks" ruleset, and the community files. Every setting, and the reasons for it, is in `docs/repository.md`. CodeQL, Scorecard and `check` run on `main`, and Dependabot reads its configuration.
+Cami asked whether Chorale should be built on top of herdr instead of from scratch. Herdr is a free, Apache-licensed workspace for coding agents, with a native Mac app, a background service called `herdr-core`, and a phone app for iPhone, iPad and Android. It already covers most of Chorale's remaining milestones. It runs Claude Code, Codex and other agents side by side, and marks each one as working, blocked or done. It keeps sessions running when the window closes, joins several machines over ssh or Tailscale, and lets agents drive each other. Its phone app lists every agent, opens its terminal, takes typed or dictated prompts, and connects over ssh with no account. Cami has tried Claude Code's own interface inside it and is fine with it, noisy as it is, so Chorale's own session screen is no longer needed for her eyes.
 
-Milestone 1, one Claude session, comes in three changes. The first, `add-prompt-editor`, is built: the prompt box is a real editor, with typing, moving by character, word and row, keyboard selection shown in inverse video, deleting, undo and redo, soft wrapping, bracketed paste, copy and cut through OSC 52, and the real terminal cursor at the insertion point. The keys are listed in `docs/keys.md`. It is archived, and its behaviour is in `openspec/specs/prompt-editor/spec.md`. With no agent yet, Enter keeps the prompt and says that no agent is connected.
-
-The second change, `add-session-service`, is built and archived. `chorale serve` is a background service that runs one Claude Code session at a time through the `claude-agent-acp` adapter, on Cami's claude.ai subscription and only in a folder she has trusted. Clients reach it with JSON-RPC over a WebSocket on a Unix socket at `~/Library/Application Support/Chorale/serve.sock`. `chorale service install` makes it a launch agent that runs from its own copies, so the repo's drive needn't be mounted. Its behaviour is in `openspec/specs/session-service/spec.md`, and the README gives the commands to run it by hand or install it. The third change, `add-session-screen`, is built: the session screen joins the prompt box to the service. Run `chorale` in a project folder Claude Code has trusted, and the screen shows that folder's session, with the transcript, a permission box when the agent asks, queued prompts, cancel and stop, a bell for a permission request or a finished turn, and reconnecting when the service restarts. `--theme contrast` paints every cell black with fixed 24-bit colours, and `NO_COLOR` turns colour off even then. The keys are in the session screen's section of `docs/keys.md`, and the README's "Using Chorale" gives the commands. Until Cami's own checks and her first real task in it are recorded in the pull request, and the change is archived, it is not done.
+What Chorale built still works. Milestone 0, the repository hardening, the prompt editor, the session service and the session screen are all on `main`, with their behaviour in `openspec/specs/` and `docs/behaviour/session-screen.md`.
 
 ## Next steps
 
-1. Cami checks the session screen in her own terminal at her usual font size, as tasks 9.5 and 9.6 of `add-session-screen` describe, and does a real small task in it.
-2. Propose the next change of milestone 1: the chorister sprite.
-
-## Follow-ups from harden-repository
-
-Remove each one from this list once it is done.
-
-1. Dependabot's auto-merge hasn't worked yet: on pull requests 9 and 10 the token was refused when turning auto-merge on. The change `update-merge-and-dependency-rules`, now archived, holds the fix. The checks that follow it are in the "Workflow follow-up" section of its archived `tasks.md`: Cami checks the token's permissions, then the next Go or npm Dependabot pull request should merge on its own, and a `@dependabot recreate` should get a fresh approval.
-2. The hold-back has three checks to make on live runs, listed at the end of its archived `tasks.md`, in `openspec/changes/archive/2026-12-03-hold-back-acp-dependencies/`. On the first Dependabot pull request of any kind, the `files` step's log lists its changed files. On the first update to `github.com/coder/acp-go-sdk`, it comes alone and the `decide` job's log shows `merge=false`. On the first update in the adapter's folder, the `files` step lists paths under `adapters/claude-agent-acp/` and the `decide` job shows `merge=false`.
-3. `dependency-review.yml` allows GHSA-x3ff-w252-2g7j in `@stablelib/ed25519` 1.x, which `standardwebhooks` requires. Remove the exception once no version up to 2.0.2 of `@stablelib/ed25519` is left in the adapter's lockfile, which happens when `standardwebhooks` or the Anthropic SDK accepts a fixed version or the adapter stops bringing it in.
-4. Dependabot doesn't update indirect Go modules, and `govulncheck` reports only code Chorale calls. When Scorecard's Vulnerabilities check names an advisory in an indirect module, raise that module by hand.
+1. Cami uses herdr for real work, with the Herdr Mac app and `herdr-core` on her M4 and on plex-server, and the phone app.
+2. Decide what, if anything, of Chorale's own ideas to build on top of herdr. The candidates are in the open decisions below.
+3. Once that is decided, either retire this repository or cut it down to what is kept. Until then, nothing new is built here.
 
 ## Open decisions
 
-The open decisions are listed in `docs/plan.md`: whether the M4 sleeps, which terminal Cami uses, the speech engine, and where Inkling 2 Mini runs.
+**What to build on top of herdr, if anything.** Herdr plugins are any program, declared in a `herdr-plugin.toml` manifest, which can run on startup, on events, as actions or as panes, and can call the whole `herdr` command line. Candidates from Chorale's plan:
+
+- The liturgical colour of the day as a herdr theme override, set by a startup plugin.
+- The choristers. Herdr can show images in panes, but whether a plugin can put one in the sidebar isn't checked.
+- Dictation on the Mac with Chorale's custom vocabulary, such as "Chorale" rather than "corral". Cami uses Wispr Flow now, and herdr's phone app has its own dictation.
+- Terminal handoff for commands an agent can't run, such as `sudo`. Herdr's panes and command line may already be enough.
+
+**What happens to the paused work.** The local branch `build-session-screen`, in the worktree `/Volumes/Drive 2/Dev/chorale-team/screen-build`, holds one commit of unfinished mouse-wheel scrolling. It isn't pushed. The removal of the contrast theme, which Cami approved, was never started. Both only matter if the session screen is kept.
+
+**The OpenSpec change `add-session-screen`.** It was never archived, because tasks 9.5 and 9.6, Cami's own checks, ended in this pause. It lives in the `chorale-team/screen` worktree. Archive it as it stands, or leave it unarchived if the repository is retired.
+
+## Housekeeping waiting on Cami
+
+1. Dependabot pull requests 14, 15 and 18 are open.
+2. Many old worktrees under `/Volumes/Drive 2/Dev/chorale-team/` can go, once the paused work is decided. Agents can't delete, so the lead gives Cami the commands.
 
 ## How to verify
 
@@ -39,8 +43,8 @@ openspec validate --strict --all
 
 ## Context to know
 
-1. Both of Cami's Macs have 16 GB of memory: her M4 Mac mini and plex-server, the M1.
-2. The choir theme is for characters and visuals only. Features use ordinary developer names.
-3. Cami often listens to documents through text-to-speech, so write in full sentences and short paragraphs.
-4. GitHub's `viewerCanMergeAsAdmin` field ignores ruleset bypasses, so it can't show whether Cami can merge. The merge menu on the desktop site can.
-5. The auto-merge token never expires, by Cami's choice. If it is revoked, Dependabot's pull requests wait until a new one is stored.
+1. Cami's Ghostty config sets `minimum-contrast = 7`, so the terminal already enforces 7 to 1 contrast on whatever runs inside it.
+2. Ghostty's bell makes no sound by default. `bell-features = system,attention,title` turns on the macOS alert sound. Herdr has its own sounds for an agent that finishes or needs input, under `[ui.sound]` in its config.
+3. Herdr's phone app works with `herdr-core`, which comes with the Herdr Mac app. The older terminal-only herdr isn't supported by the phone app.
+4. Both of Cami's Macs have 16 GB of memory: her M4 Mac mini and plex-server, the M1.
+5. Cami often listens to documents through text-to-speech, so write in full sentences and short paragraphs.
