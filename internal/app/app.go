@@ -66,6 +66,8 @@ type Model struct {
 	firstPrompt   string
 	sendWhenUp    bool
 	sendFirst     bool
+	sendQueued    bool
+	queuedText    string
 	startUntil    time.Time
 	session       string
 	folder        string
@@ -287,6 +289,10 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 		m.sendFirst = false
 		return m, tea.Batch(client.Events(m.number, m.client), client.Prompt(m.number, m.client, m.session, m.firstPrompt))
 	}
+	if m.sendQueued && m.transcript.Pending() != nil && m.transcript.State() == service.StateReady {
+		m.sendQueued = false
+		return m, tea.Batch(client.Events(m.number, m.client), client.Prompt(m.number, m.client, m.session, m.queuedText))
+	}
 	return m, client.Events(m.number, m.client)
 }
 
@@ -352,8 +358,20 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.sendWhenUp = m.downStatus == ""
 	case m.transcript == nil:
 		return m.startSession()
+	case m.session != "" && m.busy() && m.transcript.QueuePrompt(m.prompt.Text()):
+		m.queuedText = m.prompt.Text()
+		m.prompt.Clear()
+		m.sendQueued = true
 	}
 	return m, nil
+}
+
+func (m Model) busy() bool {
+	switch m.transcript.State() {
+	case service.StateStarting, service.StateWorking, service.StateWaitingForApproval:
+		return true
+	}
+	return false
 }
 
 func (m Model) startSession() (tea.Model, tea.Cmd) {

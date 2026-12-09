@@ -30,6 +30,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Starting in an untrusted folder.** In a folder Claude Code hasn't trusted, the status rows show the service's message, and the prompt stays in the box.
 - **The first prompt comes back when the session fails.** If the session fails before the first prompt is sent, the prompt comes back to the box and the screen says it wasn't sent.
 
+### Queued prompts
+
+- **A prompt queued during a turn.** A prompt sent while Claude works is shown as queued, and sent when the turn ends.
+
 ### The header
 
 - **A session in another folder.** A session opened from a different folder says so in the header and the status rows, so prompts don't go somewhere unexpected.
@@ -146,7 +150,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Queued prompts
 
-- **A prompt queued during a turn.** A prompt sent while Claude works is shown as queued, and sent when the turn ends.
 - **A second prompt while one is queued.** Only one prompt can be queued. A second is kept in the box, and the screen says Esc takes back the first.
 - **Esc takes back a queued prompt.** Esc returns a queued prompt to the box, and it is never sent.
 - **Ctrl-C takes back the first prompt while starting.** Ctrl-C returns the first prompt to the box while the session starts, without quitting.
