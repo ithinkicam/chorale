@@ -93,3 +93,34 @@ func TestAServiceThatDoesntAnswer(t *testing.T) {
 	}
 	assertViewFits(t, a.ModelTerm, 60, 20)
 }
+
+// underLabel reports whether a row holding only label is followed by a row holding text.
+func underLabel(lines []string, label, text string) bool {
+	for i, line := range lines[:len(lines)-1] {
+		if strings.TrimSpace(line) == label && strings.Contains(lines[i+1], text) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestOpeningARunningSession(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{
+		Script: `{"prompts": [{"steps": [{"reply": "There are two files."}]}]}`,
+	})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	svc.Prompt(t, id, "list the files")
+	svc.WaitForState(t, id, service.StateReady)
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+
+	a.WaitForText("There are two files.")
+	lines := a.Lines()
+	if !underLabel(lines, "you", "list the files") {
+		t.Errorf("the screen doesn't show \"list the files\" under \"you\":\n%s", a.Text())
+	}
+	if !underLabel(lines, "claude", "There are two files.") {
+		t.Errorf("the screen doesn't show \"There are two files.\" under \"claude\":\n%s", a.Text())
+	}
+}

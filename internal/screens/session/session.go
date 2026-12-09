@@ -1,0 +1,95 @@
+// Package session is the screen that shows one session's transcript above the prompt box.
+package session
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ithinkicam/chorale/internal/screens"
+	"github.com/ithinkicam/chorale/internal/screens/promptbox"
+	"github.com/ithinkicam/chorale/internal/theme"
+	"github.com/ithinkicam/chorale/internal/transcript"
+)
+
+const (
+	headerRows = 3
+	textIndent = "  "
+	rule       = "─"
+)
+
+// View is what the screen shows.
+type View struct {
+	Name       string
+	Path       string
+	State      string
+	Transcript *transcript.Transcript
+	Method     ansi.Method
+	Prompt     promptbox.Prompt
+}
+
+// Render draws the session for a window of the given size, with the prompt box at the bottom.
+func Render(th theme.Theme, width, height int, v View) screens.Screen {
+	box, cursorX, cursorY := promptbox.Render(th, width, v.Prompt)
+	ruleRow := strings.Repeat(rule, width)
+	rows := []string{
+		th.Title.Render(v.Name),
+		th.Muted.Render(pathRow(v.Path, width)),
+		v.State,
+		ruleRow,
+	}
+	room := max(height-len(rows)-len(box)-2, 0)
+	rows = append(rows, tail(transcriptRows(th, v, width), room)...)
+	for len(rows) < height-len(box)-2 {
+		rows = append(rows, "")
+	}
+	rows = append(rows, ruleRow, "")
+	top := len(rows)
+	rows = append(rows, box...)
+	return screens.Screen{
+		Content: strings.Join(rows, "\n"),
+		CursorX: cursorX,
+		CursorY: top + cursorY,
+	}
+}
+
+func pathRow(path string, width int) string {
+	const lead = "claude · "
+	room := width - ansi.StringWidth(lead)
+	if excess := ansi.StringWidth(path) - room; excess > 0 {
+		path = ansi.TruncateLeft(path, excess+1, "…")
+	}
+	return lead + path
+}
+
+func tail(rows []string, n int) []string {
+	if len(rows) > n {
+		return rows[len(rows)-n:]
+	}
+	return rows
+}
+
+func transcriptRows(th theme.Theme, v View, width int) []string {
+	var rows []string
+	for _, e := range v.Transcript.Entries() {
+		rows = append(rows, e.Rows(width, v.Method, func() []string { return entryRows(th, e, width, v.Method) })...)
+	}
+	return rows
+}
+
+func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Method) []string {
+	var label string
+	switch e.Kind {
+	case transcript.PromptEntry:
+		label = th.User.Bold(true).Render("you")
+	case transcript.ReplyEntry:
+		label = th.Agent.Bold(true).Render("claude")
+	default:
+		return nil
+	}
+	rows := []string{label}
+	for _, row := range transcript.Wrap(e.Text(), width-len(textIndent), method) {
+		rows = append(rows, textIndent+row)
+	}
+	return rows
+}

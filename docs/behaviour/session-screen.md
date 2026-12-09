@@ -13,6 +13,7 @@ The chorister and liturgical colours come in a list of their own.
 - **Only a stopped session.** When the service holds only ended sessions, the screen says "No session is running."
 - **No session at all.** When the service holds no session, the screen says "No sessions yet." and the status row is empty.
 - **A service that doesn't answer.** When something at the service's socket never answers, the screen says it is connecting, then after 5 seconds that the service didn't answer and Chorale is trying again.
+- **Opening a running session.** When the service holds a session that is running, Chorale opens it and shows its whole transcript.
 
 ### Themes
 
@@ -21,8 +22,6 @@ The chorister and liturgical colours come in a list of their own.
 ## Not built yet
 
 ### Connecting when Chorale starts
-
-- **Opening a running session.** When the service holds a session that is running, Chorale opens it and shows its whole transcript.
 
 ### Starting the service
 

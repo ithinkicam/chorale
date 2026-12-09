@@ -295,3 +295,26 @@ func (s *Service) Launch(t testing.TB) {
 	go func() { _ = s.server.Serve(ln) }() // Serve's error after Close is nil, and Close is how the test ends it
 	t.Cleanup(s.Close)
 }
+
+// Prompt sends a prompt to the session and waits until its turn has ended.
+func (s *Service) Prompt(t testing.TB, session, text string) {
+	t.Helper()
+	c := s.Dial(t)
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
+	defer cancel()
+	if err := c.Call(ctx, "session.subscribe", map[string]any{"session": session, "after": 0}, nil); err != nil {
+		t.Fatalf("subscribing to %s: %v", session, err)
+	}
+	if err := c.Call(ctx, "session.prompt", map[string]string{"session": session, "text": text}, nil); err != nil {
+		t.Fatalf("prompting %s: %v", session, err)
+	}
+	for {
+		e, err := c.Next(ctx)
+		if err != nil {
+			t.Fatalf("waiting for the turn to end: %v", err)
+		}
+		if e.Kind == service.KindTurnEnd {
+			return
+		}
+	}
+}

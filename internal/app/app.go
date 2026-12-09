@@ -2,6 +2,7 @@
 package app
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -12,9 +13,13 @@ import (
 	"github.com/ithinkicam/chorale/internal/client"
 	"github.com/ithinkicam/chorale/internal/editor"
 	"github.com/ithinkicam/chorale/internal/screens"
+	"github.com/ithinkicam/chorale/internal/screens/promptbox"
+	"github.com/ithinkicam/chorale/internal/screens/session"
 	"github.com/ithinkicam/chorale/internal/screens/sessionlist"
 	"github.com/ithinkicam/chorale/internal/screens/toosmall"
+	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/theme"
+	"github.com/ithinkicam/chorale/internal/transcript"
 )
 
 // MinWidth and MinHeight are the smallest window Chorale draws its screens in.
@@ -38,6 +43,9 @@ type Model struct {
 	client        *api.Client
 	listMessage   string
 	unreachable   bool
+	session       string
+	folder        string
+	transcript    *transcript.Transcript
 	width, height int
 	prompt        *editor.Editor
 	method        ansi.Method
@@ -111,6 +119,8 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.press(msg)
 	case client.ConnectedMsg:
 		return m.connected(msg)
+	case client.EventsMsg:
+		return m.applyEvents(msg)
 	case client.RetryMsg:
 		if msg.Number != m.number {
 			return m, nil
@@ -140,11 +150,38 @@ func (m Model) connected(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 	}
 	m.unreachable = false
 	m.client = msg.Client
+	for _, info := range msg.Sessions {
+		if info.State != service.StateStopped && info.State != service.StateFailed {
+			return m.open(info)
+		}
+	}
 	m.listMessage = noSession
 	if len(msg.Sessions) > 0 {
 		m.listMessage = noneRunning
 	}
 	return m, nil
+}
+
+func (m Model) open(info service.SessionInfo) (tea.Model, tea.Cmd) {
+	m.session = info.Session
+	m.folder = info.Folder
+	m.transcript = transcript.New()
+	return m, tea.Batch(
+		client.Subscribe(m.number, m.client, info.Session, 0),
+		client.Events(m.number, m.client),
+	)
+}
+
+func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
+	if msg.Number != m.number || m.transcript == nil {
+		return m, nil
+	}
+	for _, e := range msg.Events {
+		if e.Session == m.session {
+			m.transcript.Apply(e)
+		}
+	}
+	return m, client.Events(m.number, m.client)
 }
 
 func supportsGraphemes(setting ansi.ModeSetting) bool {
@@ -248,13 +285,46 @@ func (m Model) View() tea.View {
 	if m.tooSmall() {
 		screen = toosmall.Render(m.config.Theme, m.width, m.height, MinWidth, MinHeight, m.tooSmallMessage())
 	} else {
-		screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
+		if m.transcript != nil {
+			screen = session.Render(m.config.Theme, m.width, m.height, m.sessionView())
+		} else {
+			screen = sessionlist.Render(m.config.Theme, m.width, m.height, m.listMessage, m.promptBox())
+		}
 	}
 	view.SetContent(screen.Content)
 	cursor := tea.NewCursor(screen.CursorX, screen.CursorY)
 	cursor.Blink = false // nothing animates
 	view.Cursor = cursor
 	return view
+}
+
+func (m Model) sessionView() session.View {
+	return session.View{
+		Name:       filepath.Base(m.folder),
+		Path:       m.folder,
+		State:      stateWords(m.transcript.State()),
+		Transcript: m.transcript,
+		Method:     m.method,
+		Prompt:     m.promptBox(),
+	}
+}
+
+func stateWords(state service.State) string {
+	switch state {
+	case service.StateStarting:
+		return "… starting"
+	case service.StateReady:
+		return "✓ ready"
+	case service.StateWorking:
+		return "♪ working"
+	case service.StateWaitingForApproval:
+		return "⚑ needs you"
+	case service.StateStopped:
+		return "■ stopped"
+	case service.StateFailed:
+		return "✗ failed"
+	}
+	return ""
 }
 
 func (m Model) tooSmallMessage() toosmall.Message {
@@ -266,7 +336,7 @@ func (m Model) tooSmallMessage() toosmall.Message {
 }
 
 func (m Model) boxRows(total int) int {
-	extraStatus := len(sessionlist.StatusRows(m.shownStatus(), m.width)) - 1
+	extraStatus := len(promptbox.StatusRows(m.shownStatus(), m.width)) - 1
 	return max(1, min(total, maxBoxRows, m.height-boxChrome-extraStatus))
 }
 
@@ -287,11 +357,11 @@ func (m Model) scrolledTop() int {
 	return max(0, min(top, total-shown))
 }
 
-func (m Model) promptBox() sessionlist.Prompt {
+func (m Model) promptBox() promptbox.Prompt {
 	caretRow, col := m.prompt.CursorPos()
 	all := m.prompt.Rows()
 	shown := m.boxRows(len(all))
-	prompt := sessionlist.Prompt{
+	prompt := promptbox.Prompt{
 		CursorRow: caretRow - m.top,
 		CursorCol: col,
 		Above:     m.top,
@@ -301,7 +371,7 @@ func (m Model) promptBox() sessionlist.Prompt {
 	chars := m.prompt.Chars()
 	for _, r := range all[m.top : m.top+shown] {
 		from, to := min(max(start, r.Start), r.End), min(max(end, r.Start), r.End)
-		prompt.Rows = append(prompt.Rows, sessionlist.Row{
+		prompt.Rows = append(prompt.Rows, promptbox.Row{
 			Before:   strings.Join(chars[r.Start:from], ""),
 			Selected: strings.Join(chars[from:to], ""),
 			After:    strings.Join(chars[to:r.End], ""),
