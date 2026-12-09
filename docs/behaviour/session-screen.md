@@ -93,6 +93,7 @@ The chorister and liturgical colours come in a list of their own.
 - **A digit on an empty prompt answers at once.** With focus on the request, a number key answers at once.
 - **Answering with a number key.** A number key answers with that option.
 - **Answering with the arrows and Enter.** The arrows move between options and Enter answers.
+- **The arrows never answer.** The arrows only move. They never answer.
 
 ### The row budget at 60 by 20
 
@@ -168,7 +169,6 @@ The chorister and liturgical colours come in a list of their own.
 ### Focus and answering
 
 - **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
-- **The arrows never answer.** The arrows only move. They never answer.
 - **Esc denies.** Esc answers with the first option that refuses.
 - **Esc when no option refuses.** When no option refuses, Esc does nothing and the screen says to choose by number.
 - **The cursor on the focused option.** The terminal cursor sits on the focused option, so macOS Zoom follows it.

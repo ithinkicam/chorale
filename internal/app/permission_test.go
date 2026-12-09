@@ -195,3 +195,24 @@ func TestAnsweringWithTheArrowsAndEnter(t *testing.T) {
 		t.Errorf("the fake agent was answered %q, want \"no\"", option)
 	}
 }
+
+// wantNoAnswer fails if the fake agent has received an answer.
+func wantNoAnswer(t *testing.T, svc *termtest.Service) {
+	t.Helper()
+	if responses := svc.FakeAgentRecord(t).Responses(); len(responses) != 0 {
+		t.Errorf("the fake agent has had %d answers, want none: %s", len(responses), responses[0].Result)
+	}
+}
+
+func TestTheArrowsNeverAnswer(t *testing.T) {
+	a, svc, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	for range 5 {
+		a.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	}
+	a.Send(tea.KeyPressMsg{Code: tea.KeyUp})
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	wantNoAnswer(t, svc)
+}
