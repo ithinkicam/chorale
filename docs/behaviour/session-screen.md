@@ -41,6 +41,7 @@ The chorister and liturgical colours come in a list of their own.
 ### The prompt box on the session screen
 
 - **Keys that insert a new line.** Shift-Enter, Option-Enter and Ctrl-J each insert a new line.
+- **Enter on a blank prompt.** Enter on a prompt of only spaces and new lines does nothing.
 
 ### Themes
 
@@ -197,7 +198,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The prompt box on the session screen
 
-- **Enter on a blank prompt.** Enter on a prompt of only spaces and new lines does nothing.
+
 
 ### Losing the service
 

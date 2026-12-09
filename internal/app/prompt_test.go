@@ -472,15 +472,17 @@ func TestEnterGivesTheAgentThePrompt(t *testing.T) {
 	s.wantText("")
 }
 
-func TestEnterOnAnEmptyPrompt(t *testing.T) {
+func TestEnterOnABlankPrompt(t *testing.T) {
 	s := startPromptSession(t)
 	s.givenAtEnd("  \n ")
 
 	s.press(named(tea.KeyEnter, 0))
 
-	s.wantViewWithout(noAgentWords)
-	s.wantScreenWithout(noAgentWords)
+	if sessions := s.svc.Sessions(t); len(sessions) != 0 {
+		t.Errorf("the service holds %v, want no session", sessions)
+	}
 	s.wantText("  \n ")
+	s.wantStatusRow("")
 }
 
 func TestAStatusMessageGoesAtTheNextKey(t *testing.T) {
