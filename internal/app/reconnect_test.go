@@ -82,3 +82,19 @@ func TestLostAfterTheServiceGotThePrompt(t *testing.T) {
 		t.Errorf("the fake agent received %d prompts, want 1", len(prompts))
 	}
 }
+
+func TestASubscriptionThatFailsIsTriedAgain(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"prompts": [{"steps": [{"reply": "Running them."}]}]}`})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder, Proxy: true})
+	a.WaitForText("No sessions yet.")
+	a.Proxy.DropBefore("session.subscribe")
+	a.Type("run the tests")
+	a.WaitForText("run the tests")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("Running them.")
+	if n := strings.Count(a.Text(), "run the tests"); n != 1 {
+		t.Errorf("the screen shows \"run the tests\" %d times, want once:\n%s", n, a.Text())
+	}
+}
