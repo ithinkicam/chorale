@@ -341,3 +341,9 @@ func TestKeyLineWithAQueuedPrompt(t *testing.T) {
 
 	a.WaitForText("Enter send · Ctrl-C take back")
 }
+
+func TestKeysWhileReady(t *testing.T) {
+	a, _, _ := openSession(t, "", `{"prompts": []}`)
+
+	a.WaitForText("PgUp scroll · Ctrl-O read · Ctrl-X stop")
+}

@@ -609,7 +609,10 @@ func (m Model) sessionView() session.View {
 }
 
 func (m Model) keyLine() string {
-	if m.oldestRequest() != nil && !m.boxFocus {
+	if m.oldestRequest() != nil {
+		if m.boxFocus {
+			return ""
+		}
 		return "Tab to answer · PgUp scroll"
 	}
 	if m.unsent {
@@ -618,7 +621,7 @@ func (m Model) keyLine() string {
 	if m.transcript.State() == service.StateWorking {
 		return "Esc cancel · PgUp scroll"
 	}
-	return ""
+	return "PgUp scroll · Ctrl-O read · Ctrl-X stop"
 }
 
 func stateWords(state service.State) string {
