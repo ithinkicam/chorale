@@ -66,6 +66,21 @@ func StatusRows(text string, width int) []string {
 	return rows
 }
 
+// LimitStatus cuts a status message, ending it with "…", so that it wraps to at most rows rows.
+func LimitStatus(text string, width, rows int) string {
+	if len(StatusRows(text, width)) <= rows {
+		return text
+	}
+	chars := []rune(text)
+	for n := len(chars); n > 0; n-- {
+		cut := strings.TrimRight(string(chars[:n]), " ") + "…"
+		if len(StatusRows(cut, width)) <= rows {
+			return cut
+		}
+	}
+	return "…"
+}
+
 func marked(th theme.Theme, text string) string {
 	if text == "" {
 		return ""

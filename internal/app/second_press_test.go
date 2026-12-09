@@ -115,3 +115,35 @@ func TestAnAllowAlwaysOptionNeedsASecondPress(t *testing.T) {
 		t.Errorf("the fake agent was answered %q, want \"allow-with-updates\"", option)
 	}
 }
+
+func TestTheStatusTakesThreeRowsWhileARequestWaits(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("never ask about this again ", 12))
+	a, _, _ := askingSession(t, `{"prompts": [{"steps": [{"permission": {"tool_call": "c1", "title": "git status", "options": [
+		{"id": "allow", "name": "Yes", "kind": "allow_once"},
+		{"id": "always", "name": "`+long+`", "kind": "allow_always"}]}}]}]}`)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Type("2")
+
+	waitForStatus(a, "Press 2 again to stop being asked: never ask")
+	status := statusRows(a)
+	if !strings.HasSuffix(status, "…") {
+		t.Errorf("the status rows end %q, want them cut with \"…\"", status[max(len(status)-20, 0):])
+	}
+	rows := 0
+	inBox := false
+	for _, line := range a.Lines() {
+		text := strings.TrimSpace(line)
+		switch {
+		case strings.HasSuffix(text, "Prompt"):
+			inBox = true
+		case strings.HasPrefix(text, "Enter send"):
+			inBox = false
+		case inBox && text != "":
+			rows++
+		}
+	}
+	if rows != 3 {
+		t.Errorf("the status takes %d rows, want 3", rows)
+	}
+}

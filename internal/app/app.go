@@ -726,6 +726,9 @@ func (m Model) shownStatus() string {
 	if status == "" {
 		status = selectedCount(m.prompt.SelectedCount())
 	}
+	if m.transcript != nil && m.oldestRequest() != nil && !m.tooSmall() {
+		status = promptbox.LimitStatus(status, m.width, 3)
+	}
 	return status
 }
 
