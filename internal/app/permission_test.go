@@ -166,3 +166,17 @@ func TestADigitOnAnEmptyPromptAnswersAtOnce(t *testing.T) {
 		t.Errorf("the prompt is %q, want it empty", text)
 	}
 }
+
+func TestAnsweringWithANumberKey(t *testing.T) {
+	a, svc, _ := askingSession(t, askScript)
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	a.Type("2")
+
+	if option := waitForAnswer(t, svc); option != "no" {
+		t.Errorf("the fake agent was answered %q, want \"no\"", option)
+	}
+	a.WaitFor("the request to have gone", func(screen string) bool {
+		return strings.Contains(screen, "Asked.") && !strings.Contains(screen, "⚑ Claude asks permission")
+	})
+}

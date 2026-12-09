@@ -91,6 +91,7 @@ The chorister and liturgical colours come in a list of their own.
 
 - **A request takes focus when the prompt is empty.** With the prompt empty, a request takes focus, with the marker and the cursor on its first option.
 - **A digit on an empty prompt answers at once.** With focus on the request, a number key answers at once.
+- **Answering with a number key.** A number key answers with that option.
 
 ### The row budget at 60 by 20
 
@@ -166,7 +167,6 @@ The chorister and liturgical colours come in a list of their own.
 ### Focus and answering
 
 - **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
-- **Answering with a number key.** A number key answers with that option.
 - **Answering with the arrows and Enter.** The arrows move between options and Enter answers.
 - **The arrows never answer.** The arrows only move. They never answer.
 - **Esc denies.** Esc answers with the first option that refuses.
