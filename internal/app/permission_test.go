@@ -1,9 +1,12 @@
 package app_test
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
 
@@ -102,5 +105,31 @@ func TestARequestTakesFocusWhenThePromptIsEmpty(t *testing.T) {
 	}
 	if _, y, visible := a.Screen().Cursor(); !visible || y != row {
 		t.Errorf("the cursor is on row %d (visible %v), want row %d, the first option", y+1, visible, row+1)
+	}
+}
+
+func TestPermissionPromptWithColourOff(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: askScript})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	opts := screen60x20
+	opts.NoColor = true
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: opts, Folder: svc.Folder})
+	a.WaitForText("✓ ready")
+	svc.PromptWithoutWaiting(t, id, "go")
+
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	for _, code := range regexp.MustCompile(`\x1b\[([0-9;:]*)m`).FindAllStringSubmatch(string(a.Written()), -1) {
+		for _, param := range strings.FieldsFunc(code[1], func(r rune) bool { return r == ';' || r == ':' }) {
+			if n, _ := strconv.Atoi(param); n >= 30 && n <= 38 || n >= 40 && n <= 48 || n >= 90 && n <= 97 || n >= 100 && n <= 107 {
+				t.Errorf("Chorale wrote the colour code %q with colour off", code[0])
+			}
+		}
+	}
+	for _, line := range a.Lines() {
+		if strings.Contains(line, "1  Yes (allow once)") && !strings.HasPrefix(line, "▶") {
+			t.Errorf("the row %q doesn't start with \"▶\"", line)
+		}
 	}
 }
