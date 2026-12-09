@@ -176,3 +176,17 @@ func TestCtrlCTakesBackTheFirstPromptWhileStarting(t *testing.T) {
 		t.Errorf("the fake agent received %d prompts, want none", len(prompts))
 	}
 }
+
+func TestAQueuedPromptComesBackBeforeQuitting(t *testing.T) {
+	a, _, _ := workingSession(t)
+	queueAPrompt(a, "also check the docs")
+
+	a.Send(ctrlC())
+
+	waitForStatus(a, "Your queued prompt is back in the box.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "also check the docs") {
+		t.Errorf("the prompt starts %q, want \"also check the docs\"", text)
+	}
+	requireRunning(t, a.ModelTerm)
+	wantNoLine(t, a, "Press Ctrl-C again to quit.")
+}

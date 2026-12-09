@@ -144,6 +144,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Bell when the session fails.** One bell when the session fails.
 - **No bell for a replayed session.** No bell for events replayed on opening a session.
 
+### Cancelling, stopping and quitting
+
+- **A queued prompt comes back before quitting.** With a prompt queued, the first Ctrl-C takes it back instead of offering to quit.
+
 ### The prompt box on the session screen
 
 - **Keys that insert a new line.** Shift-Enter, Option-Enter and Ctrl-J each insert a new line.
@@ -239,7 +243,6 @@ The chorister and liturgical colours come in a list of their own.
 - **A new session after stopping.** After stopping, the next prompt starts a new session in the project folder.
 - **Quitting and coming back.** Quitting leaves the session running, and starting Chorale again shows it as it was.
 - **Ctrl-C quits from the session screen.** Ctrl-C twice quits from the session screen, leaving the session ready.
-- **A queued prompt comes back before quitting.** With a prompt queued, the first Ctrl-C takes it back instead of offering to quit.
 
 ### The key line
 
