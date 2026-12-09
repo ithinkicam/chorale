@@ -80,7 +80,8 @@ func keyHelpNames(t *testing.T) []string {
 	if paragraph, found := unclosedBacktick(string(doc)); found {
 		t.Fatalf("a paragraph of %s has an odd number of backticks:\n%s", keyHelpPath, paragraph)
 	}
-	names := keyNames(string(doc))
+	promptBox, _, _ := strings.Cut(string(doc), "\n## Keys on the session screen")
+	names := keyNames(promptBox)
 	if len(names) == 0 {
 		t.Fatalf("%s names no keys in the key table's spelling", keyHelpPath)
 	}

@@ -60,7 +60,7 @@ Ctrl-Y, `ctrl+y`, redoes it. So do Ctrl-Shift-Z, `ctrl+shift+z`, and Shift-Cmd-Z
 
 With text selected, Ctrl-C, `ctrl+c`, copies it to the Mac clipboard. The text stays selected, and the status row says "Copied." Cmd-C, `super+c`, copies too.
 
-With text selected, Ctrl-X, `ctrl+x`, or Cmd-X, `super+x`, cuts it. The status row says "Cut.", and one undo brings the text back. With nothing selected, Ctrl-X and Cmd-X do nothing.
+With text selected, Ctrl-X, `ctrl+x`, or Cmd-X, `super+x`, cuts it. The status row says "Cut.", and one undo brings the text back. With nothing selected, Cmd-X does nothing, and Ctrl-X stops a session that is open, as the section on the session screen says.
 
 To paste, use your terminal's own paste command, such as Cmd-V. The pasted text goes in as one block, and one undo removes it. New lines in it stay as new lines, and pasting never sends the prompt.
 
@@ -72,7 +72,7 @@ Ctrl-J, `ctrl+j`, starts a new line. It works in every terminal.
 
 Shift-Enter, `shift+enter`, and Option-Enter, `alt+enter`, start a new line too, where your terminal supports them.
 
-Tab does nothing for now.
+Tab moves focus to a waiting permission request, as the section on the session screen says. With none waiting it does nothing.
 
 ## Clearing and quitting
 
@@ -131,3 +131,27 @@ Terminal.app's default profile may use Home and End to scroll its own window. So
 ### Copying needs OSC 52
 
 Chorale copies through OSC 52, the terminal code that sets the clipboard. Ghostty and `cmux` allow it by default. If your terminal has OSC 52 turned off, copying does nothing, even though the status row still says "Copied." Chorale can't tell when that happens.
+
+## Keys on the session screen
+
+These keys work on the screen that shows a session. The prompt box keys above work there too. When a key here is also a prompt box key, the prompt box's job comes first only where this section says so.
+
+Tab, `tab`, moves focus between the prompt and a waiting permission request. With no request waiting it does nothing.
+
+Esc, `esc`, does one of four things. If your prompt is queued behind a running turn, it takes the prompt back into the box. While a turn is running, the first Esc asks whether to cancel, and a second Esc cancels the turn. With a permission request in focus, it answers with the first option that refuses, and says so when there is none. In the reader, it closes the reader.
+
+The number keys, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, answer a permission request with that option while its box has focus. If the option is scrolled out of sight, the key moves focus to it instead, so you see it before it can be chosen. A request with more than nine options is answered with the arrows and Enter.
+
+Up and Down, `up` and `down`, move between options while the permission box has focus, and stop at the first and last. In the reader they scroll by a row.
+
+Left and Right, `left` and `right`, move to the previous and next tool call in the reader.
+
+Enter, `enter`, answers with the focused option while the permission box has focus. Otherwise it sends the prompt.
+
+Page Up, `pgup`, scrolls the transcript back by a page, and Page Down, `pgdown`, scrolls forward. Shift-Page Up, `shift+pgup`, does the same as Page Up. Chorale does not bind Shift-Page Down. When the transcript is scrolled back, the rule above the key line says how many rows are below.
+
+Ctrl-O, `ctrl+o`, opens the reader on one tool call, the waiting request when there is one and otherwise the newest tool call. In the reader, Ctrl-O or Esc closes it, and Page Up and Page Down scroll by a page.
+
+Ctrl-X, `ctrl+x`, has two jobs. With text selected in the prompt it cuts the text. With nothing selected, the first press asks whether to stop the session, and a second press stops it.
+
+Cmd-X, `super+x`, only cuts selected text. It never stops a session.
