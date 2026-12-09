@@ -79,6 +79,8 @@ type Model struct {
 	reading       bool
 	readIndex     int
 	readScroll    int
+	scrolled      bool
+	scrollTop     int
 }
 
 const (
@@ -303,6 +305,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case m.tooSmall():
 	case m.reading:
 		m.read(msg)
+	case msg.String() == "pgup" && m.transcript != nil:
+		m.pageUp()
 	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0:
 		m.status = nothingToRead
 	case msg.String() == "ctrl+o" && m.transcript != nil:
@@ -454,6 +458,8 @@ func (m Model) sessionView() session.View {
 		Transcript: m.transcript,
 		Method:     m.method,
 		Prompt:     m.promptBox(),
+		Scrolled:   m.scrolled,
+		ScrollTop:  m.scrollTop,
 	}
 }
 
@@ -598,4 +604,15 @@ func (m *Model) read(msg tea.KeyPressMsg) {
 		m.readIndex = min(m.readIndex+1, len(m.toolCalls())-1)
 		m.readScroll = 0
 	}
+}
+
+// pageUp scrolls the transcript back by its height less one row.
+func (m *Model) pageUp() {
+	room, total := session.Measure(m.config.Theme, m.width, m.height, m.sessionView())
+	top := m.scrollTop
+	if !m.scrolled {
+		top = max(total-room, 0)
+	}
+	m.scrolled = true
+	m.scrollTop = max(top-(room-1), 0)
 }

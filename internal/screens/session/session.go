@@ -31,6 +31,9 @@ type View struct {
 	Transcript *transcript.Transcript
 	Method     ansi.Method
 	Prompt     promptbox.Prompt
+	// Scrolled says the transcript is held back, with ScrollTop as the first row shown.
+	Scrolled  bool
+	ScrollTop int
 }
 
 // Render draws the session for a window of the given size, with the prompt box at the bottom.
@@ -44,9 +47,14 @@ func Render(th theme.Theme, width, height int, v View) screens.Screen {
 		ruleRow,
 	}
 	room := max(height-len(rows)-len(box)-2, 0)
-	rows = append(rows, tail(transcriptRows(th, v, width), room)...)
+	all := transcriptRows(th, v, width)
+	shown, below := window(all, room, v)
+	rows = append(rows, shown...)
 	for len(rows) < height-len(box)-2 {
 		rows = append(rows, "")
+	}
+	if below > 0 {
+		ruleRow = ansi.Truncate(fmt.Sprintf("%s %s ", belowWords(below), strings.Repeat(rule, width)), width, "")
 	}
 	rows = append(rows, ruleRow, "")
 	top := len(rows)
@@ -242,4 +250,27 @@ func planRows(e *transcript.Entry, width int, method ansi.Method) []string {
 		rows = append(rows, indented(transcript.Wrap(planStatus[step.Status]+" "+step.Text, width-len(textIndent), method))...)
 	}
 	return rows
+}
+
+func belowWords(n int) string {
+	if n == 1 {
+		return "↓ 1 line below"
+	}
+	return fmt.Sprintf("↓ %d lines below", n)
+}
+
+// window returns the rows to show, and how many lie below them.
+func window(all []string, room int, v View) ([]string, int) {
+	if !v.Scrolled {
+		return tail(all, room), 0
+	}
+	start := min(max(v.ScrollTop, 0), max(len(all)-room, 0))
+	end := min(start+room, len(all))
+	return all[start:end], len(all) - end
+}
+
+// Measure returns how many transcript rows fit and how many the transcript has.
+func Measure(th theme.Theme, width, height int, v View) (room, total int) {
+	box, _, _ := promptbox.Render(th, width, v.Prompt)
+	return max(height-headerRows-1-len(box)-2, 0), len(transcriptRows(th, v, width))
 }

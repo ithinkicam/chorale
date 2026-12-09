@@ -73,6 +73,10 @@ The chorister and liturgical colours come in a list of their own.
 - **A turn that ends in an error.** A turn that ends in an error says so, with the reason.
 - **A finished turn adds nothing.** A turn that simply finishes adds no extra line.
 
+### Scrolling
+
+- **Scrolling back.** Page Up scrolls back, and the screen says how many lines are below.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -135,7 +139,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Scrolling
 
-- **Scrolling back.** Page Up scrolls back, and the screen says how many lines are below.
 - **Shift-Page Up scrolls too.** Shift-Page Up does the same as Page Up.
 - **Scrolled back while a reply arrives.** New text doesn't move the view while scrolled back. The count of lines below grows instead.
 - **Page Down back to the end.** Page Down returns to the end of the transcript.
