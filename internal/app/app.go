@@ -77,6 +77,7 @@ type Model struct {
 	status        string
 	top           int
 	reading       bool
+	readIndex     int
 }
 
 const (
@@ -298,8 +299,11 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.pendingQuit = false
 	switch {
 	case m.tooSmall():
+	case m.reading:
+		m.read(msg)
 	case msg.String() == "ctrl+o" && m.transcript != nil:
 		m.reading = true
+		m.readIndex = len(m.toolCalls()) - 1
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
 	case bound && action.Kind == editor.ActionCut:
@@ -562,9 +566,18 @@ func (m Model) toolCalls() []*transcript.Entry {
 func (m Model) readerScreen() screens.Screen {
 	calls := m.toolCalls()
 	return session.RenderReader(m.config.Theme, m.width, m.height, session.ReaderView{
-		Number: len(calls),
+		Number: m.readIndex + 1,
 		Total:  len(calls),
-		Tool:   calls[len(calls)-1].Tool,
+		Tool:   calls[m.readIndex].Tool,
 		Method: m.method,
 	})
+}
+
+func (m *Model) read(msg tea.KeyPressMsg) {
+	switch msg.String() {
+	case "left":
+		m.readIndex = max(m.readIndex-1, 0)
+	case "right":
+		m.readIndex = min(m.readIndex+1, len(m.toolCalls())-1)
+	}
 }

@@ -36,3 +36,22 @@ func TestReadingACommandsWholeOutput(t *testing.T) {
 		t.Errorf("the cursor is at column %d, row %d (visible %v), want the first line", x+1, y+1, visible)
 	}
 }
+
+func TestMovingBetweenToolCallsInTheReader(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "first", "kind": "other", "status": "completed"}},
+		{"tool_call": {"id": "c2", "title": "second", "kind": "other", "status": "completed"}}`))
+	svc.Prompt(t, id, "go")
+	a.WaitForText("second")
+	a.Send(ctrlO())
+	a.WaitForText("Tool call 2 of 2")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyLeft})
+
+	a.WaitForText("Tool call 1 of 2")
+	if !strings.Contains(a.Lines()[0], "Tool call 1 of 2") {
+		t.Errorf("the first line reads %q, want \"Tool call 1 of 2\"", a.Lines()[0])
+	}
+	wantLines(t, a, "first")
+	wantNoLine(t, a, "second")
+}
