@@ -110,6 +110,7 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	lostStatus    = "Lost the connection to the Chorale service. Trying again."
 	askToCancel   = "Press Esc again to cancel the turn."
 	cancellingMsg = "Cancelling."
 	askToStop     = "Press Ctrl-X again to stop the session."
@@ -201,6 +202,7 @@ func (m Model) lost(msg client.LostMsg) (tea.Model, tea.Cmd) {
 	}
 	_ = m.client.Close() // the connection is already gone
 	m.client = nil
+	m.status = lostStatus
 	if m.inFlight && m.transcript.Pending() != nil {
 		m.transcript.MarkNotKnown()
 		m.unknown = true
@@ -267,7 +269,7 @@ func (m Model) failedToConnect(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 	m.listMessage = notRunning
 	if !m.unreachable {
 		m.unreachable = true
-		if msg.Failure == client.NotAnswering {
+		if msg.Failure == client.NotAnswering && m.transcript == nil {
 			m.status = noAnswer
 			m.downStatus = noAnswer
 		}
@@ -296,8 +298,10 @@ func (m Model) couldntStart(reason string) (tea.Model, tea.Cmd) {
 	m.listMessage = notRunning
 	if !m.unreachable {
 		m.unreachable = true
-		m.status = couldntStart + reason + " Trying again."
-		m.downStatus = m.status
+		if m.transcript == nil {
+			m.status = couldntStart + reason + " Trying again."
+			m.downStatus = m.status
+		}
 	}
 	return m, client.RetryAfter(m.number, client.RetryInterval)
 }
@@ -329,13 +333,22 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 }
 
 // bells rings once for each live event that rings it. The events up to where the subscription's
-// replay ended are not live.
+// replay ended are not live, except that those caught up after reconnecting ring once in all.
 func (m Model) bells(events []service.Event) tea.Cmd {
 	var cmds []tea.Cmd
+	caughtUp := false
 	for _, e := range events {
-		if e.Session == m.session && e.Seq > m.replayEnd && rings(e) {
-			cmds = append(cmds, tea.Raw("\a"))
+		if e.Session != m.session || !rings(e) {
+			continue
 		}
+		if e.Seq > m.replayEnd {
+			cmds = append(cmds, tea.Raw("\a"))
+		} else if m.reconnected {
+			caughtUp = true
+		}
+	}
+	if caughtUp {
+		cmds = append(cmds, tea.Raw("\a"))
 	}
 	return tea.Batch(cmds...)
 }
@@ -640,7 +653,7 @@ func (m Model) sessionView() session.View {
 		Name:       filepath.Base(m.folder),
 		Path:       m.folder,
 		Elsewhere:  m.folder != m.config.Folder,
-		State:      stateWords(m.transcript.State()),
+		State:      m.stateWords(),
 		Transcript: m.transcript,
 		Method:     m.method,
 		Prompt:     m.promptBox(),
@@ -668,6 +681,13 @@ func (m Model) keyLine() string {
 		return "Esc cancel · PgUp scroll"
 	}
 	return "PgUp scroll · Ctrl-O read · Ctrl-X stop"
+}
+
+func (m Model) stateWords() string {
+	if m.client == nil {
+		return "✗ not connected"
+	}
+	return stateWords(m.transcript.State())
 }
 
 func stateWords(state service.State) string {
@@ -764,6 +784,9 @@ func (m Model) shownStatus() string {
 	status := m.status
 	if m.pendingQuit {
 		status = askToQuit
+	}
+	if status == "" && m.transcript != nil && m.client == nil {
+		status = lostStatus
 	}
 	if status == "" && m.cancelling {
 		status = cancellingMsg

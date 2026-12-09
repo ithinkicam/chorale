@@ -177,6 +177,7 @@ The chorister and liturgical colours come in a list of their own.
 ### Losing the service
 
 - **Nothing is shown twice after a dropped connection.** After a dropped connection, Chorale catches up without showing anything twice.
+- **The service restarts.** When the service goes away, the screen says the connection is lost and keeps the transcript. Chorale starts the service again, and the session is shown as stopped by the restart, with one bell.
 
 ### Themes
 
@@ -272,7 +273,7 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Losing the service
 
-- **The service restarts.** When the service goes away, the screen says the connection is lost and keeps the transcript. Chorale starts the service again, and the session is shown as stopped by the restart, with one bell.
+
 
 ### Themes
 
