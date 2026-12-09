@@ -20,6 +20,9 @@ func cleanPaste(s string) string {
 	}, s)
 }
 
+// CleanPaste returns s as Paste would insert it.
+func CleanPaste(s string) string { return cleanPaste(s) }
+
 // Paste inserts cleaned s at the insertion point as one edit, replacing the
 // selection if there is one.
 func (e *Editor) Paste(s string) {
