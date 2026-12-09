@@ -38,15 +38,15 @@ func TestEveryKeyOnTheSessionScreenIsInTheKeyHelp(t *testing.T) {
 		named[m[1]] = true
 	}
 	for _, key := range Keys {
-		if !named[key] {
-			t.Errorf("the session screen's key table binds %q, which the section on the session screen in %s doesn't name", key, keyHelpPath)
+		if !named[key.Name] {
+			t.Errorf("the session screen's key table binds %q, which the section on the session screen in %s doesn't name", key.Name, keyHelpPath)
 		}
 	}
 }
 
 func TestEveryKeyInTheSessionScreenSectionIsBound(t *testing.T) {
 	for _, m := range backticked.FindAllStringSubmatch(sessionSection(t), -1) {
-		if !slices.Contains(Keys, m[1]) {
+		if !slices.ContainsFunc(Keys, func(k Key) bool { return k.Name == m[1] }) {
 			t.Errorf("the section on the session screen in %s names %q, which the session screen's key table doesn't bind", keyHelpPath, m[1])
 		}
 	}
