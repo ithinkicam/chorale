@@ -147,12 +147,7 @@ func toolRows(e *transcript.Entry, width int, method ansi.Method) []string {
 		words += " " + kind
 	}
 	text := strings.TrimRight(words+" "+e.Tool.Title, " ")
-	rows := transcript.Wrap(text, width-len(textIndent), method)
-	if len(rows) > maxTitleRows {
-		left := len(rows) - (maxTitleRows - 1)
-		rows = append(rows[:maxTitleRows-1], fmt.Sprintf("… %d more lines · Ctrl-O shows all", left))
-	}
-	return append(indented(rows), contentRows(e.Tool, width, method)...)
+	return append(indented(titleRows(text, width, method)), contentRows(e.Tool, width, method)...)
 }
 
 const contentIndent = "    "
@@ -293,5 +288,15 @@ func Measure(th theme.Theme, width, height int, v View) (room, total int) {
 
 func asked(th theme.Theme, v View, width int) []string {
 	rows, _ := requestRows(th, v, width)
+	return rows
+}
+
+// titleRows wraps a title to at most maxTitleRows rows, the last saying how many were left out.
+func titleRows(text string, width int, method ansi.Method) []string {
+	rows := transcript.Wrap(text, width-len(textIndent), method)
+	if len(rows) > maxTitleRows {
+		left := len(rows) - (maxTitleRows - 1)
+		rows = append(rows[:maxTitleRows-1], fmt.Sprintf("… %d more lines · Ctrl-O shows all", left))
+	}
 	return rows
 }

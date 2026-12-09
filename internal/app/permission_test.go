@@ -370,3 +370,24 @@ func TestThePlanInAPlanApprovalRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestACutCommandInThePermissionBox(t *testing.T) {
+	a, _, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "`+strings.Repeat("&", 100000)+`", "kind": "execute", "options": [
+			{"id": "yes", "name": "Yes", "kind": "allow_once"},
+			{"id": "no", "name": "No", "kind": "reject_once"}]}}]}]}`)
+
+	a.WaitForText("Chorale received only part of this title.")
+
+	wantLines(t, a, "1  Yes (allow once)", "2  No (deny once)")
+	lines := a.Lines()
+	heading := -1
+	for i, line := range lines {
+		if strings.Contains(line, "⚑ Claude asks permission") {
+			heading = i
+		}
+		if strings.Contains(line, "Chorale received only part") && i < heading {
+			t.Errorf("the notice is above the box's heading, want it inside the box")
+		}
+	}
+}

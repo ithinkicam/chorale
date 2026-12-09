@@ -25,7 +25,10 @@ func requestRows(th theme.Theme, v View, width int) ([]string, int) {
 		heading += fmt.Sprintf(" · 1 of %d", v.Requests)
 	}
 	rows := []string{th.Title.Render(heading)}
-	rows = append(rows, indented(transcript.Wrap(v.Request.Title, width-len(textIndent), v.Method))...)
+	rows = append(rows, indented(titleRows(v.Request.Title, width, v.Method))...)
+	if v.Request.TitleCut {
+		rows = append(rows, indented(transcript.Wrap("Chorale received only part of this title.", width-len(textIndent), v.Method))...)
+	}
 	rows = append(rows, limitedRows(allContentRows(transcript.ToolCall{Content: v.Request.Content}, width, v.Method), false)...)
 	focused := -1
 	for i, option := range v.Request.Options {
