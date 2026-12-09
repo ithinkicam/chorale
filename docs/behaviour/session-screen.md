@@ -109,6 +109,10 @@ The chorister and liturgical colours come in a list of their own.
 - **The cursor on the focused option.** The terminal cursor sits on the focused option, so macOS Zoom follows it.
 - **A request that arrives while typing doesn't take Enter.** With text in the prompt, a request arrives without focus, Enter doesn't answer it, and the screen says Tab to answer.
 
+### Options that need a second press
+
+- **Bypassing permissions needs a second press.** An option that bypasses permissions needs the same key twice, and the first press says what it will do.
+
 ### One focus marker
 
 - **The label while the box has focus.** While the request has focus, only the request shows a focus marker.
@@ -196,7 +200,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### Options that need a second press
 
-- **Bypassing permissions needs a second press.** An option that bypasses permissions needs the same key twice, and the first press says what it will do.
 - **Another key cancels the second press.** Any other key cancels a pending second press.
 - **Approving edits by hand needs a second press.** Leaving auto mode to approve each edit needs a second press too.
 - **An allow-always option needs a second press.** An option that allows something for good needs a second press, and names what will stop being asked.

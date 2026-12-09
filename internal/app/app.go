@@ -68,6 +68,8 @@ type Model struct {
 	sendFirst     bool
 	sendQueued    bool
 	queuedText    string
+	pressed       string
+	pressedFor    string
 	startUntil    time.Time
 	session       string
 	folder        string
@@ -736,13 +738,18 @@ func (m *Model) focusRequest() {
 // boxKey handles a key while the permission box has focus. It reports whether the box used the key.
 func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	request := m.oldestRequest()
-	if n, err := strconv.Atoi(msg.String()); err == nil && n >= 1 && n <= min(9, len(request.Options)) {
+	key := msg.String()
+	if m.pressed != "" && (key != m.pressed || m.pressedFor != request.ID) {
+		m.pressed = ""
+		return nil, true
+	}
+	if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= min(9, len(request.Options)) {
 		first, end := session.OptionsOnScreen(m.config.Theme, m.width, m.height, len(promptbox.StatusRows(m.shownStatus(), m.width)), m.sessionView())
 		if n-1 < first || n-1 >= end {
 			m.option = n - 1
 			return nil, true
 		}
-		return client.Answer(m.number, m.client, request.ID, request.Options[n-1].ID), true
+		return m.choose(request, n-1, key), true
 	}
 	switch msg.String() {
 	case "ctrl+o":
@@ -758,7 +765,7 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.option = min(m.option+1, len(request.Options)-1)
 		return nil, true
 	case "enter":
-		return client.Answer(m.number, m.client, request.ID, request.Options[m.option].ID), true
+		return m.choose(request, m.option, key), true
 	case "esc":
 		for _, option := range request.Options {
 			if option.Kind == "reject_once" || option.Kind == "reject_always" {
@@ -769,6 +776,18 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	return nil, false
+}
+
+// choose answers with the option, or, for one that takes a second press of the same key, says
+// what it does and waits for that press.
+func (m *Model) choose(request *transcript.Request, option int, key string) tea.Cmd {
+	if words, needs := secondPress(request.Options[option]); needs && m.pressed != key {
+		m.pressed, m.pressedFor = key, request.ID
+		m.status = "Press " + key + " again to " + words
+		return nil
+	}
+	m.pressed = ""
+	return client.Answer(m.number, m.client, request.ID, request.Options[option].ID)
 }
 
 // openReader opens the reader on the waiting request, or else the newest tool call.
