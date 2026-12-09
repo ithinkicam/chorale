@@ -95,13 +95,13 @@ func TestTheCountGoesWhenTheSelectionDoes(t *testing.T) {
 }
 
 func TestAnotherMessageTakesTheStatusRowFromTheCount(t *testing.T) {
-	s := startPromptSession(t)
+	s := startDownSession(t, "no.")
 	s.givenSelected("run the tests", 5)
 	s.wantStatusRow("  5 characters selected")
 
 	s.press(enter)
 
-	s.wantStatusRow("  No agent is connected yet. Your prompt is kept.")
+	s.wantStatusRow("  The Chorale service couldn't be started: no. Trying again.")
 	s.wantScreenWithout("characters selected")
 }
 

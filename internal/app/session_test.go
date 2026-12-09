@@ -83,6 +83,24 @@ func startSessionOf(t *testing.T, prepare func(tea.Model) tea.Model, opts termte
 	return &session{t: t, mt: mt, seen: seen}
 }
 
+// startDownSession runs the app against a service that isn't running and can't be started, for
+// the given reason, and waits until the app says so.
+func startDownSession(t *testing.T, reason string) *session {
+	t.Helper()
+	seen := &observed{}
+	svc := termtest.StartService(t, termtest.ServiceOptions{NotListening: true})
+	starter := svc.Starter(t)
+	starter.FailWith(reason)
+	mt := termtest.StartApp(t, svc, termtest.AppOptions{Options: termtest.Options{Width: 60, Height: 20}, Starter: starter, Wrap: func(m tea.Model) tea.Model {
+		return probe{inner: m, seen: seen}
+	}}).ModelTerm
+	mt.WaitForText("couldn't be started")
+	down := &session{t: t, mt: mt, seen: seen}
+	down.press(left) // the first key takes the message away, so a test sees only what Enter brings back
+	down.wantScreenWithout("couldn't be started")
+	return down
+}
+
 func startPromptSession(t *testing.T) *session {
 	t.Helper()
 	return startSession(t, termtest.Options{Width: 60, Height: 20})

@@ -61,6 +61,7 @@ type Model struct {
 	client        *api.Client
 	listMessage   string
 	unreachable   bool
+	downStatus    string
 	startUntil    time.Time
 	session       string
 	folder        string
@@ -197,6 +198,7 @@ func (m Model) failedToConnect(msg client.ConnectedMsg) (tea.Model, tea.Cmd) {
 		m.unreachable = true
 		if msg.Failure == client.NotAnswering {
 			m.status = noAnswer
+			m.downStatus = noAnswer
 		}
 	}
 	return m, client.RetryAfter(m.number, client.RetryInterval)
@@ -224,6 +226,7 @@ func (m Model) couldntStart(reason string) (tea.Model, tea.Cmd) {
 	if !m.unreachable {
 		m.unreachable = true
 		m.status = couldntStart + reason + " Trying again."
+		m.downStatus = m.status
 	}
 	return m, client.RetryAfter(m.number, client.RetryInterval)
 }
@@ -279,7 +282,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case bound:
 		m.prompt.Apply(action)
 		if action.Kind == editor.ActionSend && strings.Trim(m.prompt.Text(), " \n") != "" {
-			m.status = m.send(m.prompt.Text())
+			m.status = m.sendPrompt()
 		}
 	case msg.Text != "":
 		m.prompt.Insert(msg.Text)
@@ -287,6 +290,13 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.prompt.EndGroup()
 	}
 	return m, nil
+}
+
+func (m Model) sendPrompt() string {
+	if m.client == nil {
+		return m.downStatus
+	}
+	return m.send(m.prompt.Text())
 }
 
 func (m Model) interrupt() (tea.Model, tea.Cmd) {

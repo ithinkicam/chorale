@@ -443,7 +443,10 @@ func TestNewLineKeys(t *testing.T) {
 	s.wantText("a\nb\nc\nd")
 }
 
-const noAgentWords = "No agent is connected yet."
+const (
+	noAgentWords = "No agent is connected yet."
+	downWords    = "The Chorale service couldn't be started"
+)
 
 func TestSendingWithNoAgentConnected(t *testing.T) {
 	s := startPromptSession(t)
@@ -484,25 +487,25 @@ func TestEnterOnAnEmptyPrompt(t *testing.T) {
 }
 
 func TestAStatusMessageGoesAtTheNextKey(t *testing.T) {
-	s := startPromptSession(t)
+	s := startDownSession(t, "no.")
 	s.givenAtEnd("run the tests")
 	s.press(named(tea.KeyEnter, 0))
-	s.mt.WaitForText(noAgentWords)
+	s.mt.WaitForText(downWords)
 
 	s.press(left)
 
-	s.wantViewWithout(noAgentWords)
+	s.wantViewWithout(downWords)
 }
 
 func TestAPasteClearsAStatusMessage(t *testing.T) {
-	s := startPromptSession(t)
+	s := startDownSession(t, "no.")
 	s.givenAtEnd("run the tests")
 	s.press(named(tea.KeyEnter, 0))
-	s.mt.WaitForText(noAgentWords)
+	s.mt.WaitForText(downWords)
 
 	s.paste("x")
 
-	s.wantScreenWithout(noAgentWords)
+	s.wantScreenWithout(downWords)
 	s.wantText("run the testsx")
 }
 
