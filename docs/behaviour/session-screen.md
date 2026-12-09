@@ -103,6 +103,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Esc when no option refuses.** When no option refuses, Esc does nothing and the screen says to choose by number.
 - **The cursor on the focused option.** The terminal cursor sits on the focused option, so macOS Zoom follows it.
 
+### One focus marker
+
+- **The label while the box has focus.** While the request has focus, only the request shows a focus marker.
+
 ### The row budget at 60 by 20
 
 - **A long message at 60 columns.** Status messages wrap to 60 columns and are shown whole.
@@ -185,7 +189,6 @@ The chorister and liturgical colours come in a list of their own.
 ### One focus marker
 
 - **Typing while a request waits.** Tab moves to the prompt while a request waits, and only the prompt shows a focus marker.
-- **The label while the box has focus.** While the request has focus, only the request shows a focus marker.
 
 ### After an answer
 

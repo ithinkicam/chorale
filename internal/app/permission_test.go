@@ -391,3 +391,12 @@ func TestACutCommandInThePermissionBox(t *testing.T) {
 		}
 	}
 }
+
+func TestTheLabelWhileTheBoxHasFocus(t *testing.T) {
+	a, _, _ := askingSession(t, askScript)
+
+	a.WaitForText("▶ 1  Yes (allow once)")
+
+	wantNoLine(t, a, "▸ Prompt")
+	wantLines(t, a, "Prompt")
+}
