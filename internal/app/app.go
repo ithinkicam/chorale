@@ -69,6 +69,7 @@ type Model struct {
 	sendQueued    bool
 	unsent        bool
 	escOnce       bool
+	stopOnce      bool
 	queuedText    string
 	replayEnd     int64
 	subscribed    bool
@@ -105,6 +106,7 @@ const (
 	cut           = "Cut."
 	askToCancel   = "Press Esc again to cancel the turn."
 	cancelling    = "Cancelling."
+	askToStop     = "Press Ctrl-X again to stop the session."
 	takenBack     = "Your queued prompt is back in the box."
 	alreadyQueued = "A prompt is already queued. Esc takes it back."
 	noRefusal     = "This request has no option that refuses. Choose one by its number."
@@ -362,6 +364,8 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.pendingQuit = false
 	escAgain := m.escOnce
 	m.escOnce = false
+	stopAgain := m.stopOnce
+	m.stopOnce = false
 	if m.boxFocus && m.oldestRequest() != nil && !m.reading {
 		if cmd, handled := m.boxKey(msg); handled {
 			return m, cmd
@@ -393,6 +397,12 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.boxFocus = true
 	case bound && action.Kind == editor.ActionCopy:
 		return m.copySelection()
+	case msg.String() == "ctrl+x" && m.session != "" && m.transcript != nil && !m.prompt.HasSelection() && m.sessionOpen():
+		if stopAgain {
+			return m, client.Stop(m.number, m.client, m.session)
+		}
+		m.stopOnce = true
+		m.status = askToStop
 	case bound && action.Kind == editor.ActionCut:
 		return m.cutSelection()
 	case bound:
@@ -424,6 +434,11 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		m.status = alreadyQueued
 	}
 	return m, nil
+}
+
+func (m Model) sessionOpen() bool {
+	state := m.transcript.State()
+	return state != service.StateStopped && state != service.StateFailed
 }
 
 func (m Model) turnRunning() bool {

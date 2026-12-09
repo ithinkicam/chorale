@@ -225,3 +225,14 @@ func TestAnotherKeyKeepsTheTurn(t *testing.T) {
 		t.Errorf("the fake agent received %d cancels, want none", len(cancels))
 	}
 }
+
+func TestStoppingWithCtrlXTwice(t *testing.T) {
+	a, svc, id := openSession(t, "", `{"prompts": []}`)
+
+	a.Send(ctrlX)
+	a.WaitForText("Press Ctrl-X again to stop the session.")
+	a.Send(ctrlX)
+
+	svc.WaitForState(t, id, service.StateStopped)
+	a.WaitForText("■ stopped")
+}
