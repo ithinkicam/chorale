@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ithinkicam/chorale/internal/fakeagent"
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -230,5 +231,27 @@ func TestStartingInAnUntrustedFolder(t *testing.T) {
 	label := labelRow(t, lines)
 	if got := strings.TrimSpace(lines[label+1]); got != "hello" {
 		t.Errorf("the prompt reads %q, want \"hello\":\n%s", got, a.Text())
+	}
+}
+
+func TestTheFirstPromptComesBackWhenTheSessionFails(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{LoggedOut: true})
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+	a.WaitForText("No sessions yet.")
+	a.Type("hello")
+	a.WaitForText("hello")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	a.WaitForText("Your prompt wasn't sent. It's back in the box.")
+	if !strings.Contains(a.Lines()[2], "✗ failed") {
+		t.Errorf("the header's state row reads %q, want \"✗ failed\":\n%s", a.Lines()[2], a.Text())
+	}
+	lines := a.Lines()
+	if got := strings.TrimSpace(lines[labelRow(t, lines)+1]); got != "hello" {
+		t.Errorf("the prompt reads %q, want \"hello\":\n%s", got, a.Text())
+	}
+	if rec, err := fakeagent.ReadRecord(svc.Record); err == nil && len(rec.Received("session/prompt")) > 0 {
+		t.Errorf("the fake agent received a prompt, want none")
 	}
 }

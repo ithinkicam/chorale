@@ -58,6 +58,8 @@ type ServiceOptions struct {
 	Script string
 	// Untrusted leaves the project folder out of the folders Claude Code trusts.
 	Untrusted bool
+	// LoggedOut makes the fake claude report that it isn't logged in.
+	LoggedOut bool
 	// NotListening leaves the service ready but not listening, until Launch.
 	NotListening bool
 }
@@ -108,6 +110,9 @@ func StartService(t testing.TB, opts ServiceOptions) *Service {
 	s.Folder = folder
 	s.Claude = filepath.Join(t.TempDir(), "claude-bin")
 	claudePath := installFakeClaude(t, claude, s.Claude)
+	if opts.LoggedOut {
+		writeFile(t, filepath.Join(s.Claude, "auth_status.json"), `{"loggedIn":false}`+"\n")
+	}
 	if opts.Untrusted {
 		trustFolders(t, home)
 	} else {

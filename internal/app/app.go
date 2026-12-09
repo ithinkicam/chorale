@@ -81,6 +81,7 @@ const (
 	askToQuit     = "Press Ctrl-C again to quit."
 	promptCleared = "Prompt cleared. Ctrl-Z brings it back."
 	copied        = "Copied."
+	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
 
 	connecting      = "Connecting to the Chorale service."
@@ -250,6 +251,14 @@ func (m Model) applyEvents(msg client.EventsMsg) (tea.Model, tea.Cmd) {
 		if e.Session == m.session {
 			m.transcript.Apply(e)
 		}
+	}
+	if m.sendFirst && (m.transcript.State() == service.StateFailed || m.transcript.State() == service.StateStopped) {
+		m.sendFirst = false
+		if text, ok := m.transcript.TakeBack(); ok {
+			m.prompt.Insert(text)
+			m.status = promptNotSent
+		}
+		return m, client.Events(m.number, m.client)
 	}
 	if m.sendFirst && m.transcript.State() == service.StateReady {
 		m.sendFirst = false
