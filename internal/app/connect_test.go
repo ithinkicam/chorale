@@ -23,3 +23,19 @@ func TestOnlyAStoppedSession(t *testing.T) {
 		t.Errorf("the screen shows \"No sessions yet.\" as well:\n%s", a.Text())
 	}
 }
+
+func statusLine(a *termtest.App) string {
+	lines := a.Lines()
+	return strings.TrimSpace(lines[len(lines)-2])
+}
+
+func TestNoSessionAtAll(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{})
+
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20})
+
+	a.WaitForText("No sessions yet.")
+	if status := statusLine(a); status != "" {
+		t.Errorf("the status row is %q, want it empty", status)
+	}
+}
