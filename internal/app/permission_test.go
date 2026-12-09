@@ -562,3 +562,54 @@ func TestALongCommandAt60By20(t *testing.T) {
 		}
 	}
 }
+
+func TestThePromptShrinksWhileARequestWaits(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "typed")
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [
+		{"wait_for_file": "`+gate+`"},
+		{"permission": {"tool_call": "c1", "title": "rm notes.txt", "options": [
+			{"id": "yes", "name": "Yes", "kind": "allow_once"},
+			{"id": "no", "name": "No", "kind": "reject_once"}]}},
+		{"pause": "5s"}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("♪ working")
+	typeLines(a, 8)
+	a.WaitForText("line 8")
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a.WaitForText("⚑ Claude asks permission")
+
+	if rows := promptRowCount(a); rows != 2 {
+		t.Errorf("while the request waits the prompt box shows %d text rows, want 2", rows)
+	}
+	other := svc.Dial(t)
+	var waiting struct {
+		Approvals []service.Approval `json:"approvals"`
+	}
+	if err := other.Call(context.Background(), "approvals.list", nil, &waiting); err != nil || len(waiting.Approvals) != 1 {
+		t.Fatalf("approvals.list returned %v and %d requests, want one", err, len(waiting.Approvals))
+	}
+	if err := other.Call(context.Background(), "approvals.answer", map[string]string{"request": waiting.Approvals[0].Request, "option": "yes"}, nil); err != nil {
+		t.Fatalf("the other client's answer returned %v", err)
+	}
+
+	a.WaitFor("the request to have gone and the prompt to be whole", func(screen string) bool {
+		return !strings.Contains(screen, "⚑ Claude asks permission") && strings.Contains(screen, "line 1")
+	})
+	if rows := promptRowCount(a); rows != 8 {
+		t.Errorf("after the request has gone the prompt box shows %d text rows, want 8", rows)
+	}
+}
+
+// promptRowCount counts the rows of the screen that show "line N" text.
+func promptRowCount(a *termtest.App) int {
+	n := 0
+	for _, line := range a.Lines() {
+		if strings.HasPrefix(strings.TrimSpace(line), "line ") {
+			n++
+		}
+	}
+	return n
+}
