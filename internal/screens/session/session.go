@@ -7,6 +7,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ithinkicam/chorale/internal/content"
+	"github.com/ithinkicam/chorale/internal/linediff"
 	"github.com/ithinkicam/chorale/internal/screens"
 	"github.com/ithinkicam/chorale/internal/screens/promptbox"
 	"github.com/ithinkicam/chorale/internal/theme"
@@ -130,8 +132,34 @@ func toolRows(e *transcript.Entry, width int, method ansi.Method) []string {
 		left := len(rows) - (maxTitleRows - 1)
 		rows = append(rows[:maxTitleRows-1], fmt.Sprintf("… %d more lines · Ctrl-O shows all", left))
 	}
-	for i, row := range rows {
-		rows[i] = textIndent + row
+	return append(indented(rows), contentRows(e.Tool, width, method)...)
+}
+
+const contentIndent = "    "
+
+func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []string {
+	var rows []string
+	for _, item := range tool.Content {
+		if item.Type == content.TypeDiff {
+			rows = append(rows, diffRows(item, width, method)...)
+		}
+	}
+	return rows
+}
+
+func diffRows(item content.Item, width int, method ansi.Method) []string {
+	var rows []string
+	old := ""
+	if item.OldText != nil {
+		old = *item.OldText
+	}
+	for _, line := range linediff.Diff(old, item.NewText) {
+		if line.Op == linediff.Same {
+			continue
+		}
+		for _, row := range transcript.Wrap(line.Op.Marker()+line.Text, width-len(contentIndent), method) {
+			rows = append(rows, contentIndent+row)
+		}
 	}
 	return rows
 }

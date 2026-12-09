@@ -331,3 +331,33 @@ func TestSessionScreenAt120By30(t *testing.T) {
 		}
 	}
 }
+
+// below reports whether the row after the first row that holds text holds next, and so on for rest.
+func below(lines []string, text string, rest ...string) bool {
+	for i, line := range lines {
+		if !strings.Contains(line, text) {
+			continue
+		}
+		ok := len(lines) > i+len(rest)
+		for j, want := range rest {
+			ok = ok && i+1+j < len(lines) && strings.TrimSpace(lines[i+1+j]) == want
+		}
+		return ok
+	}
+	return false
+}
+
+func TestAnEditsDiffUnderItsToolCall(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "Edit notes.txt", "kind": "edit", "status": "completed",
+			"content": [{"type": "diff", "path": "/p/notes.txt", "oldText": "a\nb\n", "newText": "a\nc\n"}]}}`))
+
+	svc.Prompt(t, id, "edit it")
+
+	a.WaitForText("+ c")
+	if !below(a.Lines(), "✓ done Edit notes.txt", "- b", "+ c") {
+		t.Errorf("below \"✓ done Edit notes.txt\" the screen doesn't show \"- b\" and then \"+ c\":\n%s", a.Text())
+	}
+	wantNoLine(t, a, "- a")
+	wantNoLine(t, a, "+ a")
+}
