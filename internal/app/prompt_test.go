@@ -430,7 +430,7 @@ func TestKeyLineWithASelection(t *testing.T) {
 	s.wantLastLine("Enter send · Ctrl-C copy")
 }
 
-func TestNewLineKeys(t *testing.T) {
+func TestKeysThatInsertANewLine(t *testing.T) {
 	s := startPromptSession(t)
 
 	s.typeText("a")
