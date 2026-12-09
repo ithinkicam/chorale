@@ -115,6 +115,9 @@ func entryRows(th theme.Theme, e *transcript.Entry, width int, method ansi.Metho
 		if e.Prompt == transcript.Queued {
 			words += " · queued"
 		}
+		if e.Prompt == transcript.NotKnown {
+			words += " · not known if sent"
+		}
 		label = th.User.Bold(true).Render(words)
 	case transcript.ReplyEntry:
 		label = th.Agent.Bold(true).Render("claude")

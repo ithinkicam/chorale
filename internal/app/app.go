@@ -78,6 +78,8 @@ type Model struct {
 	held          []service.Event
 	lastSeq       int64
 	reconnected   bool
+	inFlight      bool
+	unknown       bool
 	pressed       string
 	pressedFor    string
 	startUntil    time.Time
@@ -199,6 +201,11 @@ func (m Model) lost(msg client.LostMsg) (tea.Model, tea.Cmd) {
 	}
 	_ = m.client.Close() // the connection is already gone
 	m.client = nil
+	if m.inFlight && m.transcript.Pending() != nil {
+		m.transcript.MarkNotKnown()
+		m.unknown = true
+	}
+	m.inFlight = false
 	m.number++
 	return m, client.Connect(m.number, m.config.Socket, client.ConnectLimit)
 }
@@ -365,12 +372,12 @@ func (m Model) processEvents(events []service.Event) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if m.sendFirst && m.unsent && m.transcript.State() == service.StateReady {
-		m.sendFirst, m.unsent = false, false
-		return m, client.Prompt(m.number, m.client, m.session, m.firstPrompt)
+		cmd := m.dispatch(m.firstPrompt)
+		return m, cmd
 	}
 	if m.sendQueued && m.unsent && m.transcript.State() == service.StateReady {
-		m.sendQueued, m.unsent = false, false
-		return m, client.Prompt(m.number, m.client, m.session, m.queuedText)
+		cmd := m.dispatch(m.queuedText)
+		return m, cmd
 	}
 	return m, nil
 }
@@ -460,6 +467,11 @@ func (m Model) sendPrompt() (tea.Model, tea.Cmd) {
 		return m.startSession()
 	case m.session != "" && !m.sessionOpen():
 		return m.startSession()
+	case m.session != "" && m.transcript.State() == service.StateReady && m.transcript.QueuePrompt(m.prompt.Text()):
+		text := m.prompt.Text()
+		m.prompt.Clear()
+		cmd := m.dispatch(text)
+		return m, cmd
 	case m.session != "" && m.busy() && m.transcript.QueuePrompt(m.prompt.Text()):
 		m.queuedText = m.prompt.Text()
 		m.prompt.Clear()
@@ -518,7 +530,8 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 		held := m.held
 		m.held = nil
 		model, cmd := m.processEvents(held)
-		return model, tea.Batch(cmd, m.bells(held))
+		settled := model.(Model).settle()
+		return settled, tea.Batch(cmd, m.bells(held))
 	}
 	if msg.Number == m.number && msg.Method == "approvals.answer" && msg.Err != nil {
 		m.status = msg.Err.Error()
@@ -526,6 +539,10 @@ func (m Model) replied(msg client.ReplyMsg) (tea.Model, tea.Cmd) {
 		if errors.As(msg.Err, &refusal) {
 			m.status = refusal.Message
 		}
+		return m, nil
+	}
+	if msg.Number == m.number && msg.Method == "session.prompt" && msg.Err == nil {
+		m.inFlight = false
 		return m, nil
 	}
 	if msg.Number != m.number || msg.Method != "session.start" {
@@ -929,6 +946,25 @@ func (m *Model) choose(request *transcript.Request, option int, key string) tea.
 	}
 	m.pressed = ""
 	return client.Answer(m.number, m.client, request.ID, request.Options[option].ID)
+}
+
+// settle returns a prompt whose outcome was unknown to the box once the catch-up has not shown it.
+func (m Model) settle() Model {
+	if !m.unknown {
+		return m
+	}
+	m.unknown = false
+	if text, ok := m.transcript.TakeBack(); ok {
+		m.prompt.Insert(text)
+		m.status = promptNotSent
+	}
+	return m
+}
+
+// dispatch sends a prompt that was queued, and notes that its answer is awaited.
+func (m *Model) dispatch(text string) tea.Cmd {
+	m.unsent, m.sendFirst, m.sendQueued, m.inFlight = false, false, false, true
+	return client.Prompt(m.number, m.client, m.session, text)
 }
 
 // takeBack puts the queued prompt back in the box, after any text there, and keeps it from being sent.

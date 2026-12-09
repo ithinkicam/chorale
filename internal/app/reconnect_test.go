@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/ithinkicam/chorale/internal/service"
 	"github.com/ithinkicam/chorale/internal/termtest"
 )
@@ -28,4 +30,31 @@ func TestNothingIsShownTwiceAfterADroppedConnection(t *testing.T) {
 	a.WaitFor("the header to say ready", func(screen string) bool {
 		return strings.HasPrefix(strings.SplitN(screen, "\n", 4)[2], "✓ ready")
 	})
+}
+
+func readySessionThroughTheProxy(t *testing.T) (*termtest.App, *termtest.Service) {
+	t.Helper()
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"prompts": [{"steps": [{"reply": "Running them."}]}]}`})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder, Proxy: true})
+	a.WaitForText("✓ ready")
+	return a, svc
+}
+
+func TestLostBeforeTheServiceGotThePrompt(t *testing.T) {
+	a, svc := readySessionThroughTheProxy(t)
+	a.Proxy.DropBefore("session.prompt")
+	a.Type("run the tests")
+	a.WaitForText("run the tests")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	waitForStatus(a, "Your prompt wasn't sent. It's back in the box.")
+	if text := promptText(t, a.ModelTerm); !strings.HasPrefix(text, "run the tests") {
+		t.Errorf("the prompt starts %q, want \"run the tests\"", text)
+	}
+	if prompts := svc.FakeAgentRecord(t).Received("session/prompt"); len(prompts) != 0 {
+		t.Errorf("the fake agent received %d prompts, want none", len(prompts))
+	}
 }
