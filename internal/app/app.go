@@ -69,6 +69,7 @@ type Model struct {
 	sendQueued    bool
 	unsent        bool
 	escOnce       bool
+	cancelling    bool
 	stopOnce      bool
 	queuedText    string
 	replayEnd     int64
@@ -105,7 +106,7 @@ const (
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
 	askToCancel   = "Press Esc again to cancel the turn."
-	cancelling    = "Cancelling."
+	cancellingMsg = "Cancelling."
 	askToStop     = "Press Ctrl-X again to stop the session."
 	takenBack     = "Your queued prompt is back in the box."
 	alreadyQueued = "A prompt is already queued. Esc takes it back."
@@ -323,6 +324,9 @@ func (m Model) processEvents(events []service.Event) (tea.Model, tea.Cmd) {
 	}
 	m.focusRequest()
 	m.keepReaderReadable()
+	if !m.turnRunning() {
+		m.cancelling = false
+	}
 	if m.sendFirst && (m.transcript.State() == service.StateFailed || m.transcript.State() == service.StateStopped) {
 		m.sendFirst, m.unsent = false, false
 		if text, ok := m.transcript.TakeBack(); ok {
@@ -380,7 +384,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.takeBack()
 	case msg.String() == "esc" && m.session != "" && m.turnRunning():
 		if escAgain {
-			m.status = cancelling
+			m.cancelling = true
 			return m, client.Cancel(m.number, m.client, m.session)
 		}
 		m.escOnce = true
@@ -706,6 +710,9 @@ func (m Model) shownStatus() string {
 	status := m.status
 	if m.pendingQuit {
 		status = askToQuit
+	}
+	if status == "" && m.cancelling {
+		status = cancellingMsg
 	}
 	if status == "" {
 		status = selectedCount(m.prompt.SelectedCount())

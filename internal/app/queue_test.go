@@ -300,3 +300,28 @@ func TestKeysWhileWorking(t *testing.T) {
 
 	a.WaitForText("Esc cancel · PgUp scroll")
 }
+
+func TestCancellingStaysUntilTheTurnEnds(t *testing.T) {
+	svc := termtest.StartService(t, termtest.ServiceOptions{Script: `{"prompts": [{"steps": [{"reply": "Working on it."}, {"pause": "30s"}]}]}`})
+	id := svc.StartSession(t)
+	svc.WaitForState(t, id, service.StateReady)
+	a := termtest.StartApp(t, svc, termtest.AppOptions{Options: screen60x20, Folder: svc.Folder, Proxy: true})
+	a.WaitForText("✓ ready")
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("Working on it.")
+	a.Send(escape())
+	a.WaitForText("Press Esc again to cancel the turn.")
+	a.Proxy.Hold()
+	a.Send(escape())
+	waitForStatus(a, "Cancelling.")
+
+	a.Type("a")
+	a.WaitFor("the typed letter", func(string) bool { return strings.HasPrefix(promptText(t, a.ModelTerm), "a") })
+
+	if got := statusRows(a); !strings.Contains(got, "Cancelling.") {
+		t.Errorf("the status rows read %q, want \"Cancelling.\" until the turn ends", got)
+	}
+	a.Proxy.Release()
+	a.WaitForText("Turn ended: cancelled")
+	wantNoLine(t, a, "Cancelling.")
+}
