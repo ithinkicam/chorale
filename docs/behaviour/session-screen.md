@@ -137,6 +137,7 @@ The chorister and liturgical colours come in a list of their own.
 ### The bell
 
 - **Bell for a permission request.** One bell when a permission request arrives.
+- **Bell when a turn ends.** One bell when a turn ends.
 
 ### The prompt box on the session screen
 
@@ -223,7 +224,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The bell
 
-- **Bell when a turn ends.** One bell when a turn ends.
 - **Bell when the session fails.** One bell when the session fails.
 - **No bell for a replayed session.** No bell for events replayed on opening a session.
 

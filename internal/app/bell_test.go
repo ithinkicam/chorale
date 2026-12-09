@@ -27,3 +27,22 @@ func TestBellForAPermissionRequest(t *testing.T) {
 		t.Errorf("Chorale wrote %d bell characters for the request, want 1", rung)
 	}
 }
+
+func TestBellWhenATurnEnds(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "working")
+	a, svc, id := openSession(t, "", `{"prompts": [{"steps": [{"wait_for_file": "`+gate+`"}, {"reply": "Done."}]}]}`)
+	svc.PromptWithoutWaiting(t, id, "go")
+	a.WaitForText("♪ working")
+	before := a.Bells()
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a.WaitForText("Done.")
+
+	a.WaitFor("a bell", func(string) bool { return a.Bells() > before })
+	a.WaitForText("✓ ready")
+	if rung := a.Bells() - before; rung != 1 {
+		t.Errorf("Chorale wrote %d bell characters for the turn's end, want 1", rung)
+	}
+}
