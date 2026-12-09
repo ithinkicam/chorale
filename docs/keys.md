@@ -148,7 +148,7 @@ Left and Right, `left` and `right`, move to the previous and next tool call in t
 
 Enter, `enter`, answers with the focused option while the permission box has focus. Otherwise it sends the prompt.
 
-Page Up, `pgup`, scrolls the transcript back by a page, and Page Down, `pgdown`, scrolls forward. Shift-Page Up, `shift+pgup`, does the same as Page Up. Chorale does not bind Shift-Page Down. When the transcript is scrolled back, the rule above the key line says how many rows are below.
+Page Up, `pgup`, scrolls the transcript back by a page, and Page Down, `pgdown`, scrolls forward. Shift-Page Up, `shift+pgup`, does the same as Page Up, and Shift-Page Down, `shift+pgdown`, the same as Page Down. When the transcript is scrolled back, the rule above the key line says how many rows are below.
 
 Ctrl-O, `ctrl+o`, opens the reader on one tool call, the waiting request when there is one and otherwise the newest tool call. In the reader, Ctrl-O or Esc closes it, and Page Up and Page Down scroll by a page.
 

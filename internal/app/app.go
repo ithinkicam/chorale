@@ -440,7 +440,7 @@ func (m Model) press(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.status = askToCancel
 	case (msg.String() == "pgup" || msg.String() == "shift+pgup") && m.transcript != nil:
 		m.pageUp()
-	case msg.String() == "pgdown" && m.transcript != nil:
+	case (msg.String() == "pgdown" || msg.String() == "shift+pgdown") && m.transcript != nil:
 		m.pageDown()
 	case msg.String() == "ctrl+o" && m.transcript != nil && len(m.toolCalls()) == 0 && m.oldestRequest() == nil:
 		m.status = nothingToRead

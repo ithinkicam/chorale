@@ -74,3 +74,17 @@ func TestPageDownBackToTheEnd(t *testing.T) {
 		return strings.Contains(screen, "row 70") && !strings.Contains(screen, "lines below")
 	})
 }
+
+func TestShiftPageDownScrollsForwardToo(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`{"reply": "`+replyOf(70)+`"}`))
+	svc.Prompt(t, id, "go")
+	a.WaitFor("the end of the reply", func(screen string) bool { return strings.Contains(screen, "row 70") })
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	a.WaitForText("↓ 9 lines below")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyPgDown, Mod: tea.ModShift})
+
+	a.WaitFor("the end of the transcript", func(screen string) bool {
+		return strings.Contains(screen, "row 70") && !strings.Contains(screen, "lines below")
+	})
+}
