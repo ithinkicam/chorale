@@ -389,3 +389,13 @@ func TestACommandsOutputUnderItsToolCall(t *testing.T) {
 	}
 	wantNoLine(t, a, "```")
 }
+
+func TestContentChoraleCantShow(t *testing.T) {
+	a, svc, id := openSession(t, "", toolScript(`
+		{"tool_call": {"id": "c1", "title": "screenshot", "kind": "execute", "status": "completed",
+			"content": [{"type": "content", "content": {"type": "image", "data": "aGk=", "mimeType": "image/png"}}]}}`))
+
+	svc.Prompt(t, id, "look")
+
+	a.WaitForText("(Chorale can't show this image)")
+}

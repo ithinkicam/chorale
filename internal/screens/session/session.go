@@ -150,6 +150,8 @@ func contentRows(tool transcript.ToolCall, width int, method ansi.Method) []stri
 		switch item.Type {
 		case content.TypeDiff:
 			rows = append(rows, diffRows(item, width, method)...)
+		case content.TypeOther:
+			rows = append(rows, contentIndent+"(Chorale can't show this "+item.ContentType+")")
 		case content.TypeText:
 			for _, line := range strings.Split(unfenced(item.Text), "\n") {
 				for _, row := range transcript.Wrap(line, width-len(contentIndent), method) {
