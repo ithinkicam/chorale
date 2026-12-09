@@ -155,6 +155,10 @@ The chorister and liturgical colours come in a list of their own.
 - **Cmd-X with nothing selected doesn't stop.** Cmd-X never stops the session.
 - **A new session after stopping.** After stopping, the next prompt starts a new session in the project folder.
 
+### The key line
+
+- **Keys while working.** While Claude works, the key line names cancel and scroll.
+
 ### The prompt box on the session screen
 
 - **Keys that insert a new line.** Shift-Enter, Option-Enter and Ctrl-J each insert a new line.
@@ -246,7 +250,6 @@ The chorister and liturgical colours come in a list of their own.
 
 ### The key line
 
-- **Keys while working.** While Claude works, the key line names cancel and scroll.
 - **Keys while a request waits.** While a request waits, the key line names the numbers, deny and Tab.
 - **Keys while a prompt is queued.** While a prompt is queued, the key line names take back and scroll.
 - **Keys while ready.** While ready, the key line names scroll, read and stop.

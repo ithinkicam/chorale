@@ -294,3 +294,9 @@ func TestANewSessionAfterStopping(t *testing.T) {
 		t.Errorf("the fake agent received %v, want the prompt \"start again\"", prompts)
 	}
 }
+
+func TestKeysWhileWorking(t *testing.T) {
+	a, _, _ := workingSession(t)
+
+	a.WaitForText("Esc cancel · PgUp scroll")
+}
