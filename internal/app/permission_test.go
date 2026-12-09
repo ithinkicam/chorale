@@ -231,3 +231,38 @@ func TestEscDenies(t *testing.T) {
 		t.Errorf("the fake agent was answered %q, want \"deny\"", option)
 	}
 }
+
+func TestEscWhenNoOptionRefuses(t *testing.T) {
+	a, svc, _ := askingSession(t, `{"prompts": [{"steps": [
+		{"permission": {"tool_call": "c1", "title": "rm notes.txt", "options": [
+			{"id": "approve", "name": "Approve", "kind": "allow_once"},
+			{"id": "always", "name": "Approve always", "kind": "allow_always"}]}}]}]}`)
+	a.WaitForText("▶ 1  Approve (allow once)")
+
+	a.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	a.WaitForText("This request has no option that refuses.")
+
+	if got, want := statusRows(a), "This request has no option that refuses. Choose one by its number."; got != want {
+		t.Errorf("the status rows joined read %q, want %q", got, want)
+	}
+	wantNoAnswer(t, svc)
+}
+
+// statusRows joins the non-blank rows of the prompt box below its label and above its key row with single spaces, which is its status when the prompt is empty.
+func statusRows(a *termtest.App) string {
+	var rows []string
+	inBox := false
+	for _, line := range a.Lines() {
+		text := strings.TrimSpace(line)
+		switch {
+		case strings.HasSuffix(text, "Prompt"):
+			inBox = true
+		case strings.HasPrefix(text, "Enter send"):
+			inBox = false
+		case inBox && text != "":
+			rows = append(rows, text)
+		}
+	}
+	return strings.Join(rows, " ")
+}

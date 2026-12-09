@@ -92,6 +92,7 @@ const (
 	copied        = "Copied."
 	promptNotSent = "Your prompt wasn't sent. It's back in the box."
 	cut           = "Cut."
+	noRefusal     = "This request has no option that refuses. Choose one by its number."
 	nothingToRead = "There's no tool call to read yet."
 
 	connecting      = "Connecting to the Chorale service."
@@ -687,6 +688,8 @@ func (m *Model) boxKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 				return client.Answer(m.number, m.client, request.ID, option.ID), true
 			}
 		}
+		m.status = noRefusal
+		return nil, true
 	}
 	return nil, false
 }
