@@ -188,3 +188,53 @@ test("what can't be sent is held here, and an odd answer is never trusted", () =
   for (const shut of [{ status: "blocked" }, { readOnly: true }, { terminalOnly: true }, { transcript: false }, { draftKey: null }, { canSend: "yes" }])
     assert.equal(seen(shut).canSend, false, JSON.stringify(shut));
 });
+
+const about = { name: "Wren", text: "I’d like to talk about “The kettle”.\n\n" };
+test("a project's start goes in the box once the Mac names the session, and is never sent by itself", () => {
+  const { mail, drafts, calls } = stage();
+  mail.begin(at, about);
+  for (const later of [{ draftKey: null }, { transcript: false }, { readOnly: true }, { terminalOnly: true }]) mail.seen(at, seen(later));
+  assert.equal(drafts.get("one"), "", "not while anything about the conversation is unsure");
+  mail.seen("t8", seen({ draftKey: "two" }));
+  mail.seen(at, seen());
+  assert.deepEqual([drafts.get("one"), drafts.get("two"), mail.state(at).notice], [about.text, "", "The project is in the box. Change it as you like. Nothing goes until you send it."]);
+  mail.write(at, "");
+  mail.seen(at, seen());
+  assert.deepEqual([drafts.get("one"), calls], ["", []], "it is put there once");
+});
+
+test("a project's start never replaces what is there, and never goes to somebody else", () => {
+  const left = /already started a message here, so it was left alone/;
+  const words = stage();
+  words.mail.seen(at, seen());
+  words.mail.write(at, "Mine");
+  words.mail.begin(at, about);
+  words.mail.seen(at, seen());
+  assert.deepEqual([words.drafts.get("one"), left.test(words.mail.state(at).notice)], ["Mine", true]);
+
+  const lost = stage();
+  lost.drafts.setUnsure("one", { id: "x", text: "Perhaps sent" });
+  lost.mail.begin(at, about);
+  lost.mail.seen(at, seen());
+  assert.deepEqual([lost.drafts.get("one"), left.test(lost.mail.state(at).notice)], ["", true]);
+
+  const other = stage();
+  other.mail.begin(at, about);
+  other.mail.seen(at, seen({ name: "Lark" }));
+  assert.deepEqual([other.drafts.get("one"), other.mail.state(at).notice], ["", "This is Lark now, not Wren, so nothing was put in the box."]);
+
+  // A draft from an earlier session stays with it, and both things are said.
+  const moved = stage();
+  moved.mail.seen(at, seen());
+  moved.mail.write(at, "Mine");
+  moved.mail.begin(at, about);
+  moved.mail.seen(at, seen({ draftKey: "two" }));
+  assert.deepEqual([moved.drafts.get("one"), moved.drafts.get("two")], ["Mine", about.text]);
+  assert.match(moved.mail.state(at).notice, /not carried over\. The project is in the box/);
+
+  const gone = stage();
+  gone.mail.begin(at, about);
+  gone.mail.forgetStart(at);
+  gone.mail.seen(at, seen());
+  assert.equal(gone.drafts.get("one"), "", "leaving first takes it along");
+});

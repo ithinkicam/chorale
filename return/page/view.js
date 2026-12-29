@@ -2,6 +2,7 @@ import { questInfo, projectGroups, suggestions } from "./quests.js";
 import { picture } from "./pictures.js";
 import { dayOf, states } from "./shelf.js";
 import { pocket } from "./pocket.js";
+import { isNew, told } from "./told.js";
 
 const make = (tag, text, kind, ...inside) => {
   const el = document.createElement(tag);
@@ -100,22 +101,6 @@ const frame = `<div id="view"></div>
 const unsaved = "This browser won’t save it, so it goes when you reload or close the page.";
 const pockets = new Map();
 const folds = new Map();
-
-/** Whether a project says something else than when this browser last opened it. A private one is known by its mark, so its words are never stored. */
-const lastTold = (id) => "chorale-return-told:" + id;
-function isNew({ id, changed, mark = changed }) {
-  try {
-    const told = localStorage.getItem(lastTold(id));
-    return told !== null && told !== mark;
-  } catch {
-    return false;
-  }
-}
-function told({ id, changed, mark = changed }) {
-  try {
-    localStorage.setItem(lastTold(id), mark);
-  } catch {}
-}
 
 /**
  * The shelf, drawn in `root`. `linkTo` gives a project's address. `name` heads

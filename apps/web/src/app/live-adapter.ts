@@ -10,7 +10,7 @@ export const liveAvailable = base.startsWith("/chorale/");
 
 export type Listed = { address: string; name: string; face: string | null; status: string };
 /** One row of the list that can be answered. */
-export type Singer = Listed & { pronouns: string | null; stopped?: true; remote?: true; queued?: { waiting: number; aside: number } };
+export type Singer = Listed & { pronouns: string | null; stopped?: true; remote?: true; june?: true; queued?: { waiting: number; aside: number } };
 export type Line = { id?: string; by: string; text: string; pictures?: number };
 export type Read = { name: string; status: string; transcript: boolean; face: string | null; turns: Line[] };
 
@@ -69,6 +69,9 @@ function listingFrom(value: unknown): Listing {
   return { agents, unsent: left.filter(({ items }) => items.length) };
 }
 
+/** Everyone who is running, asked for now. */
+export const askSingers = async (signal: AbortSignal) => listingFrom(await get("talk/agents", signal));
+
 /**
  * The list that can be answered, with the few extra facts its rows show. It is asked for again while it is on screen,
  * and once more on coming back to it. Everyone keeps the place they were first seen in, so a row stays put.
@@ -82,7 +85,7 @@ export function useTalkingSingers({ on, watching }: { on: boolean; watching: boo
     queryKey: talkingSingers,
     enabled: (query) => on && (watching || !query.state.data),
     refetchInterval: 5000,
-    queryFn: async ({ signal }) => listingFrom(await get("talk/agents", signal)),
+    queryFn: ({ signal }) => askSingers(signal),
     select: useCallback(({ agents, unsent }: Listing) => {
       for (const { address } of agents) order.current.add(address);
       const here = new Map(agents.map((singer) => [singer.address, singer]));

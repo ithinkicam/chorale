@@ -1,4 +1,4 @@
-export { MessageBody, type MessageBodyProps } from "./message-body";
+export { FileName, MessageBody, type MessageBodyProps } from "./message-body";
 export { codeHighlighter, highlightMarkdownCode } from "./highlighter";
 export { markdownExtensions } from "./extensions";
 export {

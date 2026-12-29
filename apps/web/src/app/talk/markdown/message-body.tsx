@@ -79,6 +79,9 @@ function renderFileSpan(
   );
 }
 
+/** One file named outside a message, such as where some words came from. */
+export const FileName = ({ path, onOpenFile }: { path: string; onOpenFile?: (path: string) => void }) => renderFileSpan(path, path, onOpenFile);
+
 function makeHeading(depth: number) {
   const level = Math.min(depth + 1, 6);
   return function Heading({ children, id }: ComponentPropsWithoutRef<"h1">) {

@@ -47,8 +47,8 @@ export function Sheet({ title, onClose, busy, page, dropped, said, className, ba
       onClose={(event) => event.currentTarget.open || onClose()}
       className={cn("@container arrive fixed m-auto max-h-[92dvh] w-full max-w-[720px] overflow-y-auto border border-accent bg-card text-base text-foreground backdrop:bg-black/60", className)}>
       <div ref={top} data-sheet-top className="sticky top-0 z-10 border-b border-border bg-card px-2 py-2 @min-[16rem]:px-4">
-        <div className="flex min-h-11 items-center gap-2">
-          <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 text-base font-semibold wrap-break-word @min-[16rem]:text-lg">{title}</h2>
+        <div className="flex min-h-11 flex-wrap items-center gap-2">
+          <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 basis-[5em] text-base font-semibold wrap-break-word @min-[16rem]:text-lg">{title}</h2>
           {bar}
         </div>
         <p role="status" className="empty:hidden">{said}</p>

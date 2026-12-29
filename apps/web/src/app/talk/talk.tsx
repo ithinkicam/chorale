@@ -8,6 +8,7 @@ import { countWords } from "../../../../../mobile/queue.js";
 import { createPortal } from "react-dom";
 import { StandButton, StandLedge, standLink, StandProvider } from "../../stand";
 import { faceUrl } from "../face";
+import { Files } from "../reader/files";
 import { Refused, trouble, useSteady } from "../live-adapter";
 import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
 import { useWordsOnly } from "../preferences";
@@ -17,7 +18,6 @@ import { draftsIn } from "./drafts";
 import { mac, readTalkImage } from "./mac";
 import { MessageBody } from "./markdown";
 import { AttachButton, PhotoTray, TranscriptPhotos } from "./photos";
-import { FileReaderDialog } from "./file-reader";
 import { Thread } from "./thread";
 
 const drafts = draftsIn(
@@ -30,7 +30,7 @@ const drafts = draftsIn(
   })(),
 );
 const mail = deliveries(mac, drafts);
-export const { unsent } = mail;
+export const { unsent, begin } = mail;
 
 /** The session shown at this address, once the Mac has named it. */
 export function useConversationAt(address: string | undefined) {
@@ -67,6 +67,7 @@ function useTalk(address: string) {
       removeEventListener("pageshow", back);
     };
   }, []);
+  useEffect(() => () => mail.forgetStart(address), [address]);
   // No scope: a second tap must be refused by delivery.ts, where a scope would line it up to go next.
   const { mutateAsync: act } = useMutation({
     ...unattended,
@@ -283,7 +284,7 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
     <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport} draw={drawMessage}>
     {bar && createPortal(<StandButton className="h-auto min-h-[44px] min-w-[44px] px-[10px]" />, bar)}
     {fileOpen && (
-      <FileReaderDialog agent={address} path={file.path} onClose={() => setFile(null)} />
+      <Files start={{ agent: address, path: file.path }} onClose={() => setFile(null)} />
     )}
     <Thread
       onOpenFile={closed ? undefined : openFile}

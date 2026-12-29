@@ -3,7 +3,7 @@ const fileNamed = /(?<![\w@.:/~-])(?:(?:~|\.{1,2})?\/)?(?:[\p{L}\p{N}_@.+-]+\/)*
 const onlyFile = /^(?!\w+:\/\/)[^\n<>"`*?|]{1,1000}\.(?:md|txt)(?::\d+(?::\d+)?|#[\p{L}\p{N}_-]+)?$/iu;
 
 /** A written path, and the heading it names if it does. A line number is left off. */
-function fileParts(written) {
+export function fileParts(written) {
   const [, path, heading = ""] = /^(.*?)(?:(?::\d+){1,2}|#(.*))?$/s.exec(written.trim());
   return { path, heading };
 }
@@ -18,7 +18,7 @@ function tidyPath(path) {
 const afterHome = (place) => place.replace(/^[a-z][a-z0-9-]*:/, "");
 
 /** The one document among `documents` that a path means, or undefined. `base` is the place it was written in. */
-function documentNamed(documents, path, base) {
+export function documentNamed(documents, path, base) {
   const only = (test) => {
     const found = documents.filter(test);
     return found.length === 1 ? found[0] : undefined;

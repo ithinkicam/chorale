@@ -223,6 +223,20 @@ test("the server hands the route its own singers, and a Lyra or remote one is te
   }
 });
 
+test("the running server gives projects and margins to the page only with sending on, and only with the grant", async (t) => {
+  const temp = await fixture(t);
+  const at = ["projects", "shelf", "margins?id=chorale-green-room"].map((path) => "/chorale/react/api/" + path);
+  const { get } = await serve(t, temp, { ...on(temp), HOME: temp, CHORALE_REACT_SEND: "1" });
+  const [ours, elsewhere, margin] = await Promise.all(at.map((path) => get(path)));
+  assert.deepEqual([ours.status, elsewhere.status, margin.status], [200, 200, 200]);
+  const { projects, sketches } = JSON.parse(ours.body);
+  assert.ok(projects.some(({ id }) => id === "chorale-green-room") && sketches.wall);
+  assert.deepEqual([JSON.parse(elsewhere.body), JSON.parse(margin.body)], [{ projects: [], unread: 0 }, { notes: [] }]);
+  for (const path of at) assert.deepEqual([(await get(path, ungranted)).status, (await get(path, ungranted)).body], [403, ""], path);
+  const off = await serve(t, temp, { ...on(temp), HOME: temp });
+  for (const path of at) assert.equal((await off.get(path)).status, 404, path);
+});
+
 test("the phone's own routes answer as before", async (t) => {
   const temp = await fixture(t);
   const { get } = await serve(t, temp, on(temp));

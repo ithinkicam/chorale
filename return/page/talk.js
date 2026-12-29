@@ -2,16 +2,6 @@
 // start in the message box, and she sends it from there. Nothing is sent, called
 // back or launched here, and the Mac is asked who is running only when she taps.
 
-/** What goes in the message box. The command is left out for an id a shell could misread. */
-function projectWords({ id, title }) {
-  const url = projectLink(id);
-  return [
-    "I’d like to talk about “" + title.replace(/\s+/g, " ").trim() + "”.",
-    "The project: " + url,
-    ...(/^[a-z0-9][\w-]*$/i.test(id) ? ["Notes in its margins: chorale margins " + id] : []),
-  ].join("\n") + "\n\n";
-}
-
 /**
  * Finds the one running singer who has this name now. A project keeps only a
  * name, so any doubt about whose it is opens nobody.

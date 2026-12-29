@@ -19,6 +19,7 @@ import { linkStore } from "../shared/choir/room/records/links/store.js";
 import { linksApi } from "./phone/answers/links/api.js";
 import { linkCollector } from "./phone/answers/links/collect.js";
 import { marginStore } from "../return/margins/store.js";
+import { projectsApi } from "../return/index/api.js";
 import { ownApi } from "../return/own/api.js";
 import { homeApi } from "./phone/answers/home/api.js";
 import { homecoming } from "./phone/answers/home/home.js";
@@ -193,6 +194,7 @@ const lyra = lyraApi({
   reply: async (messages, remembered) => (await import("./phone/lyra/run.js")).lyraReply(messages, remembered),
 });
 const shelf = ownApi({ granted: checkGrant });
+const projects = projectsApi({ granted: checkGrant });
 const margins = marginsApi({ ...identity, granted: checkGrant, store: marginStore() });
 const reader = readerApi({ ...identity, granted: checkGrant, folderOf: api?.folderOf });
 // One reader for both pages, so each program is still asked at most every five minutes.
@@ -200,7 +202,7 @@ const readUsage = usageReader();
 const plans = usageApi({ ...identity, granted: checkGrant, read: readUsage });
 const diagram = diagramApi(identity);
 // Always behind the grant, whether or not the rest of the server is yet.
-const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, push }, usage: readUsage });
+const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, push, projects, shelf, margins, room: api.room, roomReact: api.roomReact }, usage: readUsage });
 const dir = new URL("../artifacts/phone/", import.meta.url);
 const files = {
   "": ["index.html", "text/html; charset=utf-8"],

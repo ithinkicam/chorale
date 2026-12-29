@@ -1,6 +1,6 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { besideMac } from "../app/page/beside-mac";
 import { Reading, Talking } from "../app/live";
-import { liveAvailable } from "../app/live-adapter";
 
 export const Route = createFileRoute("/")({
   // Every name is always given a value, because the router adds back whatever a check leaves out.
@@ -18,10 +18,7 @@ export const Route = createFileRoute("/")({
       profile: (!!agent && search.profile === true) || undefined,
     };
   },
-  // Without a Mac beside it, as while developing, there is only the preview.
-  beforeLoad: () => {
-    if (!liveAvailable) throw redirect({ to: "/preview", replace: true });
-  },
+  beforeLoad: besideMac,
   component: Page,
 });
 

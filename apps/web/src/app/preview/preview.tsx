@@ -1,5 +1,5 @@
 import { getRouteApi, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookmarkIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { themes } from "../../../../../shared/choir/themes.js";
@@ -31,6 +31,8 @@ export function Preview() {
   const count = Object.keys(saved.bookmarks).length;
 
   useEffect(() => wear(theme), [theme]);
+  // The size chosen for the real pages stays with them.
+  useLayoutEffect(() => void document.documentElement.style.removeProperty("font-size"), []);
 
   // Closing, by button, Escape or the browser's Back, returns to whatever opened the view.
   useEffect(() => {

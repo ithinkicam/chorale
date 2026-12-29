@@ -10,7 +10,7 @@
     "note": "docs/green-room.md#what-changed-last",
     "commits": [
       "shared/choir/room",
-      "mobile/room.js"
+      "mobile/room/page.js"
     ]
   },
   "ideas": [

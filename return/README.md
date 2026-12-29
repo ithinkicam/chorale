@@ -59,7 +59,7 @@ A project with no suitable note can use one short Markdown file with the heading
   "root": "checkout",
   "state": "resting",
   "stopped": "docs/green-room.md#where-this-stands",
-  "changed": { "note": "docs/green-room.md#what-changed-last", "commits": ["shared/choir/room", "mobile/room.js"] },
+  "changed": { "note": "docs/green-room.md#what-changed-last", "commits": ["shared/choir/room", "mobile/room/page.js"] },
   "ideas": ["docs/green-room.md#left-for-later"],
   "back": ["docs/green-room.md#an-easy-way-back-in"]
 }

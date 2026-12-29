@@ -1,0 +1,20 @@
+{
+  "feature": "Projects in the React page",
+  "plan": "docs/experiments/react-server.md",
+  "ui": "apps/web/check-projects.js",
+  "behaviours": [
+    {"name": "Chorale’s projects and the ones kept elsewhere share one shelf in their groups, and trouble with one never hides the other", "verify": "screen", "status": "built"},
+    {"name": "Every project, its files and its margin fit at 320 pixels with 30 pixel text", "verify": "screen", "status": "built"},
+    {"name": "Going back returns to the same card and place, and going forward to the place in a project", "verify": "screen", "status": "built"},
+    {"name": "Something new is marked until the project is opened, never on a first visit, and private words are never stored", "verify": "screen", "status": "built"},
+    {"name": "A direct link waits for its project, and one that isn’t there or a strange address opens the shelf", "verify": "screen", "status": "built"},
+    {"name": "Projects that arrive late move nothing that is being typed, read or tapped", "verify": "screen", "status": "built"},
+    {"name": "Being out of reach keeps what was read, and a refusal met while reading, leaving a note or looking for a singer takes every private word away, even from an answer already on its way", "verify": "screen", "status": "built"},
+    {"name": "A thought stays in this browser with its project, and the phone page reads the same one", "verify": "screen", "status": "built"},
+    {"name": "A margin is read only when it is opened, a note is kept once even if she leaves while it is saved, and no old margin is left behind", "verify": "screen", "status": "built"},
+    {"name": "A file opens over the project from the list or from words, leads to others, and Back returns to the same place", "verify": "screen", "status": "built"},
+    {"name": "A file that can’t be read says why, and can be tried again only when that could help", "verify": "screen", "status": "built"},
+    {"name": "Talking about a project puts a start in the box and never sends it, leaves alone whatever is already there, and never takes her away from words she has begun", "verify": "screen", "status": "built"},
+    {"name": "Any doubt about whose name it is opens nobody, and June is only the one the Mac says", "verify": "screen", "status": "built"}
+  ]
+}

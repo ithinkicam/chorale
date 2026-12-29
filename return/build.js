@@ -16,7 +16,7 @@ export const pageFolder = new URL("page/", import.meta.url);
 export const pageModules = [
   "../../shared/choir/cast.js", "../../shared/choir/portraits.js",
   ["../../playroom/drawn/keepsakes.js", "wearing"], ["../../playroom/drawn/figure.js", "figure"],
-  "../projects/guide.js", "quests.js", ["../../playroom/singers.js", "here"], "pictures.js", "shelf.js", "pocket.js", "view.js",
+  "../projects/guide.js", "quests.js", ["../../playroom/singers.js", "here"], "pictures.js", "shelf.js", "pocket.js", "told.js", "view.js",
 ];
 
 /** The page itself, holding no projects. */

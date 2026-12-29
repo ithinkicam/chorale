@@ -3,16 +3,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { liveApis, pushApi } from "../../phone-api.js";
+import { liveApis, pushApi, roomApi, roomReactApi } from "../../phone-api.js";
 import { grantGate } from "../grant.js";
 import { phoneQueue } from "../queue.js";
+import { roomNotes, roomPost, roomReact } from "../room.js";
 import { bookmarksApi } from "./bookmarks.js";
+import { noteIds, writeNote } from "../../../shared/choir/room/store.js";
 import { linksApi } from "./links/api.js";
 import { linkStore } from "../../../shared/choir/room/records/links/store.js";
+import { marginStore } from "../../../return/margins/store.js";
+import { projectsApi } from "../../../return/index/api.js";
+import { ownApi } from "../../../return/own/api.js";
+import { marginsApi } from "./margins.js";
 import { reactRoute } from "./react.js";
 
 const host = "test.example";
@@ -26,6 +32,7 @@ const talk = "/chorale/react/api/talk/agents/mini%2Ft9";
 const list = "/chorale/react/api/talk/queue";
 const marks = "/chorale/react/api/bookmarks";
 const pushPath = "/chorale/react/api/push";
+const roomPath = "/chorale/react/api/room";
 
 async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   const temp = await mkdtemp(join(tmpdir(), "react-send-"));
@@ -74,6 +81,17 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   };
   const bookmarks = bookmarksApi({ host, login: "owner", granted: () => true, store, open: async () => source, isPrivate: async () => !!world.private });
   const links = linksApi({ host, login: "owner", granted: () => true, store: linkStore({ root: join(temp, "records"), closed: async () => false }) });
+  // A made-up room and key. Without these the handlers would open the real ones.
+  const hall = { folder: join(temp, "room"), keyPaths: { keyPath: join(temp, "keys", "cami.key"), pubPath: join(temp, "keys", "cami.pub") } };
+  const guard = { host, login: "owner", granted: grantGate("1", { host, login: "owner" }) };
+  const room = roomApi({ ...guard, notes: roomNotes(hall.folder, hall.keyPaths), post: roomPost(hall) });
+  const roomReaction = roomReactApi({ ...guard, react: roomReact(hall) });
+  const granted = grantGate("1", { host, login: "owner" });
+  const shelves = {
+    projects: projectsApi({ granted, read: async () => world.chorale() }),
+    shelf: ownApi({ granted, read: async () => world.elsewhere() }),
+    margins: marginsApi({ host, login: "owner", granted, store: marginStore(join(temp, "margins")) }),
+  };
   const pushSubs = new Map();
   const push = settings.withPush === false ? null : pushApi({
     host,
@@ -91,7 +109,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push, ...shelves, room, roomReact: roomReaction }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -105,13 +123,13 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
       request({ port: server.address().port, host: "127.0.0.1", path, method, agent: false, headers: JSON.parse(JSON.stringify(headers)) }, (res) => {
         let text = "";
         res.on("data", (chunk) => (text += chunk));
-        res.on("end", () => resolve({ status: res.statusCode, text, json: () => JSON.parse(text) }));
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, text, json: () => JSON.parse(text) }));
       }).on("error", reject).end(body && JSON.stringify(body)),
     );
   const post = (body, path = talk, headers) => ask(path, { method: "POST", body, headers });
   const look = async () => (await ask(talk)).json();
   const message = async (extra) => ({ key: (await look()).key, draftKey: world.draftKey, id: randomUUID(), text: "The lantern one.", ...extra });
-  return { world, ask, post, look, message };
+  return { world, ask, post, look, message, hall };
 }
 
 test("sending is off unless its own switch is on, and reading is unchanged either way", async (t) => {
@@ -460,4 +478,98 @@ test("push alerts go through the sending switch, grant gate, and write guards", 
   assert.equal((await sendOff.post(sub, pushPath)).status, 405);
   const noPush = await stage(t, { CHORALE_REACT_SEND: "1", withPush: false });
   assert.equal((await noPush.ask(pushPath)).status, 404);
+});
+
+test("the Green Room is read, answered and reacted to by the phone's own rules, and only with sending on", async (t) => {
+  const { world, ask, post, hall } = await stage(t);
+  const id = "1766000000001-0123456789ab", session = "session-made-up-one";
+  await writeNote(hall.folder, {
+    v: 1, id, at: 1766000000001, text: "The lantern song is ready.", to: "Cami", project: "songs", links: [],
+    author: { name: "Invented Wren", face: null, app: "codex", session, verified: true },
+  });
+  const first = await ask(roomPath);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers["cache-control"], "no-store");
+  assert.deepEqual(first.json().notes.map(({ id, text, author }) => [id, text, author.name]), [[id, "The lantern song is ready.", "Invented Wren"]]);
+
+  const clientId = randomUUID(), note = { text: "Lovely.", re: id, clientId };
+  const both = await Promise.all([post(note, roomPath), post(note, roomPath)]);
+  assert.deepEqual(both.map(({ status }) => status), [200, 200]);
+  const mine = both[0].json().note;
+  assert.deepEqual([mine.author.cami, mine.answering], [true, { id, name: "Invented Wren" }]);
+  // Both went to the made-up room, under the made-up key.
+  assert.equal((await noteIds(hall.folder)).length, 2);
+  await access(hall.keyPaths.keyPath);
+  assert.equal((await post({ id, mark: "thanks" }, roomPath + "/react")).json().reactions[0].mark, "thanks");
+  const after = await ask(roomPath);
+  assert.deepEqual(after.json().notes.map((n) => [n.text, n.reactions?.map((r) => r.mark)]), [["The lantern song is ready.", ["thanks"]], ["Lovely.", undefined]]);
+  assert.deepEqual((await ask(`${roomPath}?before=${mine.id}`)).json().notes.map((n) => n.id), [id]);
+  // Nothing says which conversation wrote a note, or how hers are signed.
+  for (const { text } of [first, after, ...both]) assert.doesNotMatch(text, /session|"sig"/);
+
+  for (const path of [roomPath, roomPath + "/react"]) {
+    const body = path === roomPath ? { text: "No.", clientId: randomUUID() } : { id, mark: "smile" };
+    for (const bad of [{ "tailscale-app-capabilities": "{}" }, { "tailscale-user-login": "someone" }, { host: "elsewhere.example" }, { "sec-fetch-site": "cross-site" }]) {
+      assert.equal((await ask(path, { headers: { ...own, ...bad } })).status, 403);
+      assert.equal((await post(body, path, { ...write, ...bad })).status, 403);
+    }
+    for (const bad of [{ origin: undefined }, { origin: "https://elsewhere.example" }, { "x-chorale": undefined }, { "content-type": "text/plain" }])
+      assert.equal((await post(body, path, { ...write, ...bad })).status, 403);
+  }
+  assert.deepEqual((await ask(roomPath)).json(), after.json());
+  assert.deepEqual([world.sent, world.typed], [[], []]);
+
+  const off = await stage(t, { CHORALE_REACT_SEND: "0" });
+  for (const path of [roomPath, roomPath + "/react"]) {
+    assert.equal((await off.ask(path)).status, 404);
+    assert.equal((await off.post({ text: "No.", clientId }, path)).status, 405);
+  }
+});
+
+const react = "/chorale/react/api/";
+test("projects, the ones kept elsewhere and their margins go through the phone's own rules, and only where sending is on", async (t) => {
+  // A project nobody knows is looked for in the private selection too, so the check is given an empty one.
+  const before = process.env.CHORALE_SHELF, none = join(tmpdir(), "no-such-shelf-" + randomUUID());
+  process.env.CHORALE_SHELF = none;
+  t.after(() => (before === undefined ? delete process.env.CHORALE_SHELF : (process.env.CHORALE_SHELF = before)));
+  t.mock.method(console, "error", () => {});
+  const { world, ask, post } = await stage(t);
+  world.chorale = () => '{"version":1,"projects":[{"id":"chorale-green-room"}]}';
+  world.elsewhere = () => '{"projects":[{"id":"kettle"}],"unread":1}';
+  assert.deepEqual((await ask(react + "projects")).json().projects, [{ id: "chorale-green-room" }]);
+  assert.deepEqual((await ask(react + "shelf")).json(), { projects: [{ id: "kettle" }], unread: 1 });
+  const note = { id: "chorale-green-room", text: "The invented lantern goes here." };
+  assert.deepEqual((await post(note, react + "margins")).json().notes.map(({ author, text }) => [author, text]), [["Cami", note.text]]);
+  assert.equal((await ask(react + "margins?id=chorale-green-room")).json().notes.length, 1);
+  assert.deepEqual([(await ask(react + "margins?id=nobody-knows")).status, (await ask(react + "margins?id=..%2Fx")).status], [404, 400]);
+  assert.equal((await post({ ...note, author: "Kit" }, react + "margins")).status, 400);
+
+  for (const change of [{ "tailscale-app-capabilities": "{}" }, { "tailscale-user-login": "someone" }, { host: "elsewhere.example" }, { "sec-fetch-site": "cross-site" }]) {
+    for (const path of ["projects", "shelf", "margins?id=chorale-green-room"])
+      assert.deepEqual([(await ask(react + path, { headers: { ...own, ...change } })).status, path], [403, path]);
+    assert.equal((await post(note, react + "margins", { ...write, ...change })).status, 403);
+  }
+  for (const change of [{ origin: "https://elsewhere.example" }, { origin: undefined }, { "x-chorale": undefined }])
+    assert.equal((await post(note, react + "margins", { ...write, ...change })).status, 403);
+  for (const path of ["projects", "shelf"]) assert.equal((await post({}, react + path)).status, 403);
+  assert.equal((await ask(react + "margins?id=chorale-green-room")).json().notes.length, 1, "nothing refused was kept");
+  assert.equal((await ask(react + "projects/x")).status, 404);
+
+  // Trouble with one shelf never hides the other, and a reason stays on the Mac.
+  world.elsewhere = () => { throw Error("SECRET place"); };
+  assert.deepEqual([(await ask(react + "shelf")).status, (await ask(react + "shelf")).text, (await ask(react + "projects")).status], [503, "", 200]);
+  // A note being edited can't be vouched for. The last shelf that could is still true enough to show.
+  world.chorale = () => { throw Error("SECRET place"); };
+  assert.deepEqual((await ask(react + "projects")).json().projects, [{ id: "chorale-green-room" }]);
+
+  const off = await stage(t, {});
+  for (const path of ["projects", "shelf", "margins?id=chorale-green-room"]) assert.equal((await off.ask(react + path)).status, 404);
+  assert.equal((await off.post(note, react + "margins")).status, 405);
+});
+
+test("the list says which singer is June, and says it of nobody else", async (t) => {
+  const { world, ask } = await stage(t);
+  world.agents = [{ address: "t1", name: "June", status: "idle", pinned: true }, { address: "t2", name: "June", status: "idle", pinned: false }];
+  assert.deepEqual((await ask(react + "talk/agents")).json().agents.map(({ address, june }) => [address, june]), [["t1", true], ["t2", undefined]]);
+  assert.equal("june" in (await ask(react + "agents")).json().agents[0], false, "the read-only look has no use for it");
 });

@@ -138,6 +138,8 @@ async function roster(singers, waiting) {
         ...listed(agent),
         pronouns: plain(agent.chosen?.terms?.pronouns),
         ...flags(agent),
+        // Anyone can take June's name. Only the Mac knows which conversation is June's.
+        ...(agent.pinned === true && { june: true }),
         ...(held && { queued: { waiting: held.waiting, aside: held.aside } }),
       };
     }),
@@ -265,6 +267,23 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
     if (sending && talk.links && /^api\/links(?:\/(?:text|picture))?$/.test(path)) {
       req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
       talk.links(req, res);
+      return true;
+    }
+    // The Green Room, by the phone's own handlers. The read-only look has none of it.
+    const room = sending && /^api\/room(\/react)?$/.exec(path);
+    const hall = room && (room[1] ? talk.roomReact : talk.room);
+    if (hall) {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      res.setHeader("Cache-Control", "no-store");
+      hall(req, res);
+      return true;
+    }
+    // Projects, the ones Cami keeps elsewhere, and notes in their margins. A note changes something, so they come with sending.
+    const shelf = sending && /^api\/(projects|shelf|margins)$/.exec(path)?.[1];
+    if (shelf && talk[shelf]) {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      res.setHeader("Cache-Control", "no-store");
+      talk[shelf](req, res);
       return true;
     }
     // The live look. There is no way to write here, whatever the page asks.

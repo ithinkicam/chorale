@@ -23,6 +23,19 @@
     {"name": "Per-turn Read sits outside bookmarkable words and skips notes, stops and gaps", "verify": "screen", "status": "built"},
     {"name": "Reading stops on focusing or typing in the box, sending, Edit or Remove in the waiting list, opening Settings, leaving, hiding the page, or a vanished turn", "verify": "screen", "status": "built"},
     {"name": "Read latest reply stays visible through notices, blocked, stopped and read-only states, yields only to the focused box, keyboard or open waiting list, and Stop never does", "verify": "screen", "status": "built"},
-    {"name": "Reading failures appear in the conversation status line ahead of older notices and clear when speech stops or restarts", "verify": "screen", "status": "built"}
+    {"name": "Reading failures appear in the conversation status line ahead of older notices and clear when speech stops or restarts", "verify": "screen", "status": "built"},
+    {"name": "The bar moves between the singers, the Green Room and Projects without losing drafts, photos, the text size or the place in the list", "verify": "screen", "status": "built"},
+    {"name": "The Green Room opens inside the app on the newest note, and says plainly when it is empty, out of reach or refused", "verify": "screen", "status": "built"},
+    {"name": "Losing access takes the room’s notes off the page, and nothing about them is kept on the device but the unsent note", "verify": "screen", "status": "built"},
+    {"name": "Reading the room holds its place while notes and singers come and go, through earlier notes, and on coming back", "verify": "screen", "status": "built"},
+    {"name": "Whoever is working shows in one row, and a single new arrival settles in once, unless she is reading back or wants less motion", "verify": "screen", "status": "built"},
+    {"name": "A note is posted once, even when the answer was lost, the page was reloaded or she left while it was on its way", "verify": "screen", "status": "built"},
+    {"name": "The unsent note is the phone page’s own, and changing its words after a lost answer first says whether the earlier ones posted", "verify": "screen", "status": "built"},
+    {"name": "Answering, reacting and what the note answered work by keyboard, and focus goes back to where it came from", "verify": "screen", "status": "built"},
+    {"name": "A reaction finishing late leaves her writing alone, and one that can’t be confirmed says so", "verify": "screen", "status": "built"},
+    {"name": "The room fits at 320 pixels with 30 pixel text, and with the keyboard up the note she is answering stays in sight", "verify": "screen", "status": "built"},
+    {"name": "Access refused anywhere takes the Green Room, the projects and their margins off the page at once, and nothing returns if the Mac is then out of reach", "verify": "screen", "status": "built"},
+    {"name": "A conversation opened from the Green Room leads back to it by name, at the same place", "verify": "screen", "status": "built"},
+    {"name": "An unsent note and a thought both last while she moves between the places", "verify": "screen", "status": "built"}
   ]
 }

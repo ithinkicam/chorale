@@ -208,17 +208,59 @@ test("with nobody there, or answering switched off, the page says which", async 
   await off.close();
 });
 
-test("the bar leads to the phone page's own addresses, and settings are one small button", async () => {
-  const { page, row, close } = await open();
-  await row("Wren").waitFor();
-  const bar = page.getByRole("navigation", { name: "Main" });
-  assert.equal(await bar.locator("[aria-current=page]").innerText(), "Singers");
+test("the bar opens each place inside the app, and only the Playroom leaves it", async () => {
+  const { page, row, close } = await open({ size: 26 });
+  await row("Laurel").scrollIntoViewIfNeeded();
+  const was = await top(page), bar = page.getByRole("navigation", { name: "Main" });
+  const loads = [];
+  page.on("request", (request) => request.isNavigationRequest() && loads.push(request.url()));
   assert.deepEqual(await bar.getByRole("link").evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute("href")])),
-    [["Green Room", "/chorale/?view=room"], ["Projects", "/chorale/?view=projects"], ["Playroom", "/chorale/previews/"]]);
-  await page.getByRole("button", { name: "Settings" }).tap();
-  await page.getByRole("region", { name: "Settings" }).waitFor();
-  await bar.getByRole("link", { name: "Projects" }).tap();
-  await page.waitForURL("**/chorale/?view=projects");
+    [["Green Room", "/chorale/react/room"], ["Projects", "/chorale/react/projects"], ["Playroom", "/chorale/previews/"]]);
+  for (const [name, path] of [["Green Room", "room"], ["Projects", "projects"]]) {
+    await bar.getByRole("link", { name }).press("Enter");
+    await page.getByRole("heading", { level: 1, name }).waitFor();
+    assert.deepEqual([new URL(page.url()).pathname, await page.title(), await bar.locator("[aria-current=page]").innerText()], ["/chorale/react/" + path, name + " · Chorale", name]);
+    await page.waitForFunction(() => document.activeElement.tagName === "H1");
+    assert.equal(await page.evaluate(() => document.documentElement.style.fontSize), "26px", "the size of the words stays");
+  }
+  await bar.getByRole("link", { name: "Singers" }).tap();
+  await row("Laurel").waitFor();
+  assert.deepEqual([await top(page), await page.title(), loads], [was, "Chorale", []]);
+  // The browser's own Back goes through them in turn.
+  await page.goBack();
+  await page.getByRole("heading", { level: 1, name: "Projects" }).waitFor();
+  await close();
+});
+
+for (const [width, size] of [[320, 20], [320, 30], [390, 20], [390, 30]])
+  test(`the frame around another place fits at ${width} wide, ${size} px, with its settings open`, async () => {
+    const { page, row, close } = await open({ width, size, height: 640 });
+    await row("Wren").waitFor();
+    for (const name of ["Green Room", "Projects"]) {
+      await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).tap();
+      await page.getByRole("heading", { level: 1, name }).waitFor();
+      await page.getByRole("button", { name: "Settings" }).tap();
+      await page.getByRole("region", { name: "Settings" }).waitFor();
+      const facts = await page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("header *, nav *, main *")].some((el) => el.getBoundingClientRect().right > innerWidth + 1),
+        small: [...document.querySelectorAll("a, button")].filter((el) => el.getBoundingClientRect().width < 44 || el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+        bar: document.querySelector("nav").getBoundingClientRect().bottom <= innerHeight + 1,
+        under: document.querySelector("main").scrollHeight > document.querySelector("main").clientHeight + 1,
+      }));
+      assert.deepEqual(facts, { wide: false, small: [], bar: true, under: false }, "nothing runs under the bar");
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map(({ id, nodes }) => [id, nodes[0].html]), []);
+      await page.screenshot({ path: `${shots}${name.split(" ")[0]}-${width}-${size}.png` });
+      await page.getByRole("button", { name: "Settings" }).tap();
+    }
+    await close();
+  });
+
+test("a place opened by its address names itself, and leaves the keyboard where the browser put it", async () => {
+  const { page, focused, close } = await open();
+  await page.goto(`${origin}/chorale/react/projects`);
+  await page.getByRole("heading", { level: 1, name: "Projects" }).waitFor();
+  assert.deepEqual([await page.title(), await focused()], ["Projects · Chorale", "BODY"]);
   await close();
 });
 
@@ -231,10 +273,12 @@ test("a photo not yet sent survives moving about, and the bar asks before losing
   await page.locator("input[type=file]").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: photo });
   await page.getByRole("button", { name: /remove image/i }).waitFor();
   await back.tap();
-  const room = page.getByRole("link", { name: "Green Room" });
-  await room.press("Enter");
+  // Other places in the app leave it alone.
+  for (const name of ["Projects", "Green Room", "Singers"]) await page.getByRole("link", { name, exact: true }).tap();
+  const out = page.getByRole("link", { name: "Playroom" });
+  await out.press("Enter");
   const asks = page.getByRole("dialog", { name: "Leave the photo behind?" });
-  await asks.getByText("Opening the Green Room clears the photo you haven’t sent. Your words are kept.").waitFor();
+  await asks.getByText("Opening the Playroom clears the photo you haven’t sent. Your words are kept.").waitFor();
   const { violations } = await new AxeBuilder({ page }).analyze();
   assert.deepEqual(violations.map(({ id }) => id), []);
   await page.screenshot({ path: `${shots}leaving-390.png` });
@@ -245,9 +289,9 @@ test("a photo not yet sent survives moving about, and the bar asks before losing
   await page.getByText("The invented song of Wren.").waitFor();
   assert.equal(await waiting(), 1);
   await back.tap();
-  await room.tap();
-  await asks.getByRole("button", { name: "Clear it and open the Green Room" }).tap();
-  await page.waitForURL("**/chorale/?view=room");
+  await out.tap();
+  await asks.getByRole("button", { name: "Clear it and open the Playroom" }).tap();
+  await page.waitForURL("**/chorale/previews/");
   await close();
 });
 

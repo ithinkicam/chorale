@@ -7,6 +7,11 @@ const beside = (path: string) => new URL("api/" + path, new URL(import.meta.env.
 const at = (path: string) => beside("talk/" + path);
 const singer = (address: string) => at("agents/" + encodeURIComponent(address));
 
+/** One look at something else that comes with sending, and one change to it. */
+export const readBeside = (path: string, query: Record<string, string>, signal: AbortSignal) =>
+  read(Object.assign(beside(path), { search: new URLSearchParams(query).toString() }), signal, 20000);
+export const changeBeside = async (path: string, change: object) => (await post(beside(path), change, 15000)).json();
+
 /** One look at something under the sending page's own addresses. */
 export const readTalk = (path: string, signal: AbortSignal, wait?: number) => read(at(path), signal, wait);
 async function read(url: URL, signal: AbortSignal, wait = 10000) {
@@ -53,7 +58,11 @@ async function readPicture(url: URL, signal: AbortSignal): Promise<string> {
 }
 
 /** Links to find again, and one of the notes or pictures among them. */
-const links = (part: string, query: Record<string, string>) => Object.assign(beside("links" + part), { search: new URLSearchParams(query).toString() });
-export const readLinks = (part: "" | "/text", query: Record<string, string>, signal: AbortSignal) => read(links(part, query), signal, 20000);
-export const readLinkPicture = (id: string, signal: AbortSignal) => readPicture(links("/picture", { id }), signal);
+export const readLinks = (part: "" | "/text", query: Record<string, string>, signal: AbortSignal) => readBeside("links" + part, query, signal);
+export const readLinkPicture = (id: string, signal: AbortSignal) => readPicture(Object.assign(beside("links/picture"), { search: new URLSearchParams({ id }).toString() }), signal);
 export const changeLinks = async (change: object) => void (await post(beside("links"), change, 15000));
+
+/** The Green Room: one page of notes, ending before the given one, and what Cami adds to it. */
+export const readRoom = (before: string | undefined, signal: AbortSignal) =>
+  read(Object.assign(beside("room"), { search: before ? new URLSearchParams({ before }).toString() : "" }), signal);
+export const changeRoom = async (part: "" | "/react", change: object) => (await post(beside("room" + part), change, 15000)).json();

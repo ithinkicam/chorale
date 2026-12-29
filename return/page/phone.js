@@ -20,7 +20,6 @@ async function askOwn() {
     else holdOwn(projects.own, projects.unreadOwn, "Your other projects can’t be read right now." + (projects.own.length ? " What’s here may be out of date." : ""));
   }
 }
-const projectLink = (id) => "?view=projects" + (id ? "&project=" + encodeURIComponent(id) : "");
 
 /** `returning` is a step back or forward, which goes to where the page was left. */
 function projectsView(id, returning) {

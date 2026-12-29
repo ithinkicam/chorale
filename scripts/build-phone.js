@@ -103,7 +103,7 @@ const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" +
     "\n" +
     (await src("aloud.js")) +
     "\n" +
-    (await src("reader/paths.js")) +
+    (await src("reader/paths.js")).replace(/^export /gm, "") +
     "\n" +
     (await src("reader/pictures.js")) +
     "\n" +
@@ -117,7 +117,8 @@ const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" +
     "const { reactionDefs, reactionInks, camiMarks } = (() => {\n" +
     (await src("../shared/choir/room/reaction-marks.js")).replace(/^export /gm, "") +
     "\nreturn { reactionDefs, reactionInks, camiMarks };\n})();\n" +
-    (await src("room.js")) +
+    (await src("room/note.js")).replace(/^import .*\n/gm, "").replace(/^export /gm, "") +
+    (await src("room/page.js")) +
     "\n" +
     (await src("cami.js")) +
     "\n" +
@@ -125,6 +126,7 @@ const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" +
     (await joined(pageFolder, pageModules)) +
     "\nreturn { readShelf, shelfView, dayOf };\n})();\n" +
     "const sketchTitles = "+JSON.stringify(Object.fromEntries(groups.flatMap(g=>g.items.map(i=>[i.name,i.title]))))+";\n" +
+    (await src("../return/page/start.js")).replace(/^export /gm, "") +
     (await src("../return/page/talk.js")) + "\n" +
     (await src("../return/page/margin.js")) + "\n" +
     (await src("../return/page/phone.js")) +

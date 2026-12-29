@@ -19,7 +19,7 @@ function doing(singer: Singer): { word: string; calls: keyof typeof looks } {
 
 const looks = { you: "font-semibold text-(--c-waiting)", busy: "text-foreground", quiet: "text-muted-foreground" };
 
-function Portrait({ name, face }: Pick<Singer, "name" | "face">) {
+export function Portrait({ name, face }: Pick<Singer, "name" | "face">) {
   const src = faceUrl(face);
   // At its own 48 pixels, each pixel of the drawing stays square.
   if (src) return <img alt="" className="pixel" src={src} width={48} height={48} />;
@@ -66,14 +66,14 @@ export function Roster({ singers, error, place, children }: { singers?: Singer[]
     el.scrollTop = place.top;
     if (place.from) el.querySelector<HTMLElement>(`[data-from="${CSS.escape(place.from)}"]`)?.focus({ preventScroll: true });
     place.from = null;
+    // Anything pressed may lead away, the bar included, and a scroll just before may not have been heard yet.
+    const keep = () => void (place.top = el.scrollTop);
+    document.addEventListener("click", keep, true);
+    return () => document.removeEventListener("click", keep, true);
   }, [shown, place]);
   return (
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto" onScroll={(event) => (place.top = event.currentTarget.scrollTop)}
-      onClickCapture={(event) => {
-        place.from = (event.target as Element).closest<HTMLElement>("[data-from]")?.dataset.from ?? null;
-        // A scroll just before the press may not have been heard yet.
-        place.top = event.currentTarget.scrollTop;
-      }}>
+      onClickCapture={(event) => (place.from = (event.target as Element).closest<HTMLElement>("[data-from]")?.dataset.from ?? null)}>
       <p role="alert" className="px-3 py-2 empty:hidden">{error && said(error) + (singers ? " This list may be out of date." : "")}</p>
       {off(error) && <Link to="/" search={{ live: true }} className="mx-3 inline-flex min-h-[44px] items-center text-accent underline">Read only</Link>}
       {!singers && !error && <p className="p-3">Asking the Mac…</p>}

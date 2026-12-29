@@ -34,6 +34,9 @@ export type State = { session: string | null; busy: boolean; queueing: boolean; 
  */
 export const unattended = { networkMode: "always", retry: false } as const;
 
+/** Words to begin a message with, and the singer they are for. */
+export type Start = { name: string; text: string };
+
 const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0 };
 export const statusOf = (error: unknown) => (error as { status?: number } | null)?.status ?? 0;
 
@@ -87,6 +90,7 @@ export function deliveries(
   const states = new Map<string, State>();
   const held = new Map<string, { at: number; items: Map<string, unknown> }>();
   const unsurePhotos = new Map<string, { id: string; text: string; images: string[] }>();
+  let start: ({ address: string } & Start) | null = null;
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
   const state = (address: string) => states.get(address) ?? quiet;
@@ -100,6 +104,23 @@ export function deliveries(
   function change(address: string, next: Partial<State>) {
     states.set(address, { ...state(address), ...next });
     tell();
+  }
+
+  /** Puts a start in the box, for a session the Mac has just named. Nothing she wrote is replaced, and nothing goes by itself. */
+  function placeStart(address: string, talk: Talk, session: string) {
+    const { busy, notice } = state(address);
+    if (start?.address !== address || busy || talk.terminalOnly || talk.readOnly || !talk.transcript) return;
+    const { name, text } = start;
+    start = null;
+    const { images, loading } = photos.get(session);
+    const say = (words: string) => change(address, { notice: (notice.endsWith("not carried over.") ? notice + " " : "") + words });
+    if (talk.name !== name) say(`This is ${talk.name} now, not ${name}, so nothing was put in the box.`);
+    else if (drafts.get(session) !== text && (drafts.get(session) || drafts.unsure(session) || images.length || loading))
+      say("You’d already started a message here, so it was left alone. You can copy the project’s words from its page.");
+    else {
+      drafts.set(session, text);
+      say("The project is in the box. Change it as you like. Nothing goes until you send it.");
+    }
   }
 
   /** A fresh look at the conversation. Only a session the Mac has just named may take over the box. */
@@ -117,6 +138,7 @@ export function deliveries(
     // No key means the session isn't known for now, so the last real one stays.
     if (!now) return;
     drafts.remember(now, address);
+    placeStart(address, talk, now);
     const waits = held.get(address) ?? { at: 0, items: new Map() };
     held.set(address, waits);
     const { arrived, landed } = handedOver(waits, talk.queue, talk.turns);
@@ -242,6 +264,10 @@ export function deliveries(
   return {
     state,
     unsent,
+    /** Keeps a start for the next look at this singer. */
+    begin: (address: string, words: Start) => void (start = { address, ...words }),
+    /** She left before it could be put in the box. */
+    forgetStart: (address: string) => void (start?.address === address && (start = null)),
     photos: photosAt,
     seen,
     write,

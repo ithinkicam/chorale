@@ -61,3 +61,12 @@ mark {
     scroll-behavior: auto !important;
   }
 }
+@keyframes settle-in {
+  0%, 100% { transform: none; }
+  36% { transform: translateY(-3px) rotate(-5deg); }
+  73% { transform: rotate(2deg); }
+}
+.settle-in {
+  animation: settle-in 460ms ease-in-out;
+  transform-origin: center bottom;
+}
