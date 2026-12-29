@@ -788,6 +788,8 @@ test("read aloud stops on focus, typing, sending, Edit, Remove, unmount, vanishe
     await page.evaluate(() => { window.__speech.events.length = 0; });
     await page.getByRole("button", { name: "Read latest reply" }).tap();
     await page.getByRole("button", { name: "Stop reading" }).waitFor();
+    // Wait past speech.ts's CANCEL_BREATH_MS delay so a recent stop/remove does not leave events empty.
+    await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
   };
   const stopped = () => page.getByRole("button", { name: "Stop reading" }).waitFor({ state: "detached" });
 
@@ -858,7 +860,6 @@ test("read aloud stops on focus, typing, sending, Edit, Remove, unmount, vanishe
   await page.getByText(/out of .* usage/i).waitFor();
   assert.equal(await page.getByRole("button", { name: "Read", exact: true }).count(), 1);
   await startLatest();
-  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
   assert.equal((await page.evaluate(() => window.__speech.events.find((e) => e.kind === "speak"))).text, "The invented lantern song.");
   await page.getByRole("button", { name: "Stop reading" }).tap();
 
@@ -942,6 +943,8 @@ test("read aloud latest button recovers when the focused box closes and settles 
     set({ status: "working" });
     await run.box.fill("Queued one");
     await run.queue.tap();
+    // Wait for queueing to clear the draft before measuring summary, so clearing a wrapped line does not shift it mid-press.
+    await run.says("Queued.");
     await run.page.getByText("1 message waiting").waitFor();
     await run.box.focus();
     await run.page.getByRole("button", { name: "Read latest reply" }).waitFor({ state: "detached" });
@@ -954,6 +957,8 @@ test("read aloud latest button recovers when the focused box closes and settles 
     assert.equal(now.y, at.y, `summary shifted ${now.y - at.y}px at big=${big}`);
     await run.page.mouse.up();
     await run.page.waitForFunction(() => document.querySelector("details")?.open === true);
+    await run.page.getByRole("button", { name: "Remove: Queued one" }).tap();
+    await run.says("Removed.");
     await run.close();
   }
 });
