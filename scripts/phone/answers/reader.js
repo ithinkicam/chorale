@@ -8,7 +8,7 @@ const reader = fileURLToPath(new URL("../../../return/reader/read.js", import.me
 const asked = /^(?:\/chorale)?\/api\/reader\?id=([^&#]*)(?:&document=([a-f0-9]{16}))?$/;
 const meant = /^(?:\/chorale)?\/api\/reader\?(agent=[^#]*)$/;
 
-const readApart = async (args) =>
+export const readApart = async (args) =>
   (await promisify(execFile)(process.execPath, [reader, ...args], { timeout: 15000, maxBuffer: 8000000 })).stdout;
 
 /** What a request asks for: a project, one of its notes, or the note a path written in a conversation means. */

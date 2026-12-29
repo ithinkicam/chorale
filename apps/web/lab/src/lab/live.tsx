@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getRouteApi, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
+import { getRouteApi, Link, useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, LinkIcon, SettingsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { faceUrl } from "./face";
 import { useVisibleHeight, wear } from "./lab";
 import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { TextSizeControls, useTextSizePreference, useWordsOnly } from "./preferences";
+import { Links } from "./talk/links";
 import { AloudSettings, useReadAloud, type ReadAloudState } from "./talk/aloud";
 import { AlertSettings } from "./talk/quiet";
 import { Profile } from "./talk/profile";
@@ -125,17 +126,22 @@ export function Reading({ onLeave }: { onLeave: () => void }) {
   );
 }
 
+/** Lyra's words are never read for links, nor anyone's on another computer. */
+const linksFrom = ({ name, app, remote }: { name: string; app: string; remote?: true }) =>
+  !remote && app !== "lyra" && <Link to="/" search={{ talk: true, links: name }} className="flex min-h-[44px] items-center text-accent underline">Links from {name}</Link>;
+
 /**
  * Chorale: everyone who is singing, and one conversation or profile at a time. Which one is in the address, so the
  * browser's Back closes it. It uses only the addresses that can send, which the read-only look never does.
  */
 export function Talking() {
-  const { agent, profile } = route.useSearch();
+  const { agent, profile, links } = route.useSearch();
+  const finding = links !== undefined, away = !!agent || finding;
   const navigate = route.useNavigate(), router = useRouter();
   // Where an open conversation puts its stand button.
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const { settings, setSettings, text, keyboard, frame } = useFrame();
-  const { singers, unsent, error } = useTalkingSingers({ on: true, watching: !agent });
+  const { singers, unsent, error } = useTalkingSingers({ on: true, watching: !away });
   // The list isn't asked for while a conversation is open, so the conversation's own word for who is there comes first.
   const nameThere = useNameAt(profile ? undefined : agent);
   const name = nameThere ?? singers?.find(({ address }) => address === agent)?.name ?? "Conversation";
@@ -146,7 +152,7 @@ export function Talking() {
   }, []);
   const place = useRef<Place>({ top: 0, from: null });
   const heading = useRef<HTMLHeadingElement>(null);
-  const view = agent && (profile ? "profile " : "talk ") + agent, was = useRef(view);
+  const view = finding ? "links" : agent && (profile ? "profile " : "talk ") + agent, was = useRef(view);
   // What was pressed has gone, so the keyboard starts from the top of what took its place. Coming back, the list has
   // already given focus to the row that was left, if it is still there. A conversation takes focus itself once it's read.
   useEffect(() => {
@@ -169,23 +175,25 @@ export function Talking() {
     <div {...frame}>
       {/* With the keyboard up, the words and the box need the room. */}
       <header className={`${small ? "hidden" : "flex"} shrink-0 items-center gap-[8px] border-b border-border px-[8px] py-[4px]`}>
-        {agent && <Button variant="ghost" className={iconButton} onClick={back}><ChevronLeftIcon className="size-[22px]" /><span className="sr-only">All singers</span></Button>}
+        {away && <Button variant="ghost" className={iconButton} onClick={back}><ChevronLeftIcon className="size-[22px]" /><span className="sr-only">All singers</span></Button>}
         {/* The profile has the singer's name for its own heading. Anywhere else the name gives way first where there's no room. */}
         {profile ? <span className="flex-1" /> : (
-          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${agent ? "@max-[14rem]:sr-only" : "pl-[4px]"}`}>
-            {agent ? name : "Chorale"}
+          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${away ? "@max-[14rem]:sr-only" : "pl-[4px]"}`}>
+            {agent ? name : finding ? "Links" : "Chorale"}
           </h1>
         )}
         {talking && <span ref={setBar} className="contents" />}
+        {!away && <Button variant="ghost" className={iconButton} onClick={() => void navigate({ search: { talk: true, links: "" } })}><LinkIcon className="size-[22px]" /><span className="sr-only">Links</span></Button>}
         <SettingsButton quiet settings={settings} setSettings={setSettings} />
       </header>
       {settings && !small && <Settings text={text} open={settings} conversation={talking ? agent : undefined} aloud={aloud} alerts />}
       <main className="flex min-h-0 flex-1 flex-col">
-        {!agent ? <Roster singers={singers} error={error} place={place.current}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
-          : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading} /></div>
+        {finding ? <Links from={links} heading={heading} />
+          : !agent ? <Roster singers={singers} error={error} place={place.current}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
+          : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading}>{linksFrom}</Profile></div>
           : <Talk key={agent} address={agent} bar={bar} keyboard={keyboard} aloud={aloud} />}
       </main>
-      {!agent && <Places />}
+      {!away && <Places />}
     </div>
   );
 }

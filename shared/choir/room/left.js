@@ -2,8 +2,8 @@
 // conversation. docs/architecture/coming-back.md says who may see it.
 import { createHash, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
-import { chmod, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { chmod, lstat, mkdir, readFile, readlink, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { longest, mostBytes, savedNote } from "./left-note.js";
 import { wording } from "../terms.js";
@@ -36,6 +36,8 @@ const exists = (path) =>
 
 /** Whether its singer has said that nothing here may be kept. */
 export const markedPrivate = (env, session) => exists(markAt(env, session));
+/** The same, for a record that knows its conversation only by the hash of its session. */
+export const hashMarkedPrivate = (env, hash) => exists(join(folderOf(env), hash + ".private"));
 
 async function privateFolder(env) {
   const folder = folderOf(env);
@@ -84,10 +86,23 @@ async function terminal(env) {
   }
 }
 
-export async function inPrivateFolder(cwd) {
-  const real = await realpath(cwd).catch(() => cwd);
-  return [cwd, real].some((path) => path.split(sep).some((name) => sensitive.test(name)));
+/** Whether a path, as written, goes through such a folder. */
+export const namesPrivateFolder = (path) => path.split(sep).some((name) => sensitive.test(name));
+
+/** Where a path leads, as far as anything there exists. Throws when that can't be told. */
+async function leadsTo(path, links = 0) {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if ((error.code !== "ENOENT" && error.code !== "ENOTDIR") || links > 40) throw error;
+  }
+  if (dirname(path) === path) return path;
+  const folder = await leadsTo(dirname(path), links), here = join(folder, basename(path));
+  const link = await readlink(here).catch(() => null);
+  return link === null ? here : leadsTo(resolve(folder, link), links + 1);
 }
+/** Whether a folder or file is in such a folder, or leads to one. */
+export const inPrivateFolder = async (path) => namesPrivateFolder(path) || namesPrivateFolder(await leadsTo(path));
 
 class Refusal extends Error {}
 const refuse = (message) => {

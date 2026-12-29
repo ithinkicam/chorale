@@ -14,14 +14,17 @@ import { lyraHistory } from "./phone/lyra/history.js";
 import { lyraMemory } from "./phone/lyra/memory.js";
 import { rememberApi } from "./phone/lyra/remember.js";
 import { bookmarkStore } from "../shared/choir/room/bookmarks/store.js";
-import { inPrivateFolder, markedPrivate } from "../shared/choir/room/left.js";
+import { hashMarkedPrivate, inPrivateFolder, markedPrivate } from "../shared/choir/room/left.js";
+import { linkStore } from "../shared/choir/room/records/links/store.js";
+import { linksApi } from "./phone/answers/links/api.js";
+import { linkCollector } from "./phone/answers/links/collect.js";
 import { marginStore } from "../return/margins/store.js";
 import { ownApi } from "../return/own/api.js";
 import { homeApi } from "./phone/answers/home/api.js";
 import { homecoming } from "./phone/answers/home/home.js";
 import { bookmarksApi } from "./phone/answers/bookmarks.js";
 import { marginsApi } from "./phone/answers/margins.js";
-import { readerApi } from "./phone/answers/reader.js";
+import { readApart, readerApi } from "./phone/answers/reader.js";
 import { usageApi } from "./phone/answers/usage.js";
 import { usageReader } from "../shared/choir/room/usage/reader.js";
 import { showings } from "./phone/alerts/showing.js";
@@ -41,7 +44,7 @@ async function live(config) {
   const { followJune } = await import("./phone/june.js");
   const { savedSingers } = await import("./phone/seats.js");
   const { coreWith, phoneQueue, queueFolder } = await import("./phone/queue.js");
-  const { withPhotos } = await import("./phone-images.js");
+  const { pictureAt, withPhotos } = await import("./phone-images.js");
   const {
     host,
     login,
@@ -83,7 +86,16 @@ async function live(config) {
   );
   const home = homecoming({ run, singers: savedSingers, queue, june: pin.session, callBack: agents.callBack });
   const granted = grantGate("1", { host, login });
+  const open = (address) => (address ? directory.open(address) : june.source.current());
+  async function isPrivate(session, folders) {
+    if (await markedPrivate(process.env, session)) return true;
+    return (await Promise.all(folders.map(inPrivateFolder))).includes(true);
+  }
+  const links = linkStore({ closed: async (hash, path) => (await hashMarkedPrivate(process.env, hash)) || inPrivateFolder(path) });
+  const collect = linkCollector({ resting: directory.resting, open, store: links, isPrivate, ours: [host] });
+  setInterval(() => collect().catch(() => console.error("Links couldn’t be collected.")), 30000);
   return {
+    links: linksApi({ host, login, granted, store: links, read: readApart, draw: (path, signal) => pictureAt(path, run, "large", signal), isPrivate: inPrivateFolder }),
     ...liveApis({ host, login, granted, source: june.source, directory, queue, screens }),
     directory,
     bookmarks: bookmarksApi({
@@ -91,11 +103,8 @@ async function live(config) {
       login,
       granted,
       store: bookmarkStore(),
-      open: (address) => (address ? directory.open(address) : june.source.current()),
-      async isPrivate(session, folders) {
-        if (await markedPrivate(process.env, session)) return true;
-        return (await Promise.all(folders.map(inPrivateFolder))).includes(true);
-      },
+      open,
+      isPrivate,
     }),
     // Only for a singer the phone lists, and as the terminal itself says.
     async folderOf(address) {
@@ -191,7 +200,7 @@ const readUsage = usageReader();
 const plans = usageApi({ ...identity, granted: checkGrant, read: readUsage });
 const diagram = diagramApi(identity);
 // Always behind the grant, whether or not the rest of the server is yet.
-const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, push }, usage: readUsage });
+const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, push }, usage: readUsage });
 const dir = new URL("../artifacts/phone/", import.meta.url);
 const files = {
   "": ["index.html", "text/html; charset=utf-8"],

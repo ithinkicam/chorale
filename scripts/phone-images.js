@@ -157,6 +157,8 @@ export async function picture(items, id, run, size = "large", signal) {
   const path = items.flatMap(pathsOf).find((each) => imageId(each) === id);
   return path ? inTurn(() => drawn(path, run, size), signal) : null;
 }
+/** The picture at a path that has no links in it, under the same rules. The caller says who may see it. */
+export const pictureAt = (path, run, size = "large", signal) => inTurn(() => drawn(path, run, size), signal);
 async function drawn(path, run, size) {
   const bytes = await contents(path);
   if (!bytes) return null;

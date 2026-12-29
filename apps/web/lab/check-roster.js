@@ -121,7 +121,7 @@ test("each row says who and what, without terminal IDs, done badges, a demo or o
   assert.deepEqual(await page.locator("li [data-slot=doing]").allInnerTexts(), ["Idle", "Working", "Waiting", "Out of usage", "Idle", "Idle", "Stopped", ...Array(7).fill("Idle")]);
   assert.match(await row("Blake").innerText(), /they\/them\s+2 .*waiting/i);
   assert.doesNotMatch(await page.locator("body").innerText(), /\bt\d+\b|\bDone\b|Demo|Open requests|Live/);
-  assert.equal(await page.getByRole("button").count(), 1, "only Settings");
+  assert.deepEqual((await page.getByRole("button").allTextContents()), ["Links", "Settings"], "nothing else to press");
   assert.deepEqual([...new Set(world.asked)].filter((ask) => /agents/.test(ask)), ["GET /api/talk/agents"], "nobody is asked about one by one");
   await close();
 });

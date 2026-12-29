@@ -10,7 +10,8 @@ export function recordsFolder(env = process.env) {
   return folder;
 }
 
-// Each is done once, in order, and never edited after a release. The file remembers how many it has had.
+// Each is done once, in order, and never edited after a release. The file remembers how many it has had. A table may be
+// there already, if the file went back to an older Chorale for a while.
 const steps = [
   `CREATE TABLE bookmarks (
     owner TEXT NOT NULL,
@@ -26,6 +27,23 @@ const steps = [
     PRIMARY KEY (owner, session, id),
     CHECK ((shared_id IS NULL) = (shared_at IS NULL))
   ) STRICT`,
+  `CREATE TABLE IF NOT EXISTS links (
+    owner TEXT NOT NULL,
+    id TEXT NOT NULL,
+    session TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    singer TEXT NOT NULL,
+    project TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('reference', 'copy')),
+    made INTEGER NOT NULL,
+    target TEXT NOT NULL,
+    words TEXT NOT NULL,
+    first_at INTEGER NOT NULL,
+    last_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS forgotten_links (owner TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY (owner, target)) STRICT;
+  CREATE TABLE IF NOT EXISTS settings (owner TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (owner, name)) STRICT`,
 ];
 
 // SQLite's own number for it, SQLITE_READONLY_ROLLBACK.
@@ -59,24 +77,27 @@ export function records(folder = recordsFolder()) {
     }
   }
 
-  async function look(readOnly, work, otherwise) {
+  async function look(readOnly, work, otherwise, needs) {
     const { db, done } = await connect(readOnly);
     try {
-      return done() ? work(db) : otherwise;
+      return done() >= needs ? work(db) : otherwise;
     } finally {
       db.close();
     }
   }
 
-  /** What `work` finds, or `otherwise` when nothing has been kept yet. It writes nothing, so a sandboxed singer can ask. */
-  async function read(work, otherwise) {
+  /**
+   * What `work` finds, or `otherwise` when the file hasn't had the steps it `needs`, so holds nothing of the kind yet.
+   * It writes nothing, so a sandboxed singer can ask.
+   */
+  async function read(work, otherwise, needs = 1) {
     if (!(await there())) return otherwise;
     try {
-      return await look(true, work, otherwise);
+      return await look(true, work, otherwise, needs);
     } catch (error) {
       // The Mac stopped in the middle of a change. Undoing what was left of it needs to write.
       if (error.errcode !== readOnlyRollback) throw error;
-      return look(false, work, otherwise);
+      return look(false, work, otherwise, needs);
     }
   }
 

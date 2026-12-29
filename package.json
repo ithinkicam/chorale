@@ -28,6 +28,7 @@
     "playwright": "^1.66.1"
   },
   "dependencies": {
+    "@tanstack/markdown": "1.2.4",
     "beautiful-mermaid": "1.1.3"
   }
 }

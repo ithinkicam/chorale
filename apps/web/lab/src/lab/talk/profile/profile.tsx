@@ -55,7 +55,7 @@ function Details({ singer }: { singer: SingerProfile }) {
 }
 
 /** A singer's profile, to read. The heading stays the same element throughout, so focus put there is kept. */
-export function Profile({ address, heading }: { address: string; heading: RefObject<HTMLHeadingElement | null> }) {
+export function Profile({ address, heading, children }: { address: string; heading: RefObject<HTMLHeadingElement | null>; children?: (singer: SingerProfile) => ReactNode }) {
   const { data, error } = useProfile(address);
   // A refusal or a departed singer takes the words off the screen. A dropped connection leaves them.
   const singer = error instanceof Refused && [403, 404].includes(error.status) ? undefined : data;
@@ -71,6 +71,7 @@ export function Profile({ address, heading }: { address: string; heading: RefObj
       {!singer && !error && <p>Asking the Mac…</p>}
       {singer?.story && <Story story={singer.story} />}
       {singer && <Details singer={singer} />}
+      {singer && children?.(singer)}
     </article>
   );
 }

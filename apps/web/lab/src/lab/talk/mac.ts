@@ -3,12 +3,14 @@ import { Refused } from "../live-adapter";
 import { isImageId, readAsDataUrl } from "./photos/encode.js";
 import { talkFrom, type Mac } from "./delivery";
 
-const at = (path: string) => new URL("api/talk/" + path, new URL(import.meta.env.BASE_URL, location.origin));
+const beside = (path: string) => new URL("api/" + path, new URL(import.meta.env.BASE_URL, location.origin));
+const at = (path: string) => beside("talk/" + path);
 const singer = (address: string) => at("agents/" + encodeURIComponent(address));
 
 /** One look at something under the sending page's own addresses. */
-export async function readTalk(path: string, signal: AbortSignal, wait = 10000) {
-  const response = await fetch(at(path), { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(wait)]) });
+export const readTalk = (path: string, signal: AbortSignal, wait?: number) => read(at(path), signal, wait);
+async function read(url: URL, signal: AbortSignal, wait = 10000) {
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(wait)]) });
   if (!response.ok) throw new Refused(response.status);
   return response.json();
 }
@@ -35,8 +37,10 @@ export const mac: Mac = {
 /** Fetches a guarded transcript JPEG over connect-src as a data URL so `img-src data:` stays untouched. */
 export async function readTalkImage(address: string, id: string, size: "small" | "large", signal: AbortSignal): Promise<string> {
   if (!isImageId(id)) throw new Refused(404);
-  const path = `agents/${encodeURIComponent(address)}/images/${id}${size === "small" ? "/small" : ""}`;
-  const response = await fetch(at(path), {
+  return readPicture(at(`agents/${encodeURIComponent(address)}/images/${id}${size === "small" ? "/small" : ""}`), signal);
+}
+async function readPicture(url: URL, signal: AbortSignal): Promise<string> {
+  const response = await fetch(url, {
     cache: "no-store",
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
@@ -47,3 +51,9 @@ export async function readTalkImage(address: string, id: string, size: "small" |
   if (!dataUrl.startsWith("data:image/jpeg;base64,")) throw new Refused(422);
   return dataUrl;
 }
+
+/** Links to find again, and one of the notes or pictures among them. */
+const links = (part: string, query: Record<string, string>) => Object.assign(beside("links" + part), { search: new URLSearchParams(query).toString() });
+export const readLinks = (part: "" | "/text", query: Record<string, string>, signal: AbortSignal) => read(links(part, query), signal, 20000);
+export const readLinkPicture = (id: string, signal: AbortSignal) => readPicture(links("/picture", { id }), signal);
+export const changeLinks = async (change: object) => void (await post(beside("links"), change, 15000));

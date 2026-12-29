@@ -10,7 +10,7 @@ import { agentSource } from "../../../../scripts/phone-source.js";
 import { bookmarksApi } from "../../../../scripts/phone/answers/bookmarks.js";
 import { bookmarks } from "../../../../shared/choir/room/bookmarks/command.js";
 import { bookmarkStore, room } from "../../../../shared/choir/room/bookmarks/store.js";
-import { records } from "../../../../shared/choir/room/records.js";
+import { records } from "../../../../shared/choir/room/records/file.js";
 import { temporary } from "../../../tidy/temporary.js";
 
 const caps = (value) => JSON.stringify({ "chorale.local/cap/access": value });

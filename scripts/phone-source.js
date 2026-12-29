@@ -265,6 +265,12 @@ export function agentSource({
       const since = await heard(at).catch(() => null);
       return { line, next, needs, suggests, at, progress: progress(note, seen, since, now()) };
     },
+    /** What this singer has written lately, and when. */
+    async wrote() {
+      const { text, truncated } = await recent();
+      const events = conversationEvents({ harness: app, session, truncated });
+      return [...events.push(text), ...events.end()].filter(({ kind, by, at }) => kind === "message" && by === "agent" && at !== null).map(({ text, at }) => ({ text, at }));
+    },
     /** Who said one message and what, however long ago, or null. */
     async message(id) {
       for (const text of await around(path, app, id)) {

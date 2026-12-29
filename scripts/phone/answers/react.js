@@ -261,6 +261,12 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       talk.bookmarks(req, res);
       return true;
     }
+    // Links to find again change something too, so they come with sending.
+    if (sending && talk.links && /^api\/links(?:\/(?:text|picture))?$/.test(path)) {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      talk.links(req, res);
+      return true;
+    }
     // The live look. There is no way to write here, whatever the page asks.
     const data = /^api\/agents(?:\/([^/]+))?$/.exec(path);
     if (data) {

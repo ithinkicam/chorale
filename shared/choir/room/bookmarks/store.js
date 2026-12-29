@@ -1,7 +1,7 @@
 // The passages Cami keeps. docs/architecture/music-stand.md says who may see them.
 import { createHash, randomBytes } from "node:crypto";
 import { credential } from "../credential.js";
-import { records } from "../records.js";
+import { records } from "../records/file.js";
 
 /** The most characters in one passage, and passages in one place. */
 export const room = { text: 4000, own: 200, choir: 500 };

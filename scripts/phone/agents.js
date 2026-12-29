@@ -219,5 +219,8 @@ export function agentDirectory({
     return answering(faced(source, seats));
   }
 
-  return { list, about, open };
+  /** The singers on this Mac, with the turn each is on. */
+  const resting = async () => (await listing(await june())).filter(({ remote }) => !remote);
+
+  return { list, about, open, resting };
 }

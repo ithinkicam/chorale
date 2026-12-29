@@ -1,6 +1,6 @@
 import { caller } from "../caller.js";
 import { clean } from "../store.js";
-import { recordsFolder } from "../records.js";
+import { recordsFolder } from "../records/file.js";
 import { bookmarkStore } from "./store.js";
 
 const usage = `Usage:

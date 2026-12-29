@@ -11,6 +11,8 @@ import { liveApis, pushApi } from "../../phone-api.js";
 import { grantGate } from "../grant.js";
 import { phoneQueue } from "../queue.js";
 import { bookmarksApi } from "./bookmarks.js";
+import { linksApi } from "./links/api.js";
+import { linkStore } from "../../../shared/choir/room/records/links/store.js";
 import { reactRoute } from "./react.js";
 
 const host = "test.example";
@@ -71,6 +73,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
     remove: async () => void kept.splice(0),
   };
   const bookmarks = bookmarksApi({ host, login: "owner", granted: () => true, store, open: async () => source, isPrivate: async () => !!world.private });
+  const links = linksApi({ host, login: "owner", granted: () => true, store: linkStore({ root: join(temp, "records"), closed: async () => false }) });
   const pushSubs = new Map();
   const push = settings.withPush === false ? null : pushApi({
     host,
@@ -88,7 +91,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, push }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -226,6 +229,16 @@ test("a message for a busy singer waits, survives a lost answer, and can be take
   world.allowed = false;
   assert.equal((await post({ ...body, id: randomUUID(), draftKey: world.draftKey })).status, 403);
   assert.deepEqual(world.sent, []);
+});
+
+test("links are read and changed only where sending is on, and never without the grant", async (t) => {
+  const { ask, post } = await stage(t), at = "/chorale/react/api/links";
+  assert.deepEqual((await ask(at + "?all=1")).json(), { collecting: true, links: [], more: false });
+  assert.equal((await post({ collect: false }, at)).json().collecting, false);
+  for (const change of [{ "tailscale-app-capabilities": "{}" }, { "tailscale-user-login": "someone" }, { origin: undefined }]) assert.equal((await post({ collect: true }, at, { ...write, ...change })).status, 403);
+  assert.equal((await ask(at)).json().collecting, false);
+  const off = await stage(t, {});
+  assert.deepEqual([(await off.ask(at)).status, (await off.post({ collect: false }, at)).status], [404, 405]);
 });
 
 test("a stop or a gap has no ID to bookmark, and note/stop/gap are marked only in talk mode", async (t) => {
