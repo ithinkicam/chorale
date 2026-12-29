@@ -88,18 +88,65 @@ test("a queued message whose answer was lost keeps its name, on this page or the
   mac.answer = fails();
   await mail.send(at, busy());
   assert.match(mail.state(at).notice, /Trying again won’t add it twice/);
+  assert.equal(mail.state(at).queueing, false);
   // After a reload, from what is on the device.
   const again = stage(storage);
   again.mail.seen(at, busy());
   assert.equal(again.drafts.get("one"), "Later");
-  await again.mail.send(at, busy());
+  let resolveAgain;
+  again.mac.answer = () => new Promise((done) => (resolveAgain = done));
+  const pending = again.mail.send(at, busy());
+  assert.equal(again.mail.state(at).queueing, true);
+  resolveAgain({});
+  await pending;
+  assert.equal(again.mail.state(at).queueing, false);
   assert.deepEqual([calls[0][2].id, again.calls[0][2].id, again.calls[0][2].queue], ["id1", "id1", true]);
   assert.deepEqual([again.drafts.get("one"), again.mail.state(at).notice, storage.map.has("choraleDraft:one:queued")], ["", "Queued.", false]);
   // Or the Mac says it already has it.
   drafts.set("one", "Second");
+  mac.answer = fails();
   await mail.send(at, busy());
+  assert.equal(mail.state(at).queueing, false);
   mail.seen(at, busy({ received: ["id2"] }));
   assert.deepEqual([drafts.get("one"), mail.state(at).notice], ["", "Queued."]);
+});
+
+test("queueing is true only while a queued send is busy and cleared on resolve or failure", async () => {
+  const { mail, drafts, mac } = stage();
+  const busy = (queue) => seen({ status: "working", canSend: false, canQueue: true, queue });
+  // Non-queued send never sets queueing.
+  mail.seen(at, seen());
+  drafts.set("one", "Now");
+  let releaseNow;
+  mac.answer = () => new Promise((done) => (releaseNow = done));
+  const sendNow = mail.send(at, seen());
+  assert.deepEqual([mail.state(at).busy, mail.state(at).queueing], [true, false]);
+  releaseNow({});
+  await sendNow;
+  assert.deepEqual([mail.state(at).busy, mail.state(at).queueing], [false, false]);
+
+  // Queued send keeps queueing true while in flight, even after a poll shows it, and clears on resolve.
+  mail.seen(at, busy());
+  drafts.set("one", "Later");
+  let releaseLater;
+  mac.answer = () => new Promise((done) => (releaseLater = done));
+  const sendLater = mail.send(at, busy());
+  assert.deepEqual([mail.state(at).busy, mail.state(at).queueing], [true, true]);
+  mail.seen(at, busy({ waiting: [{ id: "aaaa.1", text: "Later", photos: 0, sending: false, why: "" }], received: ["id2"] }));
+  assert.deepEqual([drafts.get("one"), mail.state(at).queueing], ["Later", true], "draft stays kept until POST resolves");
+  releaseLater({});
+  await sendLater;
+  assert.deepEqual([drafts.get("one"), mail.state(at).busy, mail.state(at).queueing], ["", false, false]);
+
+  // Failed queued send clears queueing and busy while keeping the draft and unsure id.
+  drafts.set("one", "Retry me");
+  let rejectLater;
+  mac.answer = () => new Promise((_, fail) => (rejectLater = fail));
+  const sendFail = mail.send(at, busy());
+  assert.deepEqual([mail.state(at).busy, mail.state(at).queueing], [true, true]);
+  rejectLater(Object.assign(Error("dropped"), { status: 503 }));
+  assert.equal(await sendFail, false);
+  assert.deepEqual([drafts.get("one"), mail.state(at).busy, mail.state(at).queueing], ["Retry me", false, false]);
 });
 
 test("words written since are kept when the earlier message turns out to be queued", async () => {

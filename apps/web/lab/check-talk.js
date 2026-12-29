@@ -1073,5 +1073,191 @@ test("Stop reading stays stable with queued messages and 30px text at 320px", as
   // Allow up to 2px for the button's 1px active press transition; nook oscillation jumps ~20px.
   assert.ok(layout.every((s) => s.nook === layout[0].nook && Math.abs(s.btnY - layout[0].btnY) <= 2), `layout oscillated: ${JSON.stringify(layout)}`);
   await stop.tap();
+  await page.locator("details summary").tap();
+  await page.getByRole("button", { name: "Remove: First waiting" }).tap();
+  await page.getByRole("status").filter({ hasText: "Removed." }).waitFor();
+  await close();
+});
+
+test("queue summary stays stable through a delayed POST with a poll arriving first and a wrapped draft", async () => {
+  const { page, box, queue, says, close } = await open({ width: 320, big: true });
+  set({ status: "working" });
+
+  let holdPost = false;
+  let postResponse = null;
+  let releasePost = null;
+  let postHeld = null;
+  let resolvePostHeld = null;
+  let waitPollCount = null;
+  let resolvePoll = null;
+  let pollSaw = 0;
+
+  const withTimeout = (promise, label) => {
+    let timer;
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`timed out waiting for ${label}`)), 9000))),
+    ]);
+  };
+  const armDelayedPost = (expectWaiting) => {
+    holdPost = true;
+    postResponse = null;
+    waitPollCount = expectWaiting;
+    postHeld = withTimeout(new Promise((done) => (resolvePostHeld = done)), "delayed POST");
+    const pollSeen = withTimeout(new Promise((done) => (resolvePoll = done)), `poll with ${expectWaiting} waiting`);
+    return {
+      postHeld,
+      pollSeen,
+      release: async () => {
+        const fn = releasePost;
+        releasePost = null;
+        fn?.();
+      },
+    };
+  };
+
+  await page.route("**/api/talk/agents/t9", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST" && holdPost) {
+      holdPost = false;
+      const body = await (await route.fetch()).text();
+      postResponse = { status: 200, contentType: "application/json", body };
+      resolvePostHeld?.();
+      await new Promise((done) => (releasePost = done));
+      await route.fulfill(postResponse);
+      return;
+    }
+    if (req.method() === "GET" && waitPollCount !== null) {
+      const response = await route.fetch();
+      const body = await response.text();
+      let waitingCount = -1;
+      try {
+        waitingCount = JSON.parse(body)?.queue?.waiting?.length ?? -1;
+      } catch {}
+      await route.fulfill({ response, body });
+      if (waitingCount === waitPollCount) {
+        pollSaw = waitingCount;
+        waitPollCount = null;
+        resolvePoll?.();
+      }
+      return;
+    }
+    await route.continue();
+  });
+
+  // Case 1: 0 messages waiting initially. A poll containing the in-flight message must not show the summary
+  // above the still-wrapped draft before POST resolves.
+  const first = armDelayedPost(1);
+  await box.fill("Queued one");
+  await queue.tap();
+  await says("Queueing…");
+  await first.postHeld;
+  // Trigger a GET poll while POST is still held; wait until the poll actually returns the queued item.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await first.pollSeen;
+  assert.equal(pollSaw, 1);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await page.locator("details summary").count(), 0, "summary appeared before POST resolved and cleared wrapped draft");
+  assert.equal(await box.inputValue(), "Queued one", "draft cleared before POST resolved");
+
+  await first.release();
+  await says("Queued.");
+  assert.equal(await box.inputValue(), "");
+  await page.getByText("1 message waiting").waitFor();
+
+  const summary1 = page.locator("details summary");
+  const at1 = await summary1.boundingBox();
+  await page.mouse.move(at1.x + 40, at1.y + 8);
+  await page.mouse.down();
+  await page.waitForTimeout(120);
+  const now1 = await summary1.boundingBox();
+  assert.equal(now1.y, at1.y, `case 1 summary shifted ${now1.y - at1.y}px`);
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector("details")?.open === true);
+
+  // Case 2: 1 message already waiting. Queue a wrapped 2nd draft, let poll return 2 waiting while POST is held,
+  // press near the top of the summary, then let POST resolve mid-press and clear the draft.
+  const second = armDelayedPost(2);
+  await box.fill("Queued two");
+  await queue.tap();
+  await says("Queueing…");
+  await second.postHeld;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.pollSeen;
+  assert.equal(pollSaw, 2);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await summary1.textContent(), "1 message waiting", "in-flight second message showed before POST resolved");
+  assert.equal(await box.inputValue(), "Queued two", "second draft cleared before POST resolved");
+
+  // Close the list first so we test opening it with a press near its top edge.
+  await summary1.tap();
+  await page.waitForFunction(() => document.querySelector("details")?.open === false);
+  const at2 = await summary1.boundingBox();
+  await page.mouse.move(at2.x + 40, at2.y + 8);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await second.release();
+  await says("Queued.");
+  await page.waitForFunction(() => document.querySelector("textarea")?.value === "");
+  const now2 = await summary1.boundingBox();
+  assert.equal(now2.y, at2.y, `case 2 summary shifted ${now2.y - at2.y}px during press`);
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector("details")?.open === true);
+  await page.getByText("2 messages waiting").waitFor();
+
+  // Clean up both waiting items.
+  await page.getByRole("button", { name: "Remove: Queued two" }).tap();
+  await says("Removed.");
+  await page.getByRole("button", { name: "Remove: Queued one" }).tap();
+  await says("Removed.");
+  await close();
+});
+
+test("leaving and returning while queueing keeps waiting messages visible", async () => {
+  const { page, box, queue, says, enter, close } = await open({ width: 320, big: true });
+  set({ status: "working" });
+  await box.fill("Older one");
+  await queue.tap();
+  await says("Queued.");
+  await page.getByText("1 message waiting").waitFor();
+
+  let release;
+  const held = new Promise((done) => (release = done));
+  let got;
+  let timer;
+  const posted = Promise.race([
+    new Promise((done) => (got = done)).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("timed out waiting for delayed POST")), 9000))),
+  ]);
+  await page.route("**/api/talk/agents/t9", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    got();
+    await held;
+    await route.fulfill({ response });
+  });
+
+  await box.fill("Newer one");
+  await queue.tap();
+  await says("Queueing…");
+  await posted;
+  await page.getByRole("button", { name: "All singers" }).tap();
+  await enter();
+
+  const summary = page.locator("details summary");
+  await summary.waitFor();
+  assert.equal(await summary.textContent(), "2 messages waiting");
+  assert.equal(await box.inputValue(), "Newer one");
+
+  release();
+  await says("Queued.");
+  await page.waitForFunction(() => document.querySelector("textarea")?.value === "");
+  assert.equal(await summary.textContent(), "2 messages waiting");
+
+  await summary.tap();
+  await page.getByRole("button", { name: "Remove: Newer one" }).tap();
+  await says("Removed.");
+  await page.getByRole("button", { name: "Remove: Older one" }).tap();
+  await says("Removed.");
   await close();
 });

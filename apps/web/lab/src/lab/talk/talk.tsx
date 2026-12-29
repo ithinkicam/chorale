@@ -53,7 +53,7 @@ function useTalk(address: string) {
       return talk;
     },
   }));
-  const { session, busy, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
+  const { session, busy, queueing, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
   const photos = useSyncExternalStore(mail.subscribe, () => mail.photos(address));
   const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
   useEffect(() => {
@@ -82,7 +82,7 @@ function useTalk(address: string) {
     },
   });
   return {
-    talk: data, error, busy, notice, draft, photos, session, delivered,
+    talk: data, error, busy, queueing, notice, draft, photos, session, delivered,
     write: (text: string) => mail.write(address, text),
     attach: (files: File[]) => mail.attach(address, files),
     removePhoto: (index: number) => mail.removePhoto(address, index),
@@ -95,16 +95,31 @@ function useTalk(address: string) {
 
 function WaitingList({
   talk,
+  session,
   busy,
+  queueing,
   takeBack,
+  onSummaryPress,
   onOpenChange,
 }: {
   talk: Conversation;
+  session: string | null;
   busy: boolean;
+  queueing: boolean;
   takeBack: (item: Waiting, edit: boolean) => unknown;
+  onSummaryPress?: () => void;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { waiting, aside, note } = talk.queue;
+  const { aside, note } = talk.queue;
+  // The server assigns its own waiting-item id, so a poll can carry an in-flight message before its POST resolves
+  // and clears the draft. Keep only items that were already visible until the POST finishes.
+  // Start unset so remounting while queueing is still true shows whatever is already on the Mac instead of nothing.
+  const shown = useRef<{ session: string | null; ids: Set<string> } | null>(null);
+  if (!queueing || shown.current?.session !== session) {
+    shown.current = { session, ids: new Set(talk.queue.waiting.map((item) => item.id)) };
+  }
+  const visible = shown.current.ids;
+  const waiting = queueing ? talk.queue.waiting.filter((item) => visible.has(item.id)) : talk.queue.waiting;
   // When the list moves, another message may be under a finger that is still tapping.
   const order = [...aside, ...waiting].map((item) => item.id).join();
   const [settled, setSettled] = useState(order);
@@ -133,7 +148,7 @@ function WaitingList({
       className="max-h-[30cqh] shrink-0 min-h-[44px] overflow-y-auto border-t border-border px-3"
       onToggle={(event) => onOpenChange?.((event.currentTarget as HTMLDetailsElement).open)}
     >
-      <summary className="flex min-h-[44px] cursor-pointer items-center">{countWords(waiting.length, aside.length)}</summary>
+      <summary className="flex min-h-[44px] cursor-pointer items-center" onPointerDown={onSummaryPress}>{countWords(waiting.length, aside.length)}</summary>
       {!!aside.length && <p>Not sent. These won’t go by themselves.</p>}
       <ul>{aside.map((item) => row(item, item.why))}</ul>
       {!!waiting.length && <p>{note ? `Waiting: ${note}.` : `The next one goes when ${talk.name} finishes.`}</p>}
@@ -329,11 +344,39 @@ type Composing = Omit<Open, "trouble" | "address" | "bar"> & {
 };
 
 function Composer({ talk, offline, closed, nook, portrait, under, form, box, aloud, latestReply, waitingPrefix, wordsOnly, onBeforeSpeak, keyboard, ...now }: Composing) {
-  const { draft, photos, busy, notice, session } = now;
+  const { draft, photos, busy, queueing, notice, session } = now;
   const { scrollToEnd } = useMessageScroller();
   const [boxFocused, setBoxFocused] = useState(false);
   const [waitingOpen, setWaitingOpen] = useState(false);
+  const [heldBoxHeight, setHeldBoxHeight] = useState<number | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const releaseHold = useCallback(() => {
+    clearTimeout(releaseTimer.current);
+    // Defer until after click/toggle finishes so shrinking the box cannot move the summary under the lift.
+    releaseTimer.current = setTimeout(() => {
+      releaseTimer.current = undefined;
+      setHeldBoxHeight(null);
+    }, 0);
+  }, []);
+  const holdDraftHeight = useCallback(() => {
+    clearTimeout(releaseTimer.current);
+    releaseTimer.current = undefined;
+    const height = box.current?.offsetHeight ?? 0;
+    if (!height) return;
+    if (box.current) box.current.style.minHeight = `${height}px`;
+    setHeldBoxHeight(height);
+  }, [box]);
+  useEffect(() => {
+    if (heldBoxHeight === null) return;
+    window.addEventListener("pointerup", releaseHold);
+    window.addEventListener("pointercancel", releaseHold);
+    return () => {
+      window.removeEventListener("pointerup", releaseHold);
+      window.removeEventListener("pointercancel", releaseHold);
+    };
+  }, [heldBoxHeight, releaseHold]);
+  useEffect(() => () => clearTimeout(releaseTimer.current), []);
   // If the box unmounts while focused, no blur event reaches React.
   useEffect(() => {
     if (!closed) return;
@@ -343,6 +386,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   }, [closed]);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const onBox = nook.seated && nook.placement === "compose", above = nook.seated && !onBox;
+  const minBoxHeight = Math.max(onBox ? nook.metrics.feet + 40 : 0, heldBoxHeight ?? 0);
   const canAttach = !closed && talk.photos === true;
   useKeptPlace(under);
   // The words belong to the session in the box, so nothing goes until the page shows that one too.
@@ -380,7 +424,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
       {above && <NookFigure nook={nook} />}
       {/* The box needs the room the keyboard takes. */}
       <div className={keyboard ? "hidden" : "contents"}>
-      <WaitingList talk={talk} busy={busy || offline} takeBack={takeBack} onOpenChange={setWaitingOpen} />
+      <WaitingList talk={talk} session={session} busy={busy || offline} queueing={queueing} takeBack={takeBack} onSummaryPress={holdDraftHeight} onOpenChange={setWaitingOpen} />
       </div>
       <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
         {/* Photos and the keyboard leave no room to say only that the singer is idle, though Stop reading always stays. */}
@@ -436,7 +480,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
                   if (canAttach && open && !busy) now.attach(files);
                 }}
                 onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && void submit()}
-                style={onBox ? { minHeight: nook.metrics.feet + 40 } : undefined}
+                style={minBoxHeight ? { minHeight: minBoxHeight } : undefined}
                 className={`${onBox ? "chorale-nook-ledge " : ""}field-sizing-content max-h-[min(8rem,20dvh,30cqh)] min-h-[44px] min-w-0 flex-1 basis-[120px] resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
               <Button type="submit" focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>{talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}</Button>
             </div>

@@ -25,8 +25,8 @@ export type Mac = {
   edit: (id: string) => Promise<{ text: string; images: string[] }>;
   remove: (id: string) => Promise<unknown>;
 };
-/** `delivered` counts the messages known to have reached the singer while the page was open. */
-export type State = { session: string | null; busy: boolean; notice: string; delivered: number };
+/** `delivered` counts the messages known to have reached the singer while the page was open. `queueing` stays true while a queued send is in flight so a poll cannot show the item before the draft clears. */
+export type State = { session: string | null; busy: boolean; queueing: boolean; notice: string; delivered: number };
 
 /**
  * For every live query and mutation. Left alone, TanStack Query holds a send while the phone is offline and sends it
@@ -34,7 +34,7 @@ export type State = { session: string | null; busy: boolean; notice: string; del
  */
 export const unattended = { networkMode: "always", retry: false } as const;
 
-const quiet: State = { session: null, busy: false, notice: "", delivered: 0 };
+const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0 };
 export const statusOf = (error: unknown) => (error as { status?: number } | null)?.status ?? 0;
 
 /** Checked before the page trusts it with a draft. */
@@ -172,7 +172,7 @@ export function deliveries(
       if (images.length) unsurePhotos.set(draftKey, { id, text, images });
       else unsurePhotos.delete(draftKey);
     }
-    change(address, { busy: true, notice: later ? "Queueing…" : "Sending…" });
+    change(address, { busy: true, queueing: later, notice: later ? "Queueing…" : "Sending…" });
     const moved = () => state(address).session !== draftKey;
     try {
       const message: Outgoing = {
@@ -192,12 +192,13 @@ export function deliveries(
       if (sameImages(photos.get(draftKey).images, images)) photos.clear(draftKey);
       change(address, {
         busy: false,
+        queueing: false,
         ...(!later && !moved() && { delivered: state(address).delivered + 1 }),
         notice: later ? (moved() ? "Queued for the earlier session." : "Queued.") : sentNotice(reply?.landed, name, moved()),
       });
       return true;
     } catch (error) {
-      change(address, { busy: false, notice: (moved() ? "Earlier session: " : "") + refusal(error, later) });
+      change(address, { busy: false, queueing: false, notice: (moved() ? "Earlier session: " : "") + refusal(error, later) });
       return false;
     }
   }
