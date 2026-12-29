@@ -732,13 +732,33 @@ test("a refusal elsewhere on the page puts away the gone home list right away", 
   let release;
   const { page, close } = await opened({ away: gone, plans: 403, usageWait: new Promise((done) => (release = done)) });
   await page.getByText("codex resume made-up").waitFor();
+  await page.getByRole("button", { name: "Call Invented Lark back" }).focus();
   release();
   await page.getByText("codex resume made-up").waitFor({ state: "detached" });
   await page.getByText("The Mac can’t say who has gone home right now.").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Gone home");
   assert.equal(await page.getByText(/resume/).count(), 0);
   world.status = 502;
   world.plans = 0;
   await page.waitForTimeout(200);
   assert.equal(await page.getByText(/resume/).count(), 0);
+  await close();
+});
+
+test("collapsing Gone home or refusing a call returns focus to the summary", async () => {
+  const { page, close } = await opened({ away: gone, no: 403 });
+  const summary = page.locator("summary").filter({ hasText: "Gone home" });
+  const copy = page.getByRole("button", { name: "Copy the command" }).first();
+  await copy.waitFor();
+  await copy.focus();
+  await summary.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "SUMMARY");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Gone home");
+
+  await summary.click();
+  await page.getByRole("button", { name: "Call Invented Lark back" }).press("Enter");
+  await page.getByText("The Mac refused, so this list was put away. Press “Look again” to ask once more.").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "SUMMARY");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Gone home");
   await close();
 });

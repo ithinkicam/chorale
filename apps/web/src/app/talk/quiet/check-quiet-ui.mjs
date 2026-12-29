@@ -85,7 +85,9 @@ const child = mode === "settings"
       onSaved: (choices) => window.__quietSaved.push(choices),
     });
 
-createRoot(document.getElementById("root")).render(
+const root = createRoot(document.getElementById("root"));
+window.__unmountQuiet = () => root.unmount();
+root.render(
   React.createElement(
     React.StrictMode,
     null,
@@ -385,4 +387,46 @@ test(`[${browserName}] overlapping save failure, focus restore, and dismissed pe
   assert.equal(await retry.count(), 1);
   assert.equal(await retry.evaluate((el) => el === document.activeElement), true, "focus stays on turn-on button");
   await dismissed.close();
+
+  // 4. A 403 arriving on a save after AlertSettings unmounts still notifies onDenied.
+  const late = await open(390, "?mode=settings", async (p) => {
+    await p.addInitScript(() => {
+      Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+      Object.defineProperty(window, "Notification", {
+        value: { permission: "granted", requestPermission: async () => "granted" },
+        configurable: true,
+      });
+      Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
+      const sub = {
+        endpoint: "https://push.invalid/1",
+        options: { applicationServerKey: null },
+        toJSON: () => ({ endpoint: "https://push.invalid/1", keys: { p256dh: "k", auth: "a" } }),
+        unsubscribe: async () => true,
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub, subscribe: async () => sub } }) },
+        configurable: true,
+      });
+    });
+    let release;
+    const hold = new Promise((done) => (release = done));
+    p.once("console", () => {});
+    await p.route("**/chorale/react/api/push", async (route) => {
+      if (route.request().method() === "GET") {
+        return route.fulfill({ json: { publicKey: btoa("\x04abc") } });
+      }
+      const body = route.request().postDataJSON();
+      if (!body.choices) {
+        return route.fulfill({ json: { ok: true, choices: { needs: true, finishes: true, quiet: null } } });
+      }
+      await hold;
+      return route.fulfill({ status: 403, body: "" });
+    });
+    p.__releaseLate = release;
+  });
+  await late.page.getByRole("checkbox", { name: "When a singer needs me" }).click();
+  await late.page.evaluate(() => window.__unmountQuiet());
+  late.page.__releaseLate();
+  await late.page.waitForFunction(() => window.__quietDenied === 1);
+  await late.close();
 });

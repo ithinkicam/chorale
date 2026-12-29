@@ -5,6 +5,7 @@
 - **Protect attention.** Show what needs a decision. Keep side conversations out of the way.
 - **Respect context.** Share deliberately. Use fictional fixtures.
 - **Prove it.** Automate checks. Test UI with Playwright and axe, keyboard, large text and narrow screens.
+- **Share progress.** When work is shared, link one project-local state file in Projects. The lead records the goal and owners. Each singer updates what changed, what is live, blockers and the next step at handoff, pause or release. Keep private details within their audience.
 - **Finish the work.** Commit working steps. After release, push the public snapshot and verify GitHub main.
 
 ## Release

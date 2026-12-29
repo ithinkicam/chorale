@@ -40,6 +40,7 @@ before(async () => {
       world.asked.push(key);
       if (world.fail[key]) return res.writeHead(world.fail[key]).end();
       if (world.down) return req.socket.destroy();
+      if (part === "talk/usage" && world.plans) return world.allow ? res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(world.plans)) : res.writeHead(403).end();
       const one = /^talk\/agents\/(\w+)$/.exec(part)?.[1], singer = world.singers.find(({ address }) => address === one);
       if (singer) return world.allow ? res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
         name: singer.name, status: "idle", transcript: true, face, key: "k", draftKey: "draft-" + one, canSend: true, canQueue: false, readOnly: false, terminalOnly: false, stopped: false, photos: true, queue: null, left: null,
@@ -97,12 +98,13 @@ beforeEach(async () => {
   for (let n = 0; n < 30; n++) await add(n);
 });
 
-async function open(at, { width = 390, height = 740, size = 20 } = {}) {
+async function open(at, { width = 390, height = 740, size = 20, setup } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, reducedMotion: "reduce" });
   await context.addInitScript((size) => localStorage.setItem("choraleSize", size), String(size));
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(7000);
   page.on("pageerror", (error) => errors.push(error.message));
+  if (setup) await setup(page);
   await page.goto(origin + base + at);
   const bar = page.getByRole("navigation", { name: "Main" });
   return {
@@ -330,3 +332,114 @@ for (const [width, size] of [[320, 30], [390, 20]])
     }
     await close();
   });
+
+const stubPush = (page, { status = 403, holdPost } = {}) => {
+  const keyBase64 = btoa(String.fromCharCode(4, 1, 2, 3));
+  return Promise.all([
+    page.addInitScript(() => {
+      Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+      Object.defineProperty(window, "Notification", {
+        value: { permission: "granted", requestPermission: async () => "granted" },
+        configurable: true,
+      });
+      Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
+      const sub = {
+        endpoint: "https://push.invalid/1",
+        options: { applicationServerKey: null },
+        toJSON: () => ({ endpoint: "https://push.invalid/1", keys: { p256dh: "k", auth: "a" } }),
+        unsubscribe: async () => true,
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub, subscribe: async () => sub } }) },
+        configurable: true,
+      });
+    }),
+    page.route("**/chorale/react/api/push", async (route) => {
+      if (route.request().method() === "GET") {
+        if (!holdPost && status !== 200) return route.fulfill({ status, body: "" });
+        return route.fulfill({ json: { publicKey: keyBase64 } });
+      }
+      const body = route.request().postDataJSON();
+      if (!body.choices) {
+        return route.fulfill({ json: { ok: true, choices: { needs: true, finishes: true, quiet: null } } });
+      }
+      if (holdPost) await holdPost;
+      return route.fulfill({ status, body: "" });
+    }),
+  ]);
+};
+
+test("a 403 from api/push in Settings clears private projects right away, even if the next look can't reach the Mac", async () => {
+  const { page, kettle, close } = await open("projects", { setup: (p) => stubPush(p, { status: 403 }) });
+  await kettle.waitFor();
+  world.fail = { "GET projects": 502, "GET shelf": 502 };
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("alert").filter({ hasText: "This device isn’t allowed to manage alerts." }).waitFor();
+  await page.getByText("The kettle").waitFor({ state: "detached" });
+  assert.equal(/PRIVATE/.test(await page.locator("main").innerText()), false);
+  await close();
+});
+
+test("a 403 from api/push after closing Settings still clears private projects right away", async () => {
+  let release;
+  const holdPost = new Promise((done) => (release = done));
+  const { page, kettle, close } = await open("projects", { setup: (p) => stubPush(p, { status: 403, holdPost }) });
+  await kettle.waitFor();
+  const settingsButton = page.getByRole("button", { name: "Settings" });
+  await settingsButton.click();
+  await page.getByRole("checkbox", { name: "When a singer needs me" }).click();
+  await settingsButton.click();
+  assert.equal((await page.getByText("The kettle").count()) > 0, true);
+  world.fail = { "GET projects": 502, "GET shelf": 502 };
+  release();
+  await page.getByText("The kettle").waitFor({ state: "detached" });
+  assert.equal(/PRIVATE/.test(await page.locator("main").innerText()), false);
+  await close();
+});
+
+test("a 403 from api/push in Settings clears the singers list right away", async () => {
+  const { page, close } = await open("", { setup: (p) => stubPush(p, { status: 403 }) });
+  await page.getByRole("list", { name: "Singers" }).waitFor();
+  world.fail = { "GET talk/agents": 502 };
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("alert").filter({ hasText: "This device isn’t allowed to manage alerts." }).waitFor();
+  await page.getByRole("list", { name: "Singers" }).waitFor({ state: "detached" });
+  await close();
+});
+
+test("a 403 from api/push after closing Settings clears usage and singers even when the Mac drops off", async () => {
+  let release;
+  const holdPost = new Promise((done) => (release = done));
+  const { page, close } = await open("", { setup: (p) => stubPush(p, { status: 403, holdPost }) });
+  world.plans = { plans: [{ name: "Codex", limits: [{ name: "Week", used: 10, resetsAt: null, minutes: 10080, at: Date.now() }] }] };
+  await page.locator("summary").filter({ hasText: "Usage · Codex 90% left" }).waitFor();
+  await page.getByRole("list", { name: "Singers" }).waitFor();
+  const settingsButton = page.getByRole("button", { name: "Settings" });
+  await settingsButton.click();
+  await page.getByRole("checkbox", { name: "When a singer needs me" }).click();
+  await settingsButton.click();
+  world.down = true;
+  release();
+  await page.locator("summary").filter({ hasText: "Usage" }).waitFor({ state: "detached" });
+  await page.getByRole("list", { name: "Singers" }).waitFor({ state: "detached" });
+  assert.equal(/Codex/.test(await page.locator("main").innerText()), false);
+  await close();
+});
+
+test("a 403 from api/push after closing Settings clears an open conversation even when the Mac drops off", async () => {
+  let release;
+  const holdPost = new Promise((done) => (release = done));
+  const { page, close } = await open("?agent=t1", { setup: (p) => stubPush(p, { status: 403, holdPost }) });
+  await page.getByText("The invented song of Wren.").waitFor();
+  const settingsButton = page.getByRole("button", { name: "Settings" });
+  await settingsButton.click();
+  await page.getByRole("checkbox", { name: "When a singer needs me" }).click();
+  await settingsButton.click();
+  world.down = true;
+  release();
+  await page.getByText("The invented song of Wren.").waitFor({ state: "detached" });
+  await page.getByRole("alert").filter({ hasText: "Can’t reach the Mac. Trying again." }).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(/invented song/.test(await page.locator("main").innerText()), false);
+  await close();
+});

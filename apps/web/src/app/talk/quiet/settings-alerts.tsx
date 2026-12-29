@@ -58,14 +58,14 @@ export function AlertSettings({ baseUrl = import.meta.env.BASE_URL, onDenied }: 
     let subscription: PushSubscription | null = null;
 
     const fail = (error: unknown) => {
-      if (cancelled) return;
       const status = statusOf(error);
       if (status === 403) {
         subscription = null;
-        setView({ kind: "note", text: ACCESS_DENIED, alert: true });
+        if (!cancelled) setView({ kind: "note", text: ACCESS_DENIED, alert: true });
         deniedRef.current?.();
         return;
       }
+      if (cancelled) return;
       if (status === 404) {
         setView({ kind: "note", text: ENABLE_NOT_READY });
         return;

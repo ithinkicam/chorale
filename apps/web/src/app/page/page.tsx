@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useVisibleHeight, wear } from "../frame";
+import { Refused } from "../live-adapter";
 import { Places, type PlaceId } from "./places";
 import { TextSizeControls, useTextSizePreference } from "../preferences";
 import { AlertSettings } from "../talk/quiet";
@@ -77,6 +79,13 @@ let opened = false;
 export function Page({ page, title, heading, back, tools, settings, writing, at, children }: Props) {
   const small = page.keyboard && !!writing;
   const own = useRef(heading);
+  // Routes an api/push 403 through the client's shared MutationCache refusal rule without a module cycle.
+  const reportDenied = useMutation({
+    networkMode: "always",
+    mutationFn: async () => {
+      throw new Refused(403);
+    },
+  });
   useEffect(() => {
     // What was pressed went with the last page, so the keyboard starts from the top of this one.
     if (opened && (!document.activeElement || document.activeElement === document.body)) own.current?.current?.focus({ preventScroll: true });
@@ -93,7 +102,7 @@ export function Page({ page, title, heading, back, tools, settings, writing, at,
         {tools}
         <SettingsButton quiet page={page} />
       </header>
-      {page.settings && !small && <Settings page={page}>{settings}<AlertSettings /></Settings>}
+      {page.settings && !small && <Settings page={page}>{settings}<AlertSettings onDenied={() => reportDenied.mutate()} /></Settings>}
       <main className="flex min-h-0 flex-1 flex-col">{children}</main>
       {at && !small && <Places at={at} />}
     </div>
