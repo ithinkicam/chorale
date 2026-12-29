@@ -229,14 +229,14 @@ function musicStand(c, { main, footer, goTo, openNote }) {
     return list;
   };
   function contents() {
-    const { list, elsewhere, unread, ready } = c.kept, parts = [];
+    const { list, elsewhere, ready } = c.kept, parts = [];
     if (typeof c.left?.line === "string" && c.left.line.trim())
       parts.push(line("h3", "Where we left off"), line("p", c.left.line), action("Read the note", () => {
         sheet.close();
         openNote();
       }));
     parts.push(line("h3", "Bookmarks"));
-    const wrong = c.kept.trouble || (unread ? "Some bookmarks can’t be read just now." : "");
+    const wrong = c.kept.trouble;
     if (wrong) parts.push(line("p", wrong, "offline"));
     if (c.kept.private) parts.push(line("p", "This conversation is private, so nothing new from it is kept.", "quiet"));
     else if (!ready && !wrong) parts.push(line("p", "Looking…", "quiet"));

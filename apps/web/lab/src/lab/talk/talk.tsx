@@ -199,6 +199,7 @@ function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
         turn.images?.length ? (
           <TranscriptPhotos
             key={`${now.session ?? ""}:${turn.id ?? ""}`}
+            address={address}
             by={turn.by}
             images={turn.images}
             load={loadImage}

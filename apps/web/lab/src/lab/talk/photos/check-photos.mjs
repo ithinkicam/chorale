@@ -329,6 +329,41 @@ test(`[${browserName}] an unconfirmed send is what both pages say, not a photo t
   await close();
 });
 
+test(`[${browserName}] closing the viewer drops the large picture, and trying a small one again keeps the keyboard's place`, async () => {
+  const { page, transcriptPhotos, close } = await open(390);
+  await transcriptPhotos.locator("img").waitFor();
+  const large = /\/images\/[a-f0-9]{32}$/;
+  let asked = 0;
+  await page.route(large, async (route) => {
+    // The first is never answered.
+    if (++asked > 1) await route.continue();
+  });
+  const dialog = page.getByRole("dialog"), larger = transcriptPhotos.getByRole("button", { name: /Open it larger/ });
+  for (const loaded of [false, true, true]) {
+    const dropped = loaded ? null : page.waitForEvent("requestfailed", { predicate: (request) => large.test(request.url()) });
+    await larger.press("Enter");
+    if (loaded) await dialog.getByRole("status").filter({ hasNotText: "Opening" }).waitFor({ state: "attached" });
+    else await dialog.getByText("Opening it larger…").waitFor();
+    await dialog.getByRole("button", { name: "Close" }).press("Enter");
+    await dialog.waitFor({ state: "detached" });
+    await dropped;
+    assert.equal(await larger.evaluate((el) => el === document.activeElement), true);
+  }
+  assert.equal(asked, 3, "nothing is kept once it closes");
+
+  let down = true;
+  await page.route("**/images/*/small", (route) => (down ? route.fulfill({ status: 503 }) : route.continue()));
+  await page.getByRole("button", { name: /^All singers$/i }).click();
+  await page.getByRole("button", { name: /Invented Wren/ }).click();
+  const again = transcriptPhotos.getByRole("button", { name: /Try again/ });
+  await again.waitFor();
+  down = false;
+  await again.press("Enter");
+  await transcriptPhotos.locator("img").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.slot), "transcript-photos");
+  await close();
+});
+
 for (const first of ["React", "phone"])
   test(`[${browserName}] photos queued from the ${first} page go once when the other page hears first`, async () => {
     set({ status: "working" });
@@ -411,9 +446,11 @@ test(`[${browserName}] with 30 pixel text and the keyboard up, photos and Send s
 });
 
 test(`[${browserName}] only photos on screen are asked for, and opening them moves nothing`, async () => {
+  const pictures = Array.from({ length: 12 }, (_, i) => wrenPic.replace(/a\.png$/, `${i.toString(16)}.png`));
+  pictures.forEach((path) => writeFileSync(path, TINY_PNG));
   writeFileSync(
     words(session),
-    Array.from({ length: 12 }, (_, i) => line("user", `Please view the attached local image:\n${wrenPic}`) + line("assistant", i === 11 ? "The invented lantern song." : `Invented note ${i}.`)).join(""),
+    pictures.map((path, i) => line("user", `Please view the attached local image:\n${path}`) + line("assistant", i === 11 ? "The invented lantern song." : `Invented note ${i}.`)).join(""),
   );
   const { page, transcriptPhotos, close } = await open(390);
   await transcriptPhotos.last().locator("img").waitFor();

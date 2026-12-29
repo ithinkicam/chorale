@@ -95,7 +95,7 @@ export function StandSheet({ conversation, link, name, left, draw, bookmarks, go
     title = written.heading;
     body = written.rows.map(([Tag, words], i) => <Tag key={i} className="mt-2 block">{words}</Tag>);
   } else {
-    const wrong = trouble || (kept.unread ? "Some bookmarks can’t be read just now." : "");
+    const wrong = trouble;
     const hint = kept.private ? "This conversation is private, so nothing new from it is kept."
       : !ready && !wrong ? "Looking…"
       : ready && !kept.bookmarks.length ? "Select a passage or tap a name in the conversation." : "";

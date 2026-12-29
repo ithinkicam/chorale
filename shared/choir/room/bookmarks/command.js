@@ -1,6 +1,7 @@
 import { caller } from "../caller.js";
 import { clean } from "../store.js";
-import { bookmarksFolder, bookmarkStore } from "./store.js";
+import { recordsFolder } from "../records.js";
+import { bookmarkStore } from "./store.js";
 
 const usage = `Usage:
   chorale bookmarks
@@ -18,11 +19,11 @@ export async function bookmarks(args, { env, out, err }) {
   if (!session) return (err("There is no conversation ID here, so whose bookmarks to show isn’t known.\n"), 1);
   let found;
   try {
-    found = await bookmarkStore(bookmarksFolder(env)).read(session);
+    found = await bookmarkStore(recordsFolder(env)).read(session);
   } catch {
     return (err("Couldn’t read the bookmarks.\n"), 1);
   }
-  const { own, choir, unread } = found;
+  const { own, choir } = found;
   const here = own.filter(({ shared }) => !shared);
   const part = (title, list) => (list.length ? [title + "\n", ...list.map(quoted)] : []);
   out(
@@ -32,6 +33,5 @@ export async function bookmarks(args, { env, out, err }) {
       ...part("Shared with the whole choir.", choir),
     ].join("\n"),
   );
-  if (unread) err("Some bookmarks couldn’t be read.\n");
   return 0;
 }

@@ -25,14 +25,12 @@ export function bookmarksApi({ host, login, granted, store, open, isPrivate }) {
   }
 
   async function listing({ session, closed }) {
-    const { own, choir, unread } = await store.read(session);
-    if (unread) console.error(`Bookmarks: ${unread} can’t be read.`);
+    const { own, choir } = await store.read(session);
     const here = new Set(own.map(({ shared }) => shared));
     return {
       bookmarks: own.map(({ shared, ...one }) => ({ ...one, choir: !!shared })),
       elsewhere: choir.filter(({ id }) => !here.has(id)),
       ...((await closed()) ? { private: true } : {}),
-      ...(unread ? { unread } : {}),
     };
   }
 

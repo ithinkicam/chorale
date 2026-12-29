@@ -13,7 +13,7 @@ export const troubleWith = (error) => troubles[error] ?? "Can’t reach the Mac.
 export const isShared = (one) => typeof one?.id === "string" && typeof one.text === "string" && Number.isFinite(one.at);
 export const isKept = (one) =>
   isShared(one) && typeof one.source === "string" && Number.isInteger(one.start) && Number.isInteger(one.end) && typeof one.choir === "boolean";
-const noBookmarks = { key: null, list: [], elsewhere: [], private: false, unread: 0, ready: false, trouble: "" };
+const noBookmarks = { key: null, list: [], elsewhere: [], private: false, ready: false, trouble: "" };
 
 async function askBookmarks(c, key, { path = "", id, change } = {}) {
   const query = new URLSearchParams({ agent: c.address, saw: key, ...(id && { id }) });
@@ -43,7 +43,7 @@ function bookmarksOf(c, changed) {
       const next = await askBookmarks(c, key, { change });
       if (!Array.isArray(next?.bookmarks) || !next.bookmarks.every(isKept) || !Array.isArray(next.elsewhere) || !next.elsewhere.every(isShared)) throw 0;
       if (late()) return;
-      c.kept = { key, list: next.bookmarks, elsewhere: next.elsewhere, private: next.private === true, unread: next.unread ?? 0, ready: true, trouble: "" };
+      c.kept = { key, list: next.bookmarks, elsewhere: next.elsewhere, private: next.private === true, ready: true, trouble: "" };
     } catch (error) {
       if (change) throw error;
       missed = Date.now();

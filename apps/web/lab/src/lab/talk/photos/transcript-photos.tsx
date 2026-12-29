@@ -1,5 +1,6 @@
 // Guarded transcript photos for talk mode only. Fetches verified JPEG bytes over connect-src
 // as `data:` URLs so the React route's `img-src data:` CSP remains unchanged.
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { isImageId } from "./encode.js";
 import "./photos.css";
@@ -16,31 +17,94 @@ const statusOf = (error: unknown) => (error as { status?: number } | null)?.stat
 export type LoadTalkImage = (id: string, size: "small" | "large", signal: AbortSignal) => Promise<string>;
 
 type PictureProps = {
+  address: string;
   id: string;
   label: string;
   load: LoadTalkImage;
   onDenied?: () => void;
 };
 
-type PictureState =
-  | { kind: "loading" }
-  | { kind: "ready"; src: string }
-  | { kind: "gone"; why: string }
-  | { kind: "retry" };
+/** One size of one photo, tried again once by itself. It is let go as soon as nothing shows it. */
+function useTalkPhoto(address: string, id: string, size: "small" | "large", load: LoadTalkImage, enabled: boolean) {
+  const photo = useQuery({
+    queryKey: ["talk-photo", address, id, size],
+    queryFn: ({ signal }) => load(id, size, signal),
+    enabled,
+    networkMode: "always",
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: (failures, error) => failures < 1 && statusOf(error) !== 403 && !REFUSED_WORDS[statusOf(error)],
+    retryDelay: 3000,
+    refetchOnWindowFocus: false,
+  });
+  const status = photo.isFetching ? 0 : statusOf(photo.error);
+  return {
+    src: photo.data,
+    failed: photo.isError && !photo.isFetching,
+    denied: status === 403,
+    why: status === 403 ? "not available" : (REFUSED_WORDS[status] ?? ""),
+    again: () => void photo.refetch(),
+  };
+}
 
-function TranscriptPicture({ id, label, load, onDenied }: PictureProps) {
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<PictureState>({ kind: "loading" });
-  const [open, setOpen] = useState(false);
-  const [largeSrc, setLargeSrc] = useState<string | null>(null);
-  const [largeTrouble, setLargeTrouble] = useState<{ why: string } | null>(null);
-  const [largeAttempt, setLargeAttempt] = useState(0);
-  const [near, setNear] = useState(false);
-  const waitingRef = useRef<HTMLSpanElement>(null);
+type ViewerProps = Omit<PictureProps, "onDenied"> & { small: string; onClose: () => void; onDenied: () => void };
+
+/** There only while it is open, so closing it drops the large picture, loaded or not. */
+function Viewer({ address, id, label, load, small, onClose, onDenied }: ViewerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const deniedRef = useRef(onDenied);
-  deniedRef.current = onDenied;
+  const large = useTalkPhoto(address, id, "large", load, true);
+
+  useEffect(() => {
+    dialogRef.current?.showModal();
+  }, []);
+
+  useEffect(() => {
+    if (large.denied) onDenied();
+  }, [large.denied]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="chorale-photos-dialog"
+      aria-label={label}
+      onClose={onClose}
+    >
+      <div className="chorale-photos-dialog-bar">
+        <p role="status">
+          {large.src ? "" : !large.failed ? "Opening it larger…" : large.why ? `The larger picture is ${large.why}.` : "The larger picture didn’t load."}
+        </p>
+        {large.failed && !large.why && (
+          <button type="button" className="chorale-photos-dialog-close" onClick={() => {
+            // This button goes, and the keyboard needs somewhere to be.
+            closeRef.current?.focus();
+            large.again();
+          }}>
+            Try again
+          </button>
+        )}
+        <button
+          type="button"
+          ref={closeRef}
+          className="chorale-photos-dialog-close"
+          onClick={() => dialogRef.current?.close()}
+        >
+          Close
+        </button>
+      </div>
+      <div className="chorale-photos-dialog-body">
+        <img src={large.src ?? small} alt={label} className="chorale-photos-dialog-img" />
+      </div>
+    </dialog>
+  );
+}
+
+function TranscriptPicture({ address, id, label, load, onDenied }: PictureProps) {
+  const [open, setOpen] = useState(false);
+  const [near, setNear] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const waitingRef = useRef<HTMLSpanElement>(null);
+  const small = useTalkPhoto(address, id, "small", load, near);
 
   // The Mac draws two at a time, so a long conversation asks only for the ones on screen.
   useEffect(() => {
@@ -51,104 +115,26 @@ function TranscriptPicture({ id, label, load, onDenied }: PictureProps) {
   }, [near]);
 
   useEffect(() => {
-    if (!near) return;
-    if (!isImageId(id)) {
-      setState({ kind: "gone", why: "not available" });
-      return;
-    }
-    const controller = new AbortController();
-    let retried = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    setState({ kind: "loading" });
+    if (small.denied) onDenied?.();
+  }, [small.denied]);
 
-    const run = async () => {
-      try {
-        const src = await load(id, "small", controller.signal);
-        if (!controller.signal.aborted) setState({ kind: "ready", src });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        const status = statusOf(error);
-        if (status === 403) {
-          setOpen(false);
-          setLargeSrc(null);
-          setState({ kind: "gone", why: "not available" });
-          deniedRef.current?.();
-          return;
-        }
-        const why = REFUSED_WORDS[status];
-        if (why) {
-          setState({ kind: "gone", why });
-          return;
-        }
-        if (!retried) {
-          retried = true;
-          timer = setTimeout(() => void run(), 3000);
-          return;
-        }
-        setState({ kind: "retry" });
-      }
-    };
-    void run();
-
-    return () => {
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [id, load, attempt, near]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!open) {
-      if (dialog.open) dialog.close();
-      setLargeSrc(null);
-      return;
-    }
-    if (!dialog.open) dialog.showModal();
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    setLargeTrouble(null);
-    const run = async (last: boolean) => {
-      try {
-        const src = await load(id, "large", controller.signal);
-        if (!controller.signal.aborted) setLargeSrc(src);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        const status = statusOf(error);
-        if (status === 403) {
-          setOpen(false);
-          setLargeSrc(null);
-          setState({ kind: "gone", why: "not available" });
-          deniedRef.current?.();
-        } else if (REFUSED_WORDS[status] || last) setLargeTrouble({ why: REFUSED_WORDS[status] ?? "" });
-        else timer = setTimeout(() => void run(true), 3000);
-      }
-    };
-    void run(false);
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [open, id, load, largeAttempt]);
-
-  if (state.kind === "gone") {
-    return <span className="chorale-photos-gone">{`Image · ${state.why}`}</span>;
+  if (refused || (small.failed && small.why)) {
+    return <span className="chorale-photos-gone">{`Image · ${small.why || "not available"}`}</span>;
   }
 
-  if (state.kind === "retry") {
+  if (small.failed) {
     return (
-      <button
-        type="button"
-        className="chorale-photos-retry"
-        aria-label={`${label}. It didn’t load. Try again`}
-        onClick={() => setAttempt((count) => count + 1)}
-      >
+      <button type="button" className="chorale-photos-retry" aria-label={`${label}. It didn’t load. Try again`} onClick={(event) => {
+          // This button goes too.
+          event.currentTarget.closest<HTMLElement>("[data-slot=transcript-photos]")?.focus();
+          small.again();
+        }}>
         Image · didn’t load. Try again
       </button>
     );
   }
 
-  if (state.kind === "loading") {
+  if (!small.src) {
     return (
       <span ref={waitingRef} className="chorale-photos-waiting" aria-label={`${label}. Opening image`}>
         Opening image…
@@ -164,66 +150,40 @@ function TranscriptPicture({ id, label, load, onDenied }: PictureProps) {
         aria-label={`${label}. Open it larger`}
         onClick={() => setOpen(true)}
       >
-        <img src={state.src} alt="" className="chorale-photos-turn-img" />
+        <img src={small.src} alt="" className="chorale-photos-turn-img" />
       </button>
-      <dialog
-        ref={dialogRef}
-        className="chorale-photos-dialog"
-        aria-label={label}
-        onClose={() => {
-          setOpen(false);
-          setLargeSrc(null);
-        }}
-      >
-        <div className="chorale-photos-dialog-bar">
-          <p role="status">
-            {largeSrc ? "" : !largeTrouble ? "Opening it larger…" : largeTrouble.why ? `The larger picture is ${largeTrouble.why}.` : "The larger picture didn’t load."}
-          </p>
-          {largeTrouble && !largeTrouble.why && (
-            <button type="button" className="chorale-photos-dialog-close" onClick={() => {
-              // This button goes, and the keyboard needs somewhere to be.
-              closeRef.current?.focus();
-              setLargeAttempt((count) => count + 1);
-            }}>
-              Try again
-            </button>
-          )}
-          <button
-            type="button"
-            ref={closeRef}
-            className="chorale-photos-dialog-close"
-            onClick={() => dialogRef.current?.close()}
-          >
-            Close
-          </button>
-        </div>
-        <div className="chorale-photos-dialog-body">
-          {open && <img src={largeSrc ?? state.src} alt={label} className="chorale-photos-dialog-img" />}
-        </div>
-      </dialog>
+      {open && (
+        <Viewer address={address} id={id} label={label} load={load} small={small.src} onClose={() => setOpen(false)}
+          onDenied={() => {
+            setRefused(true);
+            onDenied?.();
+          }} />
+      )}
     </>
   );
 }
 
 type Props = {
+  address: string;
   by: string;
   images: string[];
   load: LoadTalkImage;
   onDenied?: () => void;
 };
 
-export function TranscriptPhotos({ by, images, load, onDenied }: Props) {
+export function TranscriptPhotos({ address, by, images, load, onDenied }: Props) {
   const valid = images.filter(isImageId);
   if (!valid.length) return null;
   const sentByCami = by === "Cami";
   return (
     <div
       data-slot="transcript-photos"
+      tabIndex={-1}
       className={`chorale-photos-turn ${sentByCami ? "chorale-photos-turn-small" : ""}`}
     >
       {valid.map((id, index) => {
         const label = sentByCami ? `Image ${index + 1} you sent` : `Image from ${by}`;
-        return <TranscriptPicture key={id} id={id} label={label} load={load} onDenied={onDenied} />;
+        return <TranscriptPicture key={id} address={address} id={id} label={label} load={load} onDenied={onDenied} />;
       })}
     </div>
   );

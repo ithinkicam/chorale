@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning
 const [first, ...rest] = process.argv.slice(2);
 const own = {
   me: () => import("../shared/choir/room/me.js").then((m) => m.me),

@@ -186,7 +186,7 @@ for (const [width, size] of [[320, 30], [390, 20], [430, 23]])
       await page.screenshot({ path: `${shots}elsewhere-${width}.png` });
       await page.getByRole("button", { name: /^Take down/ }).tap();
       await page.locator("#stand .pin").waitFor({ state: "detached" });
-      assert.deepEqual(await store.read("wren"), { own: [], choir: [], unread: 0 });
+      assert.deepEqual(await store.read("wren"), { own: [], choir: [] });
       await close();
     });
   });

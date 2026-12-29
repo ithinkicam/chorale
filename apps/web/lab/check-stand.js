@@ -320,7 +320,7 @@ test("sharing shows the words and their readers first, and only the words travel
   assert.doesNotMatch(await dialog(page).textContent(), /Wren/);
   await press(page, /^Take down/);
   await page.getByRole("status").getByText("Taken down.").waitFor();
-  assert.deepEqual(await store.read("wren"), { own: [], choir: [], unread: 0 });
+  assert.deepEqual(await store.read("wren"), { own: [], choir: [] });
   await close();
 });
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { agentSource } from "../../../../scripts/phone-source.js";
 import { bookmarksApi } from "../../../../scripts/phone/answers/bookmarks.js";
 import { bookmarks } from "../../../../shared/choir/room/bookmarks/command.js";
 import { bookmarkStore, room } from "../../../../shared/choir/room/bookmarks/store.js";
+import { records } from "../../../../shared/choir/room/records.js";
 import { temporary } from "../../../tidy/temporary.js";
 
 const caps = (value) => JSON.stringify({ "chorale.local/cap/access": value });
@@ -17,9 +19,11 @@ const writing = { ...good, origin: "https://test.example", "content-type": "appl
 const id = (n) => `${String(n).padStart(8, "0")}-1111-4111-8111-111111111111`;
 const [june, blake] = [id(1), id(2)];
 const passage = (more) => ({ source: id(70) + "/0", start: 0, end: 8, text: "one foot", choir: false, ...more });
-const place = () => join(temporary("bookmarks-"), "bookmarks");
-const everything = (root) =>
-  existsSync(root) ? readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)) : [];
+const place = () => join(temporary("bookmarks-"), "records");
+/** Every row, as the file holds it. */
+const rows = (root) => records(root).read((db) => db.prepare("SELECT * FROM bookmarks ORDER BY at, id").all(), []);
+/** Whether the words are anywhere in the folder, a journal or a freed page included. */
+const holds = (root, words) => readdirSync(root).some((name) => readFileSync(join(root, name)).includes(words));
 
 const line = (uuid, type, content) => JSON.stringify({ type, uuid, timestamp: "2026-12-28T12:00:00.000Z", message: { content } });
 /** Two singers whose conversations are real transcripts, and the API in front of them. */
@@ -53,7 +57,7 @@ async function serve(t, { closed = () => false, more = [] } = {}) {
 }
 async function run(root, session, args = []) {
   let out = "", err = "";
-  const env = { HOME: "/nowhere", CHORALE_BOOKMARKS: root, ...(session && { CLAUDE_CODE_SESSION_ID: session }) };
+  const env = { HOME: "/nowhere", CHORALE_RECORDS: root, ...(session && { CLAUDE_CODE_SESSION_ID: session }) };
   const code = await bookmarks(args, { env, out: (text) => (out += text), err: (text) => (err += text) });
   return { code, out, err };
 }
@@ -73,7 +77,7 @@ test("A private bookmark reaches its own singer and nobody else, not even as a c
 test("A new conversation with the same singer starts empty", async () => {
   const root = place(), store = bookmarkStore(root);
   await store.keep(june, passage());
-  assert.deepEqual(await store.read(id(3)), { own: [], choir: [], unread: 0 });
+  assert.deepEqual(await store.read(id(3)), { own: [], choir: [] });
 });
 
 test("Sharing sends the words and nothing that leads back to the conversation", async (t) => {
@@ -81,8 +85,6 @@ test("Sharing sends the words and nothing that leads back to the conversation", 
   await post("", { add: passage() });
   const { body } = await post("", { add: passage({ choir: true }) });
   assert.deepEqual([body.bookmarks.length, body.bookmarks[0].choir, body.elsewhere], [1, true, []]);
-  const [shared] = readdirSync(join(root, "choir"));
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, "choir", shared), "utf8"))).sort(), ["at", "text", "v"]);
   const { elsewhere, bookmarks: own } = (await read("t2")).body;
   assert.deepEqual([own, elsewhere.map((one) => Object.keys(one).sort().join())], [[], ["at,id,text"]]);
   assert.notEqual(elsewhere[0].id, body.bookmarks[0].id);
@@ -95,7 +97,7 @@ test("Removing a shared bookmark, from its own stand or another, takes it off ev
   const { root, read, post } = await serve(t);
   const [{ id: first }] = (await post("", { add: passage({ choir: true }) })).body.bookmarks;
   assert.deepEqual((await post("", { remove: first })).body, { bookmarks: [], elsewhere: [] });
-  assert.deepEqual(everything(root), []);
+  assert.deepEqual([await rows(root), holds(root, "one foot")], [[], false], "the words leave the file too");
   await post("", { add: passage({ choir: true }) });
   const [{ id: shared }] = (await read("t2")).body.elsewhere;
   assert.deepEqual((await post("t2", { takeDown: shared })).body.elsewhere, []);
@@ -103,6 +105,45 @@ test("Removing a shared bookmark, from its own stand or another, takes it off ev
   assert.doesNotMatch((await run(root, june)).out, /one foot/);
   // Gone means it can be kept again, for June alone this time.
   assert.deepEqual((await post("", { add: passage() })).body.bookmarks.map(({ choir }) => choir), [false]);
+});
+
+test("Removed words leave the file, however its rows have moved", async () => {
+  // With only secure_delete, this mix leaves the words of the 46th change behind.
+  const root = place(), store = bookmarkStore(root), kept = [];
+  let seed = 1221;
+  const random = (most) => (seed = (seed * 48271) % 2147483647) % most;
+  for (let n = 1; n <= 80; n++) {
+    if (kept.length < 12 || random(2)) {
+      const mark = `mark${n}x `, text = mark.repeat(1 + random(400)).slice(0, room.text - 100);
+      kept.push([await store.keep(june, passage({ start: n, end: n + 1, text }), n), mark]);
+    } else {
+      const [[id, mark]] = kept.splice(random(kept.length), 1);
+      await store.remove(june, id);
+      assert.ok(!holds(root, mark), `change ${n}`);
+    }
+  }
+  assert.equal((await store.read(june)).own.length, kept.length);
+});
+
+test("A removal says so when the words couldn't be cleared, and trying again clears them", async () => {
+  const root = place(), store = bookmarkStore(root), mine = await store.keep(june, passage());
+  // Words left behind by a removal whose clearing never happened.
+  const { DatabaseSync } = await import("node:sqlite"), db = new DatabaseSync(join(root, "chorale.sqlite"));
+  db.exec("PRAGMA secure_delete = OFF; DELETE FROM bookmarks");
+  db.close();
+  assert.ok(holds(root, "one foot"));
+  const { exec } = DatabaseSync.prototype;
+  DatabaseSync.prototype.exec = function (sql) {
+    if (sql === "VACUUM") throw Error("Full");
+    return exec.call(this, sql);
+  };
+  try {
+    await assert.rejects(store.remove(june, mine), /Full/);
+  } finally {
+    DatabaseSync.prototype.exec = exec;
+  }
+  await store.remove(june, mine);
+  assert.ok(!holds(root, "one foot"));
 });
 
 test("One singer's stand can't remove or fetch another's private bookmark", async (t) => {
@@ -133,33 +174,47 @@ test("A message that began with a large picture can still be kept", async (t) =>
   assert.equal((await ask(`/source?agent=&saw=${saw("")}&id=${body.bookmarks[0].id}`)).body.text, "Look at the socks");
 });
 
-test("Sharing cut short leaves a private bookmark, and trying again shares it once", async () => {
-  const root = place(), store = bookmarkStore(root);
-  await store.keep(june, passage({ choir: true }));
-  const [mine] = everything(join(root, "own")), [shared] = everything(join(root, "choir"));
-  const { shared: name, ...one } = JSON.parse(readFileSync(mine, "utf8"));
-  // As it is just after the words went out, and then as it is just before.
-  writeFileSync(mine, JSON.stringify({ ...one, sharing: name }));
-  assert.equal((await store.read(june)).own[0].shared, name);
-  await store.keep(june, passage({ choir: true }));
-  assert.equal((await store.read(june)).choir.length, 1);
-  unlinkSync(shared);
-  assert.deepEqual((await store.read(june)).own.map((kept) => kept.shared), [undefined]);
-  await store.keep(june, passage({ choir: true }));
-  assert.deepEqual((await store.read(blake)).choir.map(({ text }) => text), ["one foot"]);
+test("One owner's bookmarks are never seen, counted or removed by another", async () => {
+  const root = place(), cami = bookmarkStore(root), robin = bookmarkStore(root, "robin");
+  // The same conversation, passage and time, so only the owner tells them apart.
+  const mine = await cami.keep(june, passage({ choir: true }), 5), theirs = await robin.keep(june, passage({ text: "robin's" }), 5);
+  assert.equal(mine, theirs);
+  assert.deepEqual((await robin.read(june)).own.map(({ text }) => text), ["robin's"]);
+  assert.deepEqual((await robin.read(blake)), { own: [], choir: [] });
+  const [{ id: shared }] = (await cami.read(june)).choir, before = await cami.read(june);
+  await robin.takeDown(shared);
+  await robin.remove(june, theirs);
+  assert.deepEqual([await cami.read(june), (await robin.read(june)).own], [before, []]);
+  for (let i = 0; i < room.own; i++) await cami.keep(june, passage({ start: i + 1, end: i + 9 })).catch(({ code }) => assert.equal(code, "FULL"));
+  assert.ok(await robin.keep(june, passage()), "a full shelf is only full for its owner");
 });
 
-test("Sharing that fails leaves everything as it was", async () => {
+test("A change that fails, or is cut off part way, leaves everything as it was", async () => {
   const root = place(), store = bookmarkStore(root);
-  await store.keep(blake, passage({ choir: true }));
-  chmodSync(join(root, "choir"), 0o500);
-  await assert.rejects(store.keep(june, passage({ choir: true })));
-  assert.deepEqual((await store.read(june)).own, []);
   await store.keep(june, passage());
-  const before = (await store.read(june)).own;
-  await assert.rejects(store.keep(june, passage({ choir: true })));
-  assert.deepEqual((await store.read(june)).own, before);
-  chmodSync(join(root, "choir"), 0o700);
+  const before = await store.read(june);
+  await assert.rejects(records(root).write((db) => {
+    db.exec("DELETE FROM bookmarks");
+    throw Error("Stopped");
+  }), /Stopped/);
+  assert.deepEqual(await store.read(june), before);
+  // A process killed after some of the change has reached the disk.
+  const path = join(root, "chorale.sqlite");
+  const child = spawn(process.execPath, ["-e", `
+    const { DatabaseSync } = require("node:sqlite"), db = new DatabaseSync(process.argv[1]);
+    db.exec("PRAGMA cache_size = 1; BEGIN IMMEDIATE; DELETE FROM bookmarks");
+    const add = db.prepare("INSERT INTO bookmarks VALUES ('cami', ?, 'x', 'x', 0, 1, ?, 1, NULL, NULL)");
+    for (let i = 0; i < 400; i++) add.run(String(i), "x".repeat(4000));
+    console.log("part way");
+    setInterval(() => {}, 1000);
+  `, path], { stdio: ["ignore", "pipe", "ignore"] });
+  await once(child.stdout, "data");
+  child.kill("SIGKILL");
+  await once(child, "exit");
+  assert.ok(existsSync(path + "-journal") && statSync(path).size > 400000, "the file was left half changed");
+  assert.deepEqual(await store.read(june), before);
+  await store.keep(june, passage({ choir: true }));
+  assert.equal((await store.read(june)).choir.length, 1);
 });
 
 test("Only Cami's own device with the grant can read or change bookmarks", async (t) => {
@@ -200,7 +255,7 @@ test("Nothing new is kept from a private conversation, and what was kept can sti
   assert.equal((await post("", { add: passage({ start: 1 }) })).status, 423);
   const { status, body } = await post("", { remove: mine });
   assert.deepEqual([status, body], [200, { bookmarks: [], elsewhere: [], private: true }]);
-  assert.deepEqual(everything(root), []);
+  assert.deepEqual(await rows(root), []);
 });
 
 test("Files are private, the same passage is kept once, and writes at once are all kept", async () => {
@@ -208,30 +263,52 @@ test("Files are private, the same passage is kept once, and writes at once are a
   await Promise.all([...Array.from({ length: 12 }, (_, i) => store.keep(june, passage({ start: i, end: i + 8 }))), ...Array.from({ length: 5 }, () => store.keep(june, passage({ choir: true })))]);
   const { own, choir } = await bookmarkStore(root).read(june);
   assert.deepEqual([own.length, choir.length], [12, 1]);
-  for (const path of everything(root)) assert.equal(statSync(path).mode & 0o777, 0o600);
-  for (const folder of [root, join(root, "own"), join(root, "choir")]) assert.equal(statSync(folder).mode & 0o777, 0o700);
-  assert.ok(!everything(root).some((path) => path.includes(june) || path.includes(".tmp")));
+  assert.deepEqual([root, join(root, "chorale.sqlite")].map((path) => statSync(path).mode & 0o777), [0o700, 0o600]);
+  assert.deepEqual([readdirSync(root), holds(root, june)], [["chorale.sqlite"], false]);
   // The words are as they were, spaces, joiners and all.
   const exact = "  “Ça alors” 👩‍🎤\n\tline two ";
   await store.keep(june, passage({ start: 50, end: 90, text: exact }));
   assert.equal((await store.read(june)).own.at(-1).text, exact);
 });
 
-test("A damaged, linked or open file is counted and left alone, and an open folder is refused", async () => {
-  const root = place(), store = bookmarkStore(root);
+test("A damaged, linked, open or newer file is refused and left alone, and so is an open folder", async () => {
+  const root = place(), store = bookmarkStore(root), path = join(root, "chorale.sqlite"), aside = path + ".aside";
   await store.keep(june, passage({ choir: true }));
-  const choir = join(root, "choir"), name = (c) => join(choir, c.repeat(32) + ".json");
-  writeFileSync(name("a"), "{", { mode: 0o600 });
-  symlinkSync("/etc/hosts", name("b"));
-  writeFileSync(name("c"), '{"v":1,"text":"open","at":1}', { mode: 0o644 });
-  const found = await store.read(blake);
-  assert.deepEqual([found.choir.length, found.unread], [1, 3]);
+  copyFileSync(path, aside);
+  const refused = async (what) => {
+    await assert.rejects(store.read(june), what);
+    await assert.rejects(store.keep(june, passage({ start: 1 })), what);
+  };
+  const { DatabaseSync } = await import("node:sqlite"), db = new DatabaseSync(path);
+  db.exec("PRAGMA user_version = 99");
+  db.close();
+  await refused(/newer/);
+  writeFileSync(path, "Not a database, but long enough to look at. ".repeat(40));
+  await refused(/not a database/);
+  assert.match(readFileSync(path, "utf8"), /^Not a database/);
+  renameSync(path, path + ".damaged");
+  symlinkSync(aside, path);
+  await refused(/private/);
+  renameSync(path, path + ".link");
+  copyFileSync(aside, path);
+  chmodSync(path, 0o644);
+  await refused(/private/);
+  chmodSync(path, 0o600);
+  assert.equal((await store.read(june)).own.length, 1);
   chmodSync(root, 0o755);
-  await assert.rejects(store.read(june), /private/);
-  await assert.rejects(store.keep(june, passage()), /private/);
+  await refused(/private/);
   const open = place();
   mkdirSync(open, { mode: 0o755 });
   await assert.rejects(bookmarkStore(open).keep(june, passage()), /private/);
+  assert.deepEqual(readdirSync(open), []);
+});
+
+test("A singer who may only read can still ask", async (t) => {
+  const root = place();
+  await bookmarkStore(root).keep(june, passage());
+  chmodSync(root, 0o500);
+  t.after(() => chmodSync(root, 0o700));
+  assert.match((await run(root, june)).out, /> one foot/);
 });
 
 test("A passage can't pass for the command's own words or move a singer's cursor", async () => {
