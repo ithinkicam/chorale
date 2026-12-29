@@ -18,6 +18,7 @@ import { linkStore } from "../../../shared/choir/room/records/links/store.js";
 import { marginStore } from "../../../return/margins/store.js";
 import { projectsApi } from "../../../return/index/api.js";
 import { ownApi } from "../../../return/own/api.js";
+import { homeApi } from "./home/api.js";
 import { marginsApi } from "./margins.js";
 import { reactRoute } from "./react.js";
 
@@ -92,6 +93,8 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
     shelf: ownApi({ granted, read: async () => world.elsewhere() }),
     margins: marginsApi({ host, login: "owner", granted, store: marginStore(join(temp, "margins")) }),
   };
+  // The phone's own handler, given only what the page may see and do.
+  const away = homeApi({ host, login: "owner", granted, home: { acts: ["call"], view: async () => world.away(), act: async (id, act) => (world.typed.push([id, act]), world.away()) } });
   const pushSubs = new Map();
   const push = settings.withPush === false ? null : pushApi({
     host,
@@ -109,7 +112,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push, ...shelves, room, roomReact: roomReaction }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push, away, ...shelves, room, roomReact: roomReaction }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -572,4 +575,26 @@ test("the list says which singer is June, and says it of nobody else", async (t)
   world.agents = [{ address: "t1", name: "June", status: "idle", pinned: true }, { address: "t2", name: "June", status: "idle", pinned: false }];
   assert.deepEqual((await ask(react + "talk/agents")).json().agents.map(({ address, june }) => [address, june]), [["t1", true], ["t2", undefined]]);
   assert.equal("june" in (await ask(react + "agents")).json().agents[0], false, "the read-only look has no use for it");
+});
+
+test("the way back to someone who has gone needs the switch and the grant, and takes one act on one ID", async (t) => {
+  const { world, ask, post } = await stage(t);
+  const id = "1893456000000-0123456789ab";
+  world.away = () => ({ singers: [{ id: "made-up", name: "Invented Wren", canCall: true }], june: { running: true } });
+  assert.deepEqual((await ask(react + "away")).json(), world.away());
+  for (const change of [{ "tailscale-app-capabilities": "{}" }, { "tailscale-user-login": "someone" }, { host: "elsewhere.example" }, { "sec-fetch-site": "cross-site" }]) {
+    assert.deepEqual([(await ask(react + "away", { headers: { ...own, ...change } })).status, (await post({ id, act: "call" }, react + "away", { ...write, ...change })).status], [403, 403]);
+  }
+  for (const change of [{ origin: "https://elsewhere.example" }, { origin: undefined }, { "x-chorale": undefined }])
+    assert.equal((await post({ id, act: "call" }, react + "away", { ...write, ...change })).status, 403);
+  for (const body of [{ id, act: "home" }, { id, act: "stay" }, { id: "../t9", act: "call" }, { act: "call" }, { id, act: "call", command: "x" }])
+    assert.equal((await post(body, react + "away")).status, 400);
+  assert.deepEqual(world.typed, []);
+  assert.equal((await post({ id, act: "call" }, react + "away")).status, 200);
+  assert.deepEqual(world.typed, [[id, "call"]]);
+  assert.equal((await ask(react + "home")).status, 404, "the phone's wider address isn't here");
+  world.away = () => { throw Error("SECRET place"); };
+  assert.deepEqual([(await ask(react + "away")).status, (await ask(react + "away")).text], [503, ""]);
+  const off = await stage(t, {});
+  assert.deepEqual([(await off.ask(react + "away")).status, (await off.post({ id, act: "call" }, react + "away")).status], [404, 405]);
 });

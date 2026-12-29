@@ -237,6 +237,20 @@ test("the running server gives projects and margins to the page only with sendin
   for (const path of at) assert.equal((await off.get(path)).status, 404, path);
 });
 
+test("the running server says who has gone home only with sending on, and only with the grant", async (t) => {
+  const temp = await fixture(t), bin = join(temp, ".local", "bin"), at = "/chorale/react/api/away";
+  await mkdir(bin, { recursive: true });
+  await writeFile(join(bin, "herdr-core"), `#!${process.execPath}\nconsole.log('{"terminals":[]}');\n`, { mode: 0o755 });
+  await writeFile(join(temp, "shared.json"), JSON.stringify({ "chorale-dev.people": { people: {}, seats: {} } }));
+  const settings = { ...on(temp), HOME: temp, HERDR_APP_HOME: temp };
+  const { get } = await serve(t, temp, { ...settings, CHORALE_REACT_SEND: "1" });
+  const { status, body } = await get(at);
+  assert.equal(status, 200, body);
+  assert.deepEqual(JSON.parse(body).singers, []);
+  assert.deepEqual([(await get(at, ungranted)).status, (await get(at, ungranted)).body], [403, ""]);
+  assert.equal((await (await serve(t, temp, settings)).get(at)).status, 404);
+});
+
 test("the phone's own routes answer as before", async (t) => {
   const temp = await fixture(t);
   const { get } = await serve(t, temp, on(temp));

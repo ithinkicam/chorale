@@ -4,8 +4,8 @@ import { Refused } from "./app/live-adapter";
 const refused = (error: unknown) => error instanceof Refused && error.status === 403;
 const drop = (query: Query<any, any, any, any>) => query.setState({ data: undefined, dataUpdatedAt: 0 });
 
-/** What is read in private and held between looks: the projects, their margins and the Green Room. */
-const kept = ["projects", "margin", "room"];
+/** What is read in private and held between looks: the projects, their margins, the Green Room and who has gone home. */
+const kept = ["projects", "margin", "room", "away"];
 
 /** The one client for the page, and for the checks that draw a part of it. */
 export function queryClient() {
@@ -16,17 +16,20 @@ export function queryClient() {
    * has its answer already. The rest are asked whether they may still be read, but only if they were held or on their
    * way. One already refused is left alone, or two refusals would set each other off for ever.
    */
-  function forget(from?: Query<any, any, any, any>) {
+  function forget(from?: Query<any, any, any, any>, error?: Error) {
     if (from) owed.delete(from);
     const others = kept.flatMap((name) => client.getQueryCache().findAll({ queryKey: [name] })).filter((query) => query !== from);
-    const again = new Set(others.filter(({ state }) => state.data !== undefined || state.fetchStatus !== "idle"));
+    // Gone home asks only when opened or asked again, so it is put away rather than fetched again.
+    const again = new Set(others.filter(({ queryKey, state }) => queryKey[0] !== "away" && (state.data !== undefined || state.fetchStatus !== "idle")));
     for (const query of others) {
+      const away = query.queryKey[0] === "away";
+      const had = query.state.data !== undefined || query.state.fetchStatus !== "idle";
       if (query.queryKey[0] === "margin" && again.has(query)) owed.add(query);
       // An answer from before the refusal must not land after it. Once the data is gone, asking again would only join it.
       void query.cancel({ silent: true });
       drop(query);
-      // A silent cancel leaves it looking as if it were still being read, and a margin may never be asked for again.
-      query.setState({ fetchStatus: "idle" });
+      // A silent cancel leaves it looking as if it were still being read, and a margin or away list may never be asked for again.
+      query.setState(away && had && error !== undefined ? { fetchStatus: "idle", status: "error", error } : { fetchStatus: "idle" });
     }
     void client.invalidateQueries({ queryKey: ["room"], predicate: (query) => again.has(query) });
     void client.invalidateQueries({ queryKey: ["projects"], predicate: (query) => again.has(query) }).then(() => {
@@ -46,10 +49,10 @@ export function queryClient() {
         if (!refused(error)) return;
         drop(query);
         // The shelf kept elsewhere can be refused alone, and Chorale's own then stay.
-        if (query.queryKey[0] !== "projects" || query.queryKey[1] === "chorale") forget(query);
+        if (query.queryKey[0] !== "projects" || query.queryKey[1] === "chorale") forget(query, error);
       },
     }),
-    mutationCache: new MutationCache({ onError: (error) => void (refused(error) && forget()) }),
+    mutationCache: new MutationCache({ onError: (error) => void (refused(error) && forget(undefined, error)) }),
   });
   return client;
 }

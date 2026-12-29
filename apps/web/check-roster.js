@@ -48,7 +48,16 @@ before(async () => {
     if (one && world.lost) return res.destroy();
     if (one) return world.status === 200 ? json({ ...talk(names[one.slice(1) - 1]), ...world.talk }) : res.writeHead(world.status || 503).end();
     if (path === "/api/reader") return json(req.url.includes("agent=") ? { id: "score", key: "abcde12345678900" } : { name: "score.md", text: "A quiet entrance.\n\n".repeat(60) });
-    if (path === "/api/talk/usage" && world.plans) return json(world.plans);
+    if (path === "/api/away" && world.away) {
+      if (req.method === "GET") return typeof world.away === "number" ? res.writeHead(world.away).end() : json(world.away);
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      world.called.push(JSON.parse(body));
+      if (world.hold) await world.hold;
+      return world.no ? res.writeHead(world.no).end() : json(world.away);
+    }
+    if (path === "/api/talk/usage" && world.usageWait) await world.usageWait;
+    if (path === "/api/talk/usage" && world.plans) return typeof world.plans === "number" ? res.writeHead(world.plans).end() : json(world.plans);
     if (path.startsWith("/api/") || req.url === "/chorale/check-access") return res.writeHead(404).end();
     // Where the bar leads. Only that the door opened matters here.
     if (!req.url.startsWith("/chorale/react")) return res.writeHead(200, { "Content-Type": "text/html" }).end("<title>Elsewhere</title>");
@@ -69,7 +78,7 @@ after(async () => {
 });
 
 async function open({ query = "", width = 390, height = 740, size, ...more } = {}) {
-  world = { status: 200, agents: everyone(), unsent: [], removed: [], asked: [], slow: 0, ...more };
+  world = { status: 200, agents: everyone(), unsent: [], removed: [], asked: [], called: [], slow: 0, ...more };
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
   if (size) await context.addInitScript((size) => localStorage.setItem("choraleSize", size), String(size));
   const page = await context.newPage(), errors = [];
@@ -618,4 +627,118 @@ test("a refusal is said once and stays still while the Mac is asked again", asyn
     await page.getByText("isn’t allowed").waitFor({ state: "detached", timeout: 9000 });
     await close();
   }
+});
+
+const gone = {
+  singers: [{ id: "1893456000000-0123456789ab", name: "Invented Lark", canCall: true }, { id: "1893456000000-ba9876543210", name: "Invented Lark", canCall: false, command: "cd '/pretend/" + "long-folder/".repeat(8) + "' && claude --resume made-up" }],
+  june: { running: false, command: "codex resume made-up" },
+};
+for (const [width, size] of [[390, 20], [320, 30]])
+  test(`who has gone home is asked for only when opened, and each has a way back, at ${width} wide, ${size} px`, async () => {
+    const { page, row, close } = await open({ width, size, away: gone });
+    await row("Wren").waitFor();
+    const fold = page.locator("summary").filter({ hasText: "Gone home" });
+    assert.equal(world.asked.includes("GET /api/away"), false);
+    await fold.tap();
+    const list = page.getByRole("list", { name: "Gone home" });
+    await list.getByText("June isn’t running right now.").waitFor();
+    assert.equal(await list.getByRole("listitem").count(), 3);
+    await page.getByText("codex resume made-up").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}gone-${width}-${size}.png` });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+    // Two who share a name are told apart by their own IDs.
+    await page.getByRole("button", { name: "Call Invented Lark back" }).tap();
+    await page.getByText("Invented Lark is on the way back. Press “Look again” in a moment.").waitFor();
+    // The button has gone, so the place she was at is the words that took over from it.
+    assert.match(await page.evaluate(() => document.activeElement.textContent), /on the way back/);
+    assert.deepEqual(world.called, [{ id: gone.singers[0].id, act: "call" }]);
+    assert.match(page.url(), /\/react\/$/);
+    world.away = { singers: [], june: { running: true } };
+    await page.getByRole("button", { name: "Look again" }).tap();
+    await page.getByText("Nobody has gone home.").waitFor();
+    assert.equal(await list.count(), 0);
+    await close();
+  });
+
+test("a refusal takes away the list of who has gone, and trouble is said", async () => {
+  const { page, row, close } = await open({ away: 503 });
+  await row("Wren").waitFor();
+  await page.locator("summary").filter({ hasText: "Gone home" }).tap();
+  await page.getByText("The Mac can’t say who has gone home right now.").waitFor();
+  world.away = gone;
+  await page.getByRole("button", { name: "Look again" }).tap();
+  await page.getByText("codex resume made-up").waitFor();
+  world.away = world.status = 403;
+  await page.getByRole("button", { name: "Look again" }).tap();
+  await page.getByText("codex resume made-up").waitFor({ state: "detached" });
+  await page.getByText("This device isn’t allowed to read conversations.").waitFor({ timeout: 8000 });
+  await page.locator("summary").filter({ hasText: "Gone home" }).waitFor({ state: "detached" });
+  await close();
+});
+
+const lark = gone.singers[0], opened = async (more) => {
+  const stage = await open(more);
+  await stage.row("Wren").waitFor();
+  await stage.page.locator("summary").filter({ hasText: "Gone home" }).tap();
+  return stage;
+};
+test("a call the Mac refuses takes the list and its commands away, and says so", async () => {
+  const { page, close } = await opened({ away: gone, no: 403 });
+  await page.getByRole("button", { name: "Call Invented Lark back" }).tap();
+  await page.getByText("The Mac refused, so this list was put away. Press “Look again” to ask once more.").waitFor();
+  assert.equal(await page.getByText(/resume/).count(), 0);
+  // A look that then fails another way doesn't bring the old list back.
+  world.away = 503;
+  await page.getByRole("button", { name: "Look again" }).tap();
+  await page.getByText("The Mac can’t say who has gone home right now.").waitFor();
+  assert.equal(await page.getByText(/resume/).count(), 0);
+  world.away = gone;
+  world.no = 0;
+  await page.getByRole("button", { name: "Look again" }).tap();
+  await page.getByText("codex resume made-up").waitFor();
+  await close();
+});
+
+test("nothing looks again while a call is on its way", async () => {
+  let free;
+  const { page, close } = await opened({ away: gone, hold: new Promise((done) => (free = done)) });
+  await page.getByRole("button", { name: "Call Invented Lark back" }).tap();
+  await page.getByText("Calling Invented Lark back…").waitFor();
+  const looks = () => world.asked.filter((ask) => ask === "GET /api/away").length;
+  // Pressed all the same, though it says it is unavailable.
+  await page.getByRole("button", { name: "Look again" }).evaluate((el) => el.click());
+  await page.waitForTimeout(300);
+  assert.equal(looks(), 1);
+  assert.equal(await page.getByRole("button", { name: "Call Invented Lark back" }).count(), 0);
+  free();
+  await page.getByText("Invented Lark is on the way back.").waitFor();
+  await close();
+});
+
+test("what the Mac can't say about June, or about who is in a terminal, is said and never taken for an answer", async () => {
+  const { page, close } = await opened({ away: { singers: [], june: null } });
+  await page.getByText("The Mac can’t say right now whether June is running. Nobody else has gone home.").waitFor();
+  world.away = { singers: [{ ...lark, canCall: false, unsure: true }, { ...lark, id: "1893456000000-aaaaaaaaaaaa", name: "June" }], june: null };
+  await page.getByRole("button", { name: "Look again" }).tap();
+  await page.getByText("Invented Lark went home, but the Mac can’t say whether their conversation is still open there.").waitFor();
+  await page.getByText("Another singer called June has gone home.").waitFor();
+  assert.match(await page.locator("details[open]").innerText(), /can’t say right now whether June is running/);
+  assert.equal(await page.getByRole("button", { name: /^Call/ }).count(), 1);
+  await close();
+});
+
+test("a refusal elsewhere on the page puts away the gone home list right away", async () => {
+  let release;
+  const { page, close } = await opened({ away: gone, plans: 403, usageWait: new Promise((done) => (release = done)) });
+  await page.getByText("codex resume made-up").waitFor();
+  release();
+  await page.getByText("codex resume made-up").waitFor({ state: "detached" });
+  await page.getByText("The Mac can’t say who has gone home right now.").waitFor();
+  assert.equal(await page.getByText(/resume/).count(), 0);
+  world.status = 502;
+  world.plans = 0;
+  await page.waitForTimeout(200);
+  assert.equal(await page.getByText(/resume/).count(), 0);
+  await close();
 });

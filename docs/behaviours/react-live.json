@@ -36,6 +36,8 @@
     {"name": "The room fits at 320 pixels with 30 pixel text, and with the keyboard up the note she is answering stays in sight", "verify": "screen", "status": "built"},
     {"name": "Access refused anywhere takes the Green Room, the projects and their margins off the page at once, and nothing returns if the Mac is then out of reach", "verify": "screen", "status": "built"},
     {"name": "A conversation opened from the Green Room leads back to it by name, at the same place", "verify": "screen", "status": "built"},
-    {"name": "An unsent note and a thought both last while she moves between the places", "verify": "screen", "status": "built"}
+    {"name": "An unsent note and a thought both last while she moves between the places", "verify": "screen", "status": "built"},
+    {"name": "Gone home under the roster asks the Mac only when opened, and gives each singer their way back", "verify": "screen", "status": "built"},
+    {"name": "One call sent several times at once, as a browser may repeat it, starts one conversation", "verify": "test", "status": "built"}
   ]
 }

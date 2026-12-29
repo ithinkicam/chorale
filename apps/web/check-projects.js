@@ -72,6 +72,17 @@ before(async () => {
       const key = url.searchParams.get("document");
       return key ? json(words[key]) : json({ documents, unread: 1 });
     }
+    if (path === "/api/away") {
+      if (req.method === "GET") return json(world.away);
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      assert.equal(req.headers["x-chorale"], "1");
+      world.called.push(JSON.parse(body));
+      const answer = await world.answer?.();
+      if (answer === 0 || answer === 403) return refuse(answer);
+      if (answer) return res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ why: answer }));
+      return json({ singers: [], june: null });
+    }
     if (path === "/api/talk/agents") return json({ agents: world.singers });
     const one = /^\/api\/talk\/agents\/(\w+)$/.exec(path)?.[1];
     if (one && req.method === "POST") return world.sent.push(one), json({ landed: "started" });
@@ -98,7 +109,7 @@ after(async () => {
 });
 
 async function open({ at = "", width = 390, height = 740, size, before, ...more } = {}) {
-  world = { chorale, own: [kettle(), quilt], unread: 0, notes: {}, singers: singers(), asked: [], sent: [], fail: {}, wait: {}, ...more };
+  world = { chorale, own: [kettle(), quilt], unread: 0, notes: {}, singers: singers(), asked: [], sent: [], called: [], away: { singers: [], june: { running: true } }, fail: {}, wait: {}, ...more };
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
   if (size) await context.addInitScript((size) => localStorage.setItem("choraleSize", size), String(size));
   await context.addInitScript(() => {
@@ -628,13 +639,13 @@ test("talking about a project opens its last singer with a start in the box, uns
 
 test("June is only the one the Mac says, and any doubt about a name opens nobody", async () => {
   const cases = [
-    [[{ ...singers()[1], june: undefined }], "June", "June isn’t running right now."],
+    [[{ ...singers()[1], june: undefined }], "June", "June isn’t running, and the Mac can’t say right now how to bring them back."],
     [[singers()[0], { ...singers()[0], address: "t5" }], "Wren", "More than one singer is called Wren right now"],
     [[{ ...singers()[0], face: null }], "Wren", "A terminal is called Wren, but the Mac can’t say it’s the same singer."],
     [[{ ...singers()[0], remote: true }], "Wren", "Wren runs on another Mac"],
-    [[], "Wren", "Wren isn’t running right now."],
+    [[], "Wren", "Wren isn’t running, and there’s no sure way back to that conversation here."],
   ];
-  const { page, title, close } = await open({ at: "?project=pretend-kettle" });
+  const { page, title, close } = await open({ at: "?project=pretend-kettle", away: { singers: [], june: null } });
   await title("The pretend kettle").waitFor();
   for (const [here, name, said] of cases) {
     world.singers = here;
@@ -651,6 +662,125 @@ test("June is only the one the Mac says, and any doubt about a name opens nobody
   assert.match(page.url(), /agent=t2$/);
   await close();
 });
+
+const goneWren = (extra) => ({ id: "1893456000000-0123456789ab", name: "Wren", canCall: true, ...extra });
+const talkTo = (page, name) => page.getByRole("button", { name: "Talk to " + name }).tap();
+async function withNobody(more) {
+  const stage = await open({ at: "?project=pretend-kettle", singers: [], ...more });
+  await stage.title("The pretend kettle").waitFor();
+  assert.equal(world.asked.some((ask) => ask.includes("away")), false, "nobody is looked for until she asks");
+  return stage;
+}
+
+test("someone who has gone home is called back only by a press of its own, which opens, starts and sends nothing", async () => {
+  const { page, close } = await withNobody({ away: { singers: [goneWren()], june: null } });
+  await talkTo(page, "Wren");
+  await notice(page, "Wren has gone home. Calling back opens their conversation again on the Mac.");
+  assert.deepEqual(world.called, []);
+  const call = page.getByRole("button", { name: "Call Wren back" });
+  await call.evaluate((el) => (el.click(), el.click()));
+  await notice(page, "Wren is on the way back. Press “Talk to Wren” in a moment.");
+  assert.deepEqual(world.called, [{ id: goneWren().id, act: "call" }]);
+  assert.equal(await call.count(), 0);
+  assert.match(page.url(), /project=pretend-kettle$/);
+  assert.deepEqual([world.sent, await page.evaluate(() => Object.keys(localStorage).filter((key) => /draft/i.test(key)))], [[], []]);
+  world.singers = singers();
+  await talkTo(page, "Wren");
+  await page.getByRole("textbox", { name: "Message Wren" }).waitFor();
+  assert.deepEqual(world.sent, []);
+  await close();
+});
+
+test("a call the Mac turns down says why, and one whose answer is lost isn't pressed again by mistake", async () => {
+  const { page, close } = await withNobody({ away: { singers: [goneWren()], june: null }, answer: () => "Their folder has gone." });
+  const call = page.getByRole("button", { name: "Call Wren back" });
+  // Counted as the page asks. Chromium repeats a request by itself when a connection drops, and the Mac takes an ID once.
+  let asked = 0;
+  page.on("request", (one) => void (one.method() === "POST" && asked++));
+  await talkTo(page, "Wren");
+  await call.tap();
+  await notice(page, "Wren: Their folder has gone. Press “Talk to Wren” to look again.");
+  assert.equal(await call.count(), 0);
+  world.answer = () => 0;
+  await talkTo(page, "Wren");
+  await call.tap();
+  await notice(page, "Not confirmed. Press “Talk to Wren” to look again before calling.");
+  assert.equal(await call.count(), 0);
+  assert.equal(asked, 2);
+  assert.ok(world.called.every(({ id, act }) => id === goneWren().id && act === "call"));
+  await close();
+});
+
+test("a call refused while the projects may still be read says so", async () => {
+  const { page, close } = await withNobody({ away: { singers: [goneWren()], june: null }, answer: () => 403 });
+  await talkTo(page, "Wren");
+  await page.getByRole("button", { name: "Call Wren back" }).tap();
+  await notice(page, "The Mac refused that call. Press “Talk to Wren” to look again.");
+  await close();
+});
+
+test("where calling back is off, and for June, the command for the Mac is shown to copy", async () => {
+  const command = "cd '/pretend/" + "long-folder/".repeat(12) + "' && claude --resume 00000000-0000-4000-8000-000000000002";
+  for (const [width, size] of [[390, 20], [320, 30]]) {
+    const { page, close } = await withNobody({ width, size, away: { singers: [goneWren({ canCall: false, command })], june: { running: false, command: "codex resume made-up" } } });
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (words) => void (window.copied = words) } }));
+    await talkTo(page, "Wren");
+    await notice(page, "Wren has gone home. This command resumes them on the Mac.");
+    assert.equal(await page.getByRole("button", { name: /Call/ }).count(), 0);
+    await page.getByRole("button", { name: "Copy the command" }).tap();
+    await page.waitForFunction((words) => window.copied === words, command);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByText(command).scrollIntoViewIfNeeded();
+    await apart(page, () => page.screenshot({ path: join(shots, `gone-${width}-${size}.png`) }));
+    assert.deepEqual((await apart(page, () => new AxeBuilder({ page }).analyze())).violations, []);
+    await talkTo(page, "June");
+    await notice(page, "June isn’t running right now. This command resumes June on the Mac.");
+    await page.getByText("codex resume made-up").waitFor();
+    assert.equal(await page.getByText(command).count(), 0);
+    assert.equal(await page.evaluate((words) => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes(words), "resume"), false);
+    await close();
+  }
+});
+
+test("any doubt about who has gone offers no way back", async () => {
+  const { page, close } = await withNobody();
+  const wren = "Wren isn’t running, and ", june = "June isn’t running, and ";
+  for (const [away, name, said] of [
+    [{ singers: [goneWren(), goneWren({ id: "1893456000000-ba9876543210" })], june: null }, "Wren", wren + "there’s no sure way back"],
+    [{ singers: [goneWren({ name: "Rowan" })], june: null }, "Wren", wren + "there’s no sure way back"],
+    [{ singers: [goneWren({ canCall: false })], june: null }, "Wren", "Wren has gone home, and no way back was written down."],
+    [{ singers: [goneWren({ canCall: false, unsure: true })], june: null }, "Wren", "Wren went home, but the Mac can’t say whether their conversation is still open there."],
+    [{ singers: [goneWren({ name: "June" })], june: null }, "June", june + "the Mac can’t say right now"],
+    [{ singers: [], june: { running: false } }, "June", june + "no way back was written down."],
+    [{ singers: [], june: { running: true } }, "June", "The Mac can’t agree on whether June is running"],
+    [{ singers: "nonsense" }, "Wren", wren + "the Mac can’t say right now"],
+  ]) {
+    world.away = away;
+    await talkTo(page, name);
+    await notice(page, said);
+    assert.equal(await page.getByRole("button", { name: /^(Call|Copy the)/ }).count(), 0, said);
+  }
+  for (const status of [0, 503, 404]) {
+    world.fail = { "/api/away": status };
+    await talkTo(page, "Wren");
+    await notice(page, wren + "the Mac can’t say right now");
+  }
+  await close();
+});
+
+for (const when of ["looking", "calling"])
+  test(`access refused while ${when} for someone who has gone takes the project away`, async () => {
+    const { page, close } = await withNobody({ away: { singers: [goneWren()], june: null } });
+    if (when === "calling") {
+      await talkTo(page, "Wren");
+      await page.getByRole("button", { name: "Call Wren back" }).waitFor();
+      world.answer = () => 403;
+    }
+    world.fail = { "/api/projects": 403, "/api/shelf": 403, ...(when === "looking" && { "/api/away": 403 }) };
+    await (when === "calling" ? page.getByRole("button", { name: "Call Wren back" }).tap() : talkTo(page, "Wren"));
+    await forgotten(page);
+    await close();
+  });
 
 test("a singer found after she has gone elsewhere opens nothing", async () => {
   const { page, title, close } = await open({ at: "?project=pretend-kettle", wait: { "/api/talk/agents": 800 } });

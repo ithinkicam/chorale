@@ -22,6 +22,7 @@ import { marginStore } from "../return/margins/store.js";
 import { projectsApi } from "../return/index/api.js";
 import { ownApi } from "../return/own/api.js";
 import { homeApi } from "./phone/answers/home/api.js";
+import { absent } from "./phone/answers/home/away.js";
 import { homecoming } from "./phone/answers/home/home.js";
 import { bookmarksApi } from "./phone/answers/bookmarks.js";
 import { marginsApi } from "./phone/answers/margins.js";
@@ -114,6 +115,7 @@ async function live(config) {
       return JSON.parse((await run(homedir() + "/.local/bin/herdr-core", ["get", address, "--json"])).stdout).cwd;
     },
     home: homeApi({ host, login, granted, home }),
+    away: homeApi({ host, login, granted, home: absent({ home, june: june.where }) }),
   };
 }
 async function alerts(config, dir, contact) {
@@ -202,7 +204,7 @@ const readUsage = usageReader();
 const plans = usageApi({ ...identity, granted: checkGrant, read: readUsage });
 const diagram = diagramApi(identity);
 // Always behind the grant, whether or not the rest of the server is yet.
-const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, push, projects, shelf, margins, room: api.room, roomReact: api.roomReact }, usage: readUsage });
+const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, away: api.away, push, projects, shelf, margins, room: api.room, roomReact: api.roomReact }, usage: readUsage });
 const dir = new URL("../artifacts/phone/", import.meta.url);
 const files = {
   "": ["index.html", "text/html; charset=utf-8"],

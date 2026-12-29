@@ -145,3 +145,35 @@ test("a margin still being read when access is refused isn't left reading when t
   assert.deepEqual([data, fetchStatus], [undefined, "idle"]);
   stop();
 });
+
+test("gone home is put away with an error on another refusal, never re-asked or left reading", async () => {
+  const { client, asked, stop } = reading(async (name, times) => {
+    await soon(name === "away" && times > 1 ? 5000 : 5);
+    return name;
+  });
+  const away = new QueryObserver(client, { queryKey: ["away"], retry: false, staleTime: 0, gcTime: 0, queryFn: async () => (asked.away = (asked.away ?? 0) + 1, await soon(asked.away > 1 ? 5000 : 5), "away") });
+  const off = away.subscribe(() => {});
+  await soon();
+  assert.equal(away.getCurrentResult().data, "away");
+  assert.equal(asked.away, 1);
+  // First refusal clears loaded data without re-asking.
+  await new MutationObserver(client, { mutationFn: async () => { throw new Refused(403); } }).mutate().catch(() => {});
+  await soon(50);
+  assert.equal(away.getCurrentResult().data, undefined);
+  assert.equal(away.getCurrentResult().fetchStatus, "idle");
+  assert.equal(away.getCurrentResult().error?.status, 403);
+  assert.equal(asked.away, 1);
+  // Second refusal cancels an in-flight look without re-asking or sticking on fetching.
+  void away.refetch();
+  await soon(20);
+  assert.equal(away.getCurrentResult().fetchStatus, "fetching");
+  assert.equal(asked.away, 2);
+  await new MutationObserver(client, { mutationFn: async () => { throw new Refused(403); } }).mutate().catch(() => {});
+  await soon(80);
+  assert.equal(away.getCurrentResult().data, undefined);
+  assert.equal(away.getCurrentResult().fetchStatus, "idle");
+  assert.equal(away.getCurrentResult().error?.status, 403);
+  assert.equal(asked.away, 2);
+  off();
+  stop();
+});

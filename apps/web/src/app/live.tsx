@@ -6,6 +6,7 @@ import { faceUrl } from "./face";
 import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { iconButton, Page, Settings, SettingsButton, Switch, usePage } from "./page/page";
 import { useWordsOnly } from "./preferences";
+import { GoneHome } from "./talk/away/gone-home";
 import { Links } from "./talk/links";
 import { AloudSettings, useReadAloud } from "./talk/aloud";
 import { Profile } from "./talk/profile";
@@ -133,7 +134,7 @@ export function Talking() {
         <AloudSettings aloud={aloud} open={settings} wordsOnly={talking && wordsOnly} />
       </>}>
       {finding ? <Links from={links} heading={heading} />
-        : !agent ? <Roster singers={singers} error={error} place={place}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
+        : !agent ? <Roster singers={singers} error={error} place={place}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused && [403, 404].includes(error.status)) && <GoneHome />}{!(error instanceof Refused) && <Usage />}</Roster>
         : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading}>{linksFrom}</Profile></div>
         : <Talk key={agent} address={agent} bar={bar} keyboard={page.keyboard} aloud={aloud} />}
     </Page>

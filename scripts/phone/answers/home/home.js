@@ -36,7 +36,9 @@ export function homecoming({ run, readText, singers, queue, june, callBack = fal
         ({ address, state }) =>
           state === "live" && !saved.seats[address]?.unsure && saved.seats[address]?.session === one.session,
       );
-      return { ...one, saved, terminals, at };
+      // A terminal that last held them is open, and the roster can't say what is in it now.
+      const unsure = terminals.some(({ address, state }) => state === "live" && saved.seats[address]?.unsure && saved.seats[address].session === one.session);
+      return { ...one, saved, terminals, at, unsure };
     });
   }
 
@@ -64,7 +66,7 @@ export function homecoming({ run, readText, singers, queue, june, callBack = fal
     const drawn = address
       ? singer(saved, { address, app: at[0].agent, status: at[0].status })
       : singer(own, { address: "p", app: person.app, status: "idle" });
-    return [{ id: ready.id, name: person.name, face: drawn?.face ?? null, lead: ready.lead, address, ...stands }];
+    return [{ id: ready.id, name: person.name, face: drawn?.face ?? null, lead: ready.lead, address, ...stands, ...(one.unsure && { unsure: true }) }];
   }
 
   async function sendHome(one) {

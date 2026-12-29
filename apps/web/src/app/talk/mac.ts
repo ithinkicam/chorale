@@ -20,16 +20,33 @@ async function read(url: URL, signal: AbortSignal, wait = 10000) {
   return response.json();
 }
 
+/** The Mac understood and said no, with a reason to show. */
+export class TurnedDown extends Refused {
+  constructor(public why: string) {
+    super(409);
+  }
+}
+
+/** Opens the conversation of someone who has gone home, by the ID the Mac gave. Starting a program can take a while. */
+export async function callBack(id: string) {
+  const response = await ask(beside("away"), { id, act: "call" }, 60000);
+  const { why } = response.status === 409 ? await response.json().catch(() => ({})) : {};
+  if (typeof why === "string") throw new TurnedDown(why);
+  if (!response.ok) throw new Refused(response.status);
+}
+
 async function post(url: URL, body: unknown, wait: number) {
-  const response = await fetch(url, {
+  const response = await ask(url, body, wait);
+  if (!response.ok) throw new Refused(response.status);
+  return response;
+}
+const ask = (url: URL, body: unknown, wait: number) =>
+  fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Chorale": "1" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(wait),
   });
-  if (!response.ok) throw new Refused(response.status);
-  return response;
-}
 
 export const mac: Mac = {
   read: async (address, signal) => talkFrom(await readTalk("agents/" + encodeURIComponent(address), signal)),

@@ -15,6 +15,9 @@
     {"name": "A file opens over the project from the list or from words, leads to others, and Back returns to the same place", "verify": "screen", "status": "built"},
     {"name": "A file that can’t be read says why, and can be tried again only when that could help", "verify": "screen", "status": "built"},
     {"name": "Talking about a project puts a start in the box and never sends it, leaves alone whatever is already there, and never takes her away from words she has begun", "verify": "screen", "status": "built"},
-    {"name": "Any doubt about whose name it is opens nobody, and June is only the one the Mac says", "verify": "screen", "status": "built"}
+    {"name": "Any doubt about whose name it is opens nobody, and June is only the one the Mac says", "verify": "screen", "status": "built"},
+    {"name": "Someone who has gone home is called back only by a press of its own, which opens, starts and sends nothing", "verify": "screen", "status": "built"},
+    {"name": "Where calling back is off, and for June, the command for the Mac is shown to copy", "verify": "screen", "status": "built"},
+    {"name": "Any doubt about who has gone offers no way back", "verify": "screen", "status": "built"}
   ]
 }

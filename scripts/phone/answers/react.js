@@ -146,7 +146,7 @@ async function roster(singers, waiting) {
   };
 }
 
-/** Someone's profile. The session, folder and resume command stay on the phone's own page. */
+/** A running singer's profile. The session, folder and resume command stay on the phone's own page. */
 async function profile(singers, address) {
   const agent = await singers.about(address);
   if (!agent) return null;
@@ -284,6 +284,12 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
       res.setHeader("Cache-Control", "no-store");
       talk[shelf](req, res);
+      return true;
+    }
+    // Who has gone home, the way back to them, and calling one of them back. Sending anyone home stays on the phone's page.
+    if (sending && talk.away && path === "api/away") {
+      res.setHeader("Cache-Control", "no-store");
+      talk.away(req, res);
       return true;
     }
     // The live look. There is no way to write here, whatever the page asks.
