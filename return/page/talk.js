@@ -18,6 +18,7 @@ async function findSinger(name) {
   // A terminal can be given any name. Only a singer the Mac knows has a face.
   if (agent && (isJune || agent.face)) return { agent };
   if (agent) return { why: "A terminal is called " + name + ", but the Mac can’t say it’s the same singer. Nobody was opened.", way: choir };
+  if (isJune && !(await juneIsAway())) return { why: "The Mac can’t tell right now whether June is running, so nobody was opened. You can try again." };
   if (isJune) return { why: "June isn’t running right now. If there’s a command to resume June on the Mac, it’s on June’s profile.", way: { label: "Open June’s profile", href: "?view=profile" } };
   await readHomeward();
   const gone = homeward.singers.filter((singer) => singer.name === name && singer.state === "away");
@@ -27,6 +28,16 @@ async function findSinger(name) {
   if (canCall) return { why: name + " has gone home. You can call them back from The choir, under “Gone home”.", way: choir };
   if (command) return { why: name + " has gone home. This command resumes them on the Mac.", command };
   return { why: name + " has gone home, and no way back was written down. June may be able to help." };
+}
+
+/** Being off the list isn't enough: June's terminal may be open with the Mac unsure who is in it. */
+async function juneIsAway() {
+  try {
+    const res = await fetch("api/june", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    return res.ok && (await res.json()).running === false;
+  } catch {
+    return false;
+  }
 }
 
 /** "Talk about this", for one project's page. `lead` is who worked on it last, if anyone wrote that down. */

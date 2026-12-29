@@ -106,6 +106,7 @@ async function open(query = "", { world = herd(), width = 390, height = 700 } = 
         ...(stop ? { stop } : {}),
         ...(app ? { app } : {}),
         ...(profile ? { profile } : {}),
+        ...(agent.running === undefined ? {} : { running: agent.running }),
         ...(request ? { request } : {}),
         ...(queue ? { queue } : {}),
         ...(canQueue ? { canQueue } : {}),
@@ -1197,6 +1198,55 @@ describe("Phone page", { concurrency: true, timeout: 50000 }, () => {
       assert.match(page.url(), /view=live&agent=t3$/);
       assert.equal(await page.locator("textarea").inputValue(), "Half a thought");
     }
+    await close();
+  });
+
+  test("June's resume command goes while the Mac can't tell whether June is open, and comes back once it can", async () => {
+    const world = profiled(), june = world.agents[0], known = { profile: june.profile, running: undefined, status: june.status };
+    const away = { running: false, status: "Not running", profile: known.profile };
+    const doubt = { running: null, status: "Can’t tell", profile: { command: null, session: null, earlier: [] } };
+    const { page, close } = await open("?view=profile", { world });
+    const command = page.locator(".profile .command"), cant = page.getByText("The Mac can’t tell right now whether June is already open.");
+    for (const state of [known, away]) {
+      Object.assign(june, state);
+      await command.waitFor();
+      assert.equal(await command.innerText(), "codex resume " + session);
+      assert.equal(await cant.count(), 0);
+      Object.assign(june, doubt);
+      await cant.waitFor();
+      assert.equal(await command.count(), 0);
+      assert.equal(await page.getByRole("button", { name: /Cop/ }).count(), 0);
+      assert.doesNotMatch(await page.locator("main").innerText(), /codex resume|isn’t running|Not running/);
+    }
+    await shot(page, "profile-june-unsure");
+    await close();
+  });
+
+  test("June's command goes when the Mac stops answering, and another singer's stays", async () => {
+    const world = profiled();
+    const { page, close } = await open("?view=profile", { world });
+    const command = page.locator(".profile .command");
+    await command.waitFor();
+    await page.route("**/api/june", (route) => route.fulfill({ status: 503 }));
+    await page.getByText("The Mac can’t tell right now whether June is already open.").waitFor();
+    assert.equal(await command.count(), 0);
+    await page.unroute("**/api/june");
+    await page.route("**/api/june", (route) => route.fulfill({ json: { name: "June", key: "k", draftKey: null, status: "Not running", running: false, turns: [], profile: world.agents[0].profile } }));
+    await command.waitFor();
+    await close();
+    const other = await open("?view=profile&agent=t3", { world: profiled() });
+    await other.page.locator(".profile .command").waitFor();
+    await other.page.route("**/api/agents/t3", (route) => route.fulfill({ status: 503 }));
+    await other.page.getByText("Can’t reach Rowan.").waitFor();
+    assert.equal(await other.page.locator(".profile .command").count(), 1);
+    await other.close();
+  });
+
+  test("June's conversation says when the Mac can't tell, and not that June has gone", async () => {
+    const world = profiled();
+    Object.assign(world.agents[0], { running: null, status: "Can’t tell", canSend: false, profile: { command: null, session: null, earlier: [] } });
+    const { page, close } = await open("?view=live", { world });
+    await page.locator("#notice", { hasText: "The Mac can’t tell right now whether June is running." }).waitFor();
     await close();
   });
 

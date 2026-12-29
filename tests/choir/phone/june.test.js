@@ -173,6 +173,53 @@ test("June not running says so, keeps her face and resume command, and takes not
   assert.deepEqual(await room.rows(), [["t2", "Wren", false]]);
 });
 
+test("June in an open terminal the roster can't vouch for is neither running nor away, and has no command", async () => {
+  const room = herd(atT1());
+  const { draftKey } = await room.june.source.read();
+  const command = async () => (await room.june.source.read()).profile.command;
+  room.state.saved = people({ t1: { ...seat("p1", 1, 10), unsure: true } });
+  const doubt = await room.june.source.read();
+  assert.deepEqual([doubt.name, doubt.running, doubt.status, doubt.canSend, doubt.draftKey], ["June", null, "Can’t tell", false, null]);
+  assert.doesNotMatch(JSON.stringify(doubt), /codex resume|0{8}-0000-4000-8000-0{11}1/, "nothing here says which conversation it would be");
+  assert.equal((await room.june.where()).unsure, true);
+  await assert.rejects(room.june.source.send("hi", [], draftKey), (e) => e.status === 409 && /can't tell/.test(e.message));
+  assert.equal(room.sends().length, 0);
+  // Sure again: first closed, and then open and known.
+  room.state.terminals = {};
+  assert.equal((await room.june.source.read()).running, false);
+  assert.equal(await command(), "codex resume " + id(1));
+  assert.equal((await room.june.where()).unsure, false);
+  Object.assign(room.state, atT1());
+  const back = await room.june.source.read();
+  assert.deepEqual([back.address, back.status, "running" in back], ["t1", "idle", false]);
+});
+
+test("While the Mac can't tell, no earlier conversation is listed either, whichever seat is in doubt", async () => {
+  const doubt = (seat) => ({ ...seat, unsure: true });
+  for (const [seats, open] of [
+    [{ t1: doubt(seat("p1", 1, 10, 1)), t7: seat("p1", 2, 70, 9) }, ["t1"]],
+    [{ t1: doubt(seat("p1", 1, 10, 1)), t7: doubt(seat("p1", 2, 70, 9)) }, ["t1", "t7"]],
+    [{ t1: { person: "p1", pid: 10, since: 1, unsure: true } }, ["t1"]],
+  ]) {
+    const room = herd({ saved: people(seats), terminals: Object.fromEntries(open.map((address) => [address, terminal(10, 1)])) });
+    const said = await room.june.source.read();
+    assert.equal(said.running, null);
+    assert.deepEqual(said.profile.earlier, []);
+    assert.doesNotMatch(JSON.stringify(said), /0{8}-0000-4000-8000/);
+    // Once it is known that they have closed, the rest are listed again.
+    room.state.terminals = {};
+    assert.equal((await room.june.source.read()).profile.earlier.length, 1);
+  }
+});
+
+test("June found in one terminal is running, whatever an older one is doing", async () => {
+  const room = herd({
+    saved: people({ t1: { ...seat("p1", 1, 10, 5), unsure: true }, t7: seat("p1", 1, 70, 6) }),
+    terminals: { t1: terminal(10, 1), t7: terminal(70, 1) },
+  });
+  assert.equal((await room.june.source.read()).address, "t7");
+});
+
 test("June in two terminals is followed to the seat that changed last", async () => {
   const room = herd({
     saved: people({ t1: seat("p1", 1, 10, 9), t7: seat("p1", 2, 70, 4) }),

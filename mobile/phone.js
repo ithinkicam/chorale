@@ -289,6 +289,7 @@ async function poll(c) {
     c.readOnly = next.readOnly === true;
     c.transcript = !c.address || next.transcript === true;
     c.away = next.running === false;
+    c.unsure = next.running === null;
     c.key = next.key;
     c.left = next.left;
     c.turns = next.turns;
@@ -1032,7 +1033,7 @@ function liveConversation(c) {
             : c.readOnly
               ? empty + "You can read " + who(c) + " here, but not send. Use Terminal to reply."
               : "") ||
-        (c.away ? who(c) + " isn’t running right now." : "") ||
+        (c.away ? who(c) + " isn’t running right now." : c.unsure ? "The Mac can’t tell right now whether " + who(c) + " is running." : "") ||
         (photos.loading ? "Preparing photo…" : photos.error && (c.notice || photos.error)) ||
         aloud.trouble ||
         (c.tooLong?.(c.draft) ? "That’s too long for one message to " + who(c) + ". Shorten it, or send it in two." : "") ||
@@ -1167,6 +1168,9 @@ function profileView(c) {
     return el;
   };
   function resume(profile) {
+    // June may be open where the Mac can't see, and the command could open the same conversation twice.
+    if (!c.address && (c.unsure || c.offline))
+      return [element("p", "The Mac can’t tell right now whether " + who(c) + " is already open. The command will be here once it can.")];
     const command = profile?.command;
     if (!command) return [element("p", "No resume ID yet")];
     const button = element(
@@ -1191,6 +1195,7 @@ function profileView(c) {
       c.address,
       c.profile,
       c.offline,
+      c.unsure,
     ]);
     if (next === painted) return;
     painted = next;

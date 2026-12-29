@@ -93,7 +93,11 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
     throw changed(message);
   };
 
-  function away(saved, { id, person }) {
+  /**
+   * June in no terminal the Mac can name. If one of her terminals is open and the roster can't say what is in it, she
+   * may still be there, so nothing here says which conversation to resume.
+   */
+  function away(saved, { id, person }, unsure) {
     const { name, sessions } = person;
     const app = person.app ?? "codex";
     const session =
@@ -110,22 +114,22 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
           app,
           address: null,
           turns: [],
-          status: "Not running",
-          running: false,
+          status: unsure ? "Can’t tell" : "Not running",
+          running: unsure ? null : false,
           draftKey: null,
           canSend: false,
           transcript: false,
           face: singer(own, { address: "june", app, status: "idle" })?.face ?? null,
           profile: {
-            command: resumeCommand(app, session),
-            session,
-            earlier: sessions.filter((s) => s !== session),
+            command: unsure ? null : resumeCommand(app, session),
+            session: unsure ? null : session,
+            earlier: unsure ? [] : sessions.filter((s) => s !== session),
             terms: termsOf(person),
             ...(storyOf(person) ? { story: storyOf(person) } : {}),
           },
         };
       },
-      send: refuse(name + " isn't running right now"),
+      send: refuse(unsure ? "The Mac can't tell whether " + name + " is running" : name + " isn't running right now"),
     };
   }
 
@@ -224,10 +228,13 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
         if (!failed) here ??= { address, found, info, status: info.status.state };
       }
     }
+    const unsure = seatsOf(saved, id).some(([address, seat]) => seat.unsure && !!live?.has(address));
     return {
       address: here?.address ?? null,
       name: person.name,
       strangers,
+      // A terminal of hers is open, and the roster can't say what is in it.
+      unsure,
       // Her seats where nobody has just confirmed that it is her.
       doubtful: new Set(seats.map(([a]) => a).filter((a) => !seen.has(a))),
       source: here
@@ -239,7 +246,7 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
           )
         : failed
           ? unreachable(person.name)
-          : hers(away(saved, june)),
+          : hers(away(saved, june, unsure)),
     };
   }
 

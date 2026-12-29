@@ -37,6 +37,7 @@ async function open({ agents = [june, wren], home = [], homeStatus = 200, chat =
     if (path === "agents") return mac.fail ? route.abort() : route.fulfill({ json: { agents: mac.agents, queue: { counts: {}, unsent: [], problem: "" } } });
     if (path === "home") return route.fulfill({ status: mac.homeStatus, json: { singers: mac.home } });
     if (path === "shelf") return route.fulfill({ json: { projects: [], unread: 0 } });
+    if (path === "june" && "running" in mac.chat) return route.fulfill({ status: mac.chat.status ?? 200, json: { name: "June", running: mac.chat.running } });
     if (path !== "june" && !path.startsWith("agents/")) return route.fulfill({ status: 404 });
     const address = path === "june" ? "t1" : path.slice(7);
     const name = mac.agents.find((agent) => agent.address === address)?.name;
@@ -196,7 +197,7 @@ describe("Talking about a project", { concurrency: 3, timeout: 60000 }, () => {
     });
 
   test("June away, or a Mac that can't answer, opens nobody, and she can try again", async () => {
-    const { page, mac, to, said, noticed, close } = await open({ agents: [{ ...june, pinned: false }] });
+    const { page, mac, to, said, noticed, close } = await open({ agents: [{ ...june, pinned: false }], chat: { running: false } });
     await to("June").tap();
     await said("June isn’t running right now");
     assert.equal(await page.locator("article a").getAttribute("href"), "?view=profile");
@@ -204,7 +205,15 @@ describe("Talking about a project", { concurrency: 3, timeout: 60000 }, () => {
     await to("June").tap();
     await said("Can’t reach the Mac. Nobody was opened.");
     assert.equal(await page.locator("article a").count(), 0);
-    Object.assign(mac, { fail: false, agents: [june] });
+    // Not on the list isn't the same as gone. June's terminal may be open with nobody sure who is in it.
+    mac.fail = false;
+    for (const chat of [{ running: null }, { running: undefined }, { running: false, status: 503 }]) {
+      mac.chat = chat;
+      await to("June").tap();
+      await said("The Mac can’t tell right now whether June is running, so nobody was opened. You can try again.");
+      assert.equal(await page.locator("article a").count(), 0);
+    }
+    Object.assign(mac, { agents: [june], chat: {} });
     await to("June").tap();
     await noticed("The project is in the box.");
     await close();
