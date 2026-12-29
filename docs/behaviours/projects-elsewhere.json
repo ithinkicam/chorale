@@ -1,0 +1,30 @@
+{
+  "feature": "Projects kept outside Chorale",
+  "plan": "return/README.md",
+  "behaviours": [
+    {"name": "Chosen projects can share a wiki and reach into another home", "verify": "test", "status": "built"},
+    {"name": "Each says which home, note, heading and revision its words came from", "verify": "test", "status": "built"},
+    {"name": "Only the chosen parts leave, and never where a home is", "verify": "test", "status": "built"},
+    {"name": "With nothing chosen there is nothing to show, and looking makes nothing", "verify": "test", "status": "built"},
+    {"name": "One project that can't be read leaves the others, and says why only on this Mac", "verify": "test", "status": "built"},
+    {"name": "A part never runs on under a heading that was not chosen", "verify": "test", "status": "built"},
+    {"name": "Ordinary notes still show, and stop at the next heading", "verify": "test", "status": "built"},
+    {"name": "Tables are left out, with or without lines at their edges", "verify": "test", "status": "built"},
+    {"name": "A failure leaves a line on this Mac that says where to look, and no private words", "verify": "test", "status": "built"},
+    {"name": "A link in a home that leads out of it is refused", "verify": "test", "status": "built"},
+    {"name": "A selection others can open, a link in its place, or a mistake in it stops everything", "verify": "test", "status": "built"},
+    {"name": "On this Mac, a check names what will show and what won't, without the words", "verify": "test", "status": "built"},
+    {"name": "The running server gives chosen projects only to Cami with the grant, even with its gate off", "verify": "test", "status": "built"},
+    {"name": "A request can't name a file, a home or a project, or change anything", "verify": "test", "status": "built"},
+    {"name": "A selection that can't be trusted gives a number and no words", "verify": "test", "status": "built"},
+    {"name": "With nothing chosen the answer is an empty list, and without the live API there is none", "verify": "test", "status": "built"},
+    {"name": "Several phones looking at once read the notes once", "verify": "test", "status": "built"},
+    {"name": "They sit among the others and fit at 320 pixels with 30 pixel words", "verify": "screen", "status": "built"},
+    {"name": "The built page holds nothing from the private selection", "verify": "screen", "status": "built"},
+    {"name": "Their words are never stored, and thoughts stay in this browser under each project", "verify": "screen", "status": "built"},
+    {"name": "A direct link waits for its project, and one that isn't there opens the shelf", "verify": "screen", "status": "built"},
+    {"name": "Their arrival doesn't move what is being read, typed or tapped", "verify": "screen", "status": "built"},
+    {"name": "Being out of reach keeps what was read, and a refusal takes it away", "verify": "screen", "status": "built"},
+    {"name": "One that can't be read is said in words, and with none chosen the shelf is as before", "verify": "screen", "status": "built"}
+  ]
+}

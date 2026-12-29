@@ -1,0 +1,35 @@
+export const themes = {
+  Midnight: {
+    background: "#100e24",
+    panel: "#1c1936",
+    text: "#faf7ff",
+    muted: "#ccc5eb",
+    line: "#786f9d",
+    accent: "#c4adff",
+    action: "#8deacb",
+    onAction: "#13112a",
+    focus: "#ffe68e",
+    selected: "#39305a",
+    waiting: "#ffcf9b",
+  },
+  Velvet: {
+    background: "#210e20",
+    panel: "#33182f",
+    text: "#fff6ea",
+    muted: "#e9cada",
+    line: "#98708d",
+    accent: "#ffb7d2",
+    action: "#fed39b",
+    onAction: "#241121",
+    focus: "#92f9da",
+    selected: "#57223e",
+    waiting: "#9deacc",
+  },
+};
+export const dyes = {
+  Violet: "#603995",
+  Green: "#196549",
+  Red: "#ac3049",
+  White: "#dfd8f6",
+  Rose: "#ce659a",
+};

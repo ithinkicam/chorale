@@ -1,0 +1,17 @@
+{
+  "feature": "A singer’s stand and Cami’s bookmarks, on the phone",
+  "plan": "docs/architecture/music-stand.md",
+  "ui": "scripts/phone/checks/look/stand.js",
+  "behaviours": [
+    {"name": "Selecting words within one message shows the ribbon on the right of the ledge, and nothing shows otherwise", "verify": "screen", "status": "built"},
+    {"name": "A bookmark keeps the exact passage, and a tap on it leads back to its place without touching the draft", "verify": "screen", "status": "built"},
+    {"name": "Sharing shows the words and who will read them first, and Cancel shares nothing", "verify": "screen", "status": "built"},
+    {"name": "A double tap on Whole choir never shares, at any width or text size", "verify": "screen", "status": "built"},
+    {"name": "A message further back than the page goes opens by itself in the stand", "verify": "screen", "status": "built"},
+    {"name": "Removing takes a bookmark off, never its message, and a Mac that can't be reached changes nothing", "verify": "screen", "status": "built"},
+    {"name": "A private bookmark reaches its own singer and nobody else, not even as a count", "verify": "test", "status": "built"},
+    {"name": "Sharing sends the words and nothing that leads back to the conversation", "verify": "test", "status": "built"},
+    {"name": "Only Cami's own device with the grant can read or change bookmarks", "verify": "test", "status": "built"},
+    {"name": "Nothing new is kept from a private conversation, and what was kept can still go", "verify": "test", "status": "built"}
+  ]
+}

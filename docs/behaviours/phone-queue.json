@@ -1,0 +1,197 @@
+{
+  "feature": "Messages from the phone that wait",
+  "plan": "docs/phone.md",
+  "ui": "scripts/phone/checks/queue.js",
+  "behaviours": [
+    {
+      "name": "A phone message waits for the turn to end and goes once, in order",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's follow-up goes first, because the phone waits longer",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The same request twice, or its lost reply tried again, queues one message",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Waiting messages survive a server restart, in a file only Cami's account can read",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A restart in the middle of a send sets the message aside, never to go again",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An uncertain send is set aside, and a refused one stays",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Nothing goes after a usage stop, to a prompt, or once sending is switched off",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A new conversation, process or closed terminal sets messages aside and never redirects them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "What an earlier conversation held is shown in the new one",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Messages for a singer who has gone are listed with their words until Cami removes them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "June's messages stay with June, wherever she is and while she is away",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "If June is now in another terminal, her message isn't typed into the old one",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Edit keeps the server's copy until the page has it, and never touches one on its way",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Cami's own Send waits for nothing, and a follow-up never overlaps it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A Send that meets a follow-up on its way is refused",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Photos that can't be prepared set the message aside before anything is typed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A file that can't be read is left alone, and the phone says so",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message that can't be saved isn't accepted, and one can't go unless the file can say so",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only one server can hold the messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Queue is offered only where a message could wait",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Twenty messages can wait for one singer, and no more",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone can queue, see, edit and remove through the server, for June too",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A queued message is held to the same checks as a sent one",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A page from before the queue still sends, and a server without one offers none",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message that has waited twelve hours is set aside",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Time a singer spends stopped on a request doesn't count toward the twelve hours",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Time stopped on a request is remembered through a restart, even one it began or ended in",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Time an earlier program at the terminal spent stopped isn't credited to messages for the next one",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A file from before stopped time was kept is still read, and all its time so far counts",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "While the singer can't be seen, no message is set aside for its age",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Core is asked with a longer limit for a send, and its refusals keep their meaning",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone's list says whom it still holds a message for, until news of the next turn can arrive",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A queued send records only a proven landing and forgets it after two minutes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A send notice states only what Herdr's reply proves, once, and keeps today's words when doubtful",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Messages wait, go once and in order through the real server, killed partway, in a separate core",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A look at the Mac that began before Queue doesn't hold back what she sees",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A look at the Mac that began before Send doesn't hold back what she sees",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Queue, Edit and Remove work by touch on Cami's iPhone, and read well with VoiceOver",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

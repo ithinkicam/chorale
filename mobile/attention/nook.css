@@ -1,0 +1,49 @@
+.compose {
+  position: relative;
+}
+/* The singer sits on the message box, or on the rule above whatever else is there.
+   Words pass behind them, and the end of the conversation scrolls clear. */
+#nook {
+  position: absolute;
+  left: var(--nook-left);
+  bottom: calc(100% - var(--nook-feet));
+  width: var(--nook-width);
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px var(--background));
+}
+/* .compose begins at the footer's padding, so both parents share a left edge. */
+.compose > #nook {
+  left: calc(var(--nook-left) - 10px);
+}
+#app:has(#nook) .thread {
+  padding-bottom: var(--nook-rise);
+  scroll-padding-bottom: var(--nook-rise);
+}
+/* One singer, one face. Hers stays beside her own words. */
+.chat:has(~ footer #nook) .avatar,
+#app:has(#nook) .thread .by:not(.Cami) .avatar {
+  display: none;
+}
+#app:has(#nook) #latest {
+  max-width: calc(100% - var(--nook-left) - var(--nook-width) - 22px);
+}
+footer:has(.compose > #nook) {
+  border-top-color: transparent;
+}
+/* A border rather than padding, so a long draft can't scroll under their feet. */
+.compose:has(> #nook) textarea {
+  border-width: calc(var(--nook-feet) - 4px) 0 0;
+  border-color: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.compose:has(> #nook) textarea:focus-visible {
+  box-shadow: none;
+}
+footer:has(> #nook) {
+  padding-top: calc(var(--nook-feet) + 3px);
+}
+footer.beside #notice {
+  padding-left: calc(var(--nook-left) + var(--nook-width) - 2px);
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "example-seed-shelf",
+  "title": "Seed library shelf",
+  "returnLabel": "Open the shelf plan",
+  "stopped": "plan.md#where-we-stopped",
+  "changed": "plan.md#what-changed",
+  "ideas": ["plan.md#loose-thoughts", "labels.md#colours-to-try"]
+}

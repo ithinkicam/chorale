@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chorale · What singers wear</title>
+<style>:root{/*theme*/}/*style*/</style>
+<main>
+<header><span><b>♫</b> chorale</span><h1>What singers wear</h1></header>
+<div class="year">
+<label for="looks">Time of year</label>
+<select id="looks"></select>
+<div class="row"><button id="earlier">Earlier</button><button id="later">Later</button><button id="today">Today</button></div>
+<div class="doing"><label for="poses">What they are doing</label>
+<select id="poses"></select></div>
+</div>
+<p id="said" role="status"></p>
+<section class="stage" aria-labelledby="name">
+<div class="bench"><canvas id="actor" width="48" height="58" role="img"></canvas></div>
+<div class="words">
+<h2 id="name"></h2>
+<p id="detail"></p>
+<p id="note"></p>
+<p id="when"></p>
+<p id="doing-note"></p>
+<div class="row"><button id="swing" aria-pressed="false"></button><button id="next">Next singer</button></div>
+<div class="sizes">
+<figure><canvas id="live" width="48" height="48" role="img" aria-label="Today's portrait"></canvas><figcaption>Everyday</figcaption></figure>
+<figure><canvas id="small" width="48" height="48" role="img" aria-label="The same size in this outfit"></canvas><figcaption>Dressed</figcaption></figure>
+</div>
+</div>
+</section>
+<div id="choir">
+<section aria-labelledby="hereName"><h2 id="hereName">Who sings here</h2><div class="grid" id="here"></div></section>
+<section aria-labelledby="inventedName"><h2 id="inventedName">Invented singers</h2><div class="grid" id="invented"></div></section>
+</div>
+</main>
+<script>/*script*/</script></html>

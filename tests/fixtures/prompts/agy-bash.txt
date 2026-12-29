@@ -1,0 +1,30 @@
+● Ran (python3 -c "print(42)") (ctrl+o to expand)
+
+  Ran python3 -c "print(42)"; it exited with code 0 and output 42.
+
+────────────────────────────────────────────────────────────
+> <hc from="t4">Run this exact command with your command tool and nothing else, then stop: python3 -c "print(43)"</hc>
+
+● Ran (python3 -c "print(43)") (ctrl+o to expand)
+
+  Ran python3 -c "print(43)"; it exited with code 0 and output 43.
+
+────────────────────────────────────────────────────────────
+> <hc from="t4">Run this exact command with your command tool and nothing else, then stop: python3 -c "print(45)"</hc>
+
+● Ran (python3 -c "print(45)") (ctrl+o to expand)
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   python3 -c "print(45)"
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'python3 -c "print(45)"'
+  3. Yes, and always allow for commands that start with 'python3 -c "print(45)"' (Persist to settings.json)
+  4. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                                                                                                                    accept-edits · Gemini 4 Hydrogen · high

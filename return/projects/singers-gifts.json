@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "singers-gifts",
+  "title": "Gifts that singers make each other",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "resting",
+  "stopped": "docs/architecture/character-continuity.md#where-this-stands",
+  "changed": {
+    "note": "docs/architecture/character-continuity.md#what-changed-last"
+  },
+  "back": [
+    "docs/architecture/character-continuity.md#an-easy-way-back-in",
+    "docs/architecture/character-continuity.md#one-gift-start-to-finish"
+  ]
+}

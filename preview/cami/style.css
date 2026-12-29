@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--size,1.125rem)/1.5 "IBM Plex Mono",ui-monospace,monospace;color-scheme:dark;overflow-wrap:break-word}
+main{max-width:720px;margin:auto;padding:12px clamp(12px,3vw,32px) 40px}
+header{display:flex;align-items:baseline;gap:4px 20px;flex-wrap:wrap;color:var(--accent);margin-bottom:12px}
+header b{color:var(--action)}
+h1,p,figure{margin:0}
+h1{font-size:1.2em;color:var(--text)}
+canvas{display:block;image-rendering:pixelated}
+.stage{position:sticky;top:0;z-index:1;display:flex;align-items:end;justify-content:center;gap:20px;padding:12px;background:var(--panel);border-radius:0 0 16px 16px}
+#large{width:192px;height:192px}
+#small{width:48px;height:48px}
+figure{display:grid;justify-items:center;gap:4px;color:var(--muted);font-size:max(13px,.7em);text-align:center;min-width:0}
+fieldset{border:0;margin:20px 0 0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:8px;font-weight:600;color:var(--accent)}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px}
+label{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;background:var(--panel);border:2px solid var(--line);border-radius:8px;cursor:pointer}
+label:has(:checked){border-color:var(--accent);background:var(--selected)}
+label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent);outline:none}
+form p,#stays{margin-top:12px;color:var(--muted)}
+#stays{margin:24px 0}
+details{border-top:2px solid var(--line)}
+summary{min-height:48px;padding:10px 0;cursor:pointer;font-weight:600;color:var(--accent)}
+summary:focus-visible{outline:3px solid var(--focus)}
+details p,ul{margin:0 0 12px}
+ul{padding-left:1.2em}
+#said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-height:560px),(max-width:360px){#large{width:144px;height:144px}}
+@media(max-height:420px){.stage{position:static}}

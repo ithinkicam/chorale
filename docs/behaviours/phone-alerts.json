@@ -1,0 +1,471 @@
+{
+  "feature": "Choosing phone alerts",
+  "plan": "docs/phone.md",
+  "behaviours": [
+    {
+      "name": "Quiet hours can cross midnight, in the phone's own time zone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only whole, sensible choices are kept",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A phone from before the choices keeps the alerts it had",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each phone's choices are its own, private, and survive a restart and a new visit",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Turning alerts off forgets that phone and its choices, and no other",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Damaged choices fall back to the alerts a phone had before",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone saves choices and turns alerts off through the server, with the same checks as before",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A finished turn Cami began sends one alert with the singer's name and nothing else",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Finished turns that weren't Cami's stay quiet, and so does a singer another one started",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "If Cami has already looked on the Mac, a finished turn stays quiet, unless she sent it from the phone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer sent back to work, or given the next message, hasn't finished yet",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer who rests, works and rests again within ten seconds is told of once, after the last rest",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "While a message still waits for a singer, it hasn't finished, and the last turn gives one alert",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "If the waiting message is removed or set aside, the finished alert still comes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message that can't go holds the finished alert for a minute, and each turn still gives one at most",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message that goes just as its minute ends gives one alert, for the turn it starts",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A pause for a request is part of the same turn",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A turn that was stopped, ran out of usage, or can't be read says nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "No transcript is read for finished turns unless a phone wants them now",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A turn that ended while Herdr's news was away is still noticed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each phone gets requests as it chose, and an older one as always",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Requests still waiting when quiet hours end come as one alert",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "One request left in the morning reads as it would have, and an answered one is dropped",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Nothing waiting in the morning means no alert, then or later",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The morning alert waits for Herdr, survives a restart, and never repeats if the disk is full",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Whether a phone wants an alert is asked again for every try",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each program's transcript says whether Cami spoke in a turn",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Another singer's message isn't Cami's",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A stop counts only after Cami's last words",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A retry never reaches a phone that has since turned alerts off, or gone quiet",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A phone that already has alerts keeps them, with nothing to press",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Each choice is saved as it is made, and shown again on the next visit",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Quick changes end with the last one, on the page and the Mac",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A choice the Mac didn't take goes back, and says so",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Quiet hours that begin and end together, or have no time, aren't saved",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An answer that comes after a bad time leaves the warning and the time, and earlier changes are saved",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A switch flipped while a bad time shows is saved at once, with the last quiet hours that were fine",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A change that fails while a bad time shows goes back, and the page says both",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "With both alerts off, the page says none will come",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Turning alerts off tells the phone and the Mac, and they stay off",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Alerts turned off while the Mac is away still stop, and a failure is never called off",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Before alerts are on there is one button, and an older or missing server offers no choices",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The controls are named, large, and fit 320 pixels with the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The real server tells a request once after quiet hours, even if it restarted during them",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A request left open for days is told after its own night only",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request replaced by a newer one is left to the newer one's own alert",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "How long it has been quiet is counted from the start of this night",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Setting quiet hours in the night brings back nothing already sent",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Requests held for a phone survive a restart, and damaged ones are dropped",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A new request just after quiet hours isn't mistaken for a repeat of one held back",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The same singer still buzzes a phone at most once in two minutes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The clocks changing in the night don't move the morning alert",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request that came in the night while the server was off is still told",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request that says more about itself is still the same request",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A program that closed partway through never finishes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request whose retry ran into quiet hours is told once in the morning",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Saving other hours in the night keeps what was held, and no longer wanting requests drops it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An alert opens its conversation in the open page, and photos and words stay in the one she left",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A message on its way when an alert is tapped still arrives, once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An alert closes what is open over the page, and one for this conversation only looks again",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "With no page open an alert opens one, and a preview is sent on at once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An alert still gets there when the phone never says whether the page came forward",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An alert never takes the page outside Chorale",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An older page that doesn't answer is loaded again, and gets there",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An older worker still moves a new page, and the new worker takes over without closing it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A singer finishing on one phone's screen is told only to the other phones",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request comes even when that conversation is on the screen",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A phone shows a conversation only while it keeps asking about it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only a well-formed name from the page counts as a phone, and old ones are dropped",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The page's word counts only once the conversation was read, and only from Cami's own devices",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The page says which conversation it is showing only while that is really in front of her",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "One look isn't enough, as she may have locked the phone before its answer came",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The page never says it is showing a conversation when the Mac can't find the conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The page never says it is showing a conversation when the Mac can't find June's conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The page never says it is showing a conversation when the conversation can't be understood and comes empty",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The page never says it is showing a conversation when drawing the page fails",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Looks count from when the page asked, however slowly they were answered",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Tapping an alert on Cami's iPhone moves the open app and keeps a photo in its draft",
+      "verify": "screen",
+      "status": "planned"
+    },
+    {
+      "name": "When several singers need Cami at once, the first alerts right away and the rest come together",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A single singer waiting after the first gets its own full alert when the ten seconds end",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request queued in a burst that is answered before flush sends nothing, and a new one later alerts right away",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A queued request that is answered and arrives again inside the burst alerts once with its newest wording",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Herdr failing during flush never drops a queued request",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Quiet hours starting during a burst holds the queued requests instead of dropping or sending them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each phone tracks its own burst window independently",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A request arriving after the burst deadline by the clock but before its timer joins it instead of losing queued requests",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A restart inside the ten-second burst loses no waiting request, and never sends one twice after flush",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Flush asks Herdr about all waiting singers together",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Separate bursts use distinct topics so an earlier group alert is not replaced",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer that asks again while flush waits on Herdr alerts only once",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A group alert retry is skipped if all waiting singers were answered meanwhile",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The regular look for held requests leaves a burst alone, even while Herdr is slow",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A push that never gets through doesn't hold up another singer's request",
+      "verify": "test",
+      "status": "built"
+    }
+  ]
+}

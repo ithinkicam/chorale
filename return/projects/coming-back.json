@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "chorale-coming-back",
+  "title": "Notes for when you come back to a singer",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/architecture/coming-back.md#where-this-stands",
+  "changed": {
+    "note": "docs/architecture/coming-back.md#what-changed-last",
+    "commits": [
+      "mobile/attention/bookmark.js",
+      "shared/choir/room/left.js"
+    ]
+  },
+  "ideas": [
+    "docs/architecture/coming-back.md#points-to-revisit"
+  ],
+  "back": [
+    "docs/architecture/coming-back.md#an-easy-way-back-in"
+  ]
+}

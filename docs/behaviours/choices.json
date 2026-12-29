@@ -1,0 +1,82 @@
+{
+  "feature": "One place for the choices that are Cami's",
+  "plan": "docs/architecture/choices.md",
+  "ui": "preview/choices/check.js",
+  "behaviours": [
+    {
+      "name": "A choice joins the list only with a suggestion, what carries on and what waits",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Two singers asking the same thing make one choice, in the first one's words",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Silence and not now never reach a singer as a choice",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Her own words go back as they are, and count as no option",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "She can change an answer until a singer has it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A question that changed can't take an answer to the old one",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer can take a choice back only when it is gone or she already said, never for waiting",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Asking again never undoes not now",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A second singer's stakes are shown, and a different question is kept apart",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer who asks after the answer still finds it, unless it adds a lasting effect",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "a small question with a long effect is marked before its options",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "no option is chosen for her, and nothing is counted or aged",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "cards keep their places when she answers one",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "nothing waiting reads as good news",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "words she typed stay when the page closes or an answer is refused",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

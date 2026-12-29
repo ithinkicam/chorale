@@ -1,0 +1,106 @@
+{
+  "feature": "Antigravity conversations in the chat",
+  "plan": "docs/conversation-view-plan.md",
+  "behaviours": [
+    {
+      "name": "An Antigravity agent's conversation is found from the conversation lock its process holds open",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "With no conversation lock open, the view says there is no conversation to show",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Your Antigravity messages appear, taken from inside the user request tags",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Antigravity's replies appear, and system messages are left out",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Antigravity's tool calls fold into a run of steps with readable descriptions",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each Antigravity tool call gets the next result after it, without the timing header lines",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An Antigravity tool call with no result before the next message is marked not run",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Antigravity agents get the Chat / Terminal toggle",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An Antigravity agent's chat shows in place of its terminal",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An Antigravity singer's conversation shows on the phone, without tool data",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone shows no Antigravity conversation unless exactly one is certain",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Notes in an Antigravity conversation keep their sender, and not a later singer's name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Long tool results don't push an Antigravity conversation off the phone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone never sends to an Antigravity singer, whatever the settings allow",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A changed Antigravity conversation or process stops reading",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Large files an Antigravity singer writes don't push words off the phone, or take a reply with them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Requests from an Antigravity singer can still be answered from the phone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only what you typed counts as yours in an Antigravity conversation",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An Antigravity step recorded twice shows once, as it ended",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A live Antigravity singer's conversation reads well on Cami's phone",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  font: 20px/1.48 Plex, ui-monospace, monospace;
+  -webkit-text-size-adjust: 100%;
+  --rule: color-mix(in srgb, var(--line) 38%, var(--background));
+}
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  min-height: 44px;
+  margin: calc(env(safe-area-inset-top) + 4px) 12px 0;
+  font-weight: 600;
+}
+iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+}
+main {
+  flex: 1;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: calc(env(safe-area-inset-top) + 14px) 14px 24px;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font-size: 1.4rem;
+}
+h2 {
+  margin: 1.6rem 0 0.6rem;
+  font-size: 1.1rem;
+}
+h3 {
+  font-size: 1rem;
+}
+main p {
+  color: var(--muted);
+  font-size: max(16px, 0.85rem);
+}
+ul {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+li {
+  position: relative;
+  padding: 8px 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  scroll-margin: 12px;
+}
+h3 a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  line-height: 1.25;
+}
+/* The whole card opens it. */
+h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+h3 a:focus-visible {
+  outline: 0;
+}
+h3 a:focus-visible::after {
+  outline: 3px solid var(--focus);
+}
+h3 img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+.preview-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-top: env(safe-area-inset-top);
+}
+.preview-links .back {
+  margin-top: 4px;
+}
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    .preview-links {
+      padding-top: calc(env(safe-area-inset-top) + 16px);
+    }
+    main {
+      padding-top: calc(env(safe-area-inset-top) + 20px);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: calc(env(safe-area-inset-top) + 16px);
+      background: var(--background);
+      pointer-events: none;
+    }
+  }
+}

@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--size,20px)/1.5 Plex,"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark;overflow-wrap:anywhere}
+main{max-width:680px;margin:auto;padding:16px 16px 48px}
+h1,h2,p,ol,ul{margin:0;padding:0}
+h1{font-size:1.3em}
+h2{font-size:1em;color:var(--accent);margin-bottom:8px}
+section{margin-top:32px}
+ol,ul{list-style:none}
+.muted{color:var(--muted)}
+#wall{padding:18px 16px;background:var(--panel);border:2px solid var(--accent);border-radius:14px}
+#question{font-size:1.2em;line-height:1.35;font-weight:600}
+#from:not(:empty){margin-top:8px}
+.answers li{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+canvas{flex:none;width:48px;height:48px;image-rendering:pixelated}
+.who{font-weight:600}
+button,textarea{font:inherit;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 14px;width:100%}
+button{min-height:56px;text-align:left}
+.main{border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.stack{display:grid;gap:12px;margin-top:12px}
+.stack small{display:block;font-size:clamp(.9em,18px,1em);color:var(--muted)}
+#happened:not(:empty){margin-top:14px}
+label{display:block;margin:20px 0 8px;font-weight:600}
+details+details{margin-top:8px}
+summary{min-height:48px;padding:10px 0;font-weight:600;cursor:pointer}
+#reading .speaker{margin-top:.8em}
+#past>li{padding:12px 0;border-top:1px solid var(--line)}
+#past .answers li:last-child{border:0}

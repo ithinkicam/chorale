@@ -1,0 +1,57 @@
+{
+  "feature": "A line at the top that says who needs her, a preview",
+  "plan": "preview/list-line/README.md",
+  "ui": "preview/list-line/check.js",
+  "behaviours": [
+    {
+      "name": "The line names a singer who is out of sight, and nothing moves",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The line names a singer who is out of sight, and nothing moves, at 320 pixels with the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A very long name is cut short, and needs you stays whole",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The line leads to the singer it names, and names the next one once they are answered",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Each singer is said once, when they first need her, and again only if they need her again",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Someone already waiting when the page opens is in the line, and isn't said",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The line doesn't change who it leads to under a finger",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Jumps is today's list, with no line, and the made-up singers carry over",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The button she pressed stays put and keeps focus when a singer needs her",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "One button makes singers need her a few seconds later, then answers everyone",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

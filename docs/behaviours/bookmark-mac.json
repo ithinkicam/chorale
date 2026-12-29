@@ -1,0 +1,21 @@
+{
+  "feature": "A singer’s bookmark in Conversation on the Mac",
+  "plan": "docs/architecture/coming-back.md",
+  "behaviours": [
+    {"name": "On the Mac, a singer's note opens on demand, in the same words as the phone", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a conversation without a note has no bookmark, and one left later appears", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a note shows only in the conversation it belongs to", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a new conversation's note waits until its messages are on screen", "verify": "test", "status": "built"},
+    {"name": "On the Mac, opening and closing a note leaves the draft, the queue and the reading place alone", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a private conversation has no bookmark, even with a note still on disk", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a note others could read or have swapped isn't shown", "verify": "test", "status": "built"},
+    {"name": "On the Mac, an open note survives a missed look", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a note taken back while open stays closed when another is left", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a conversation that can't be read shows no note", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a note says whether more work followed", "verify": "test", "status": "built"},
+    {"name": "On the Mac, Escape closes a note", "verify": "test", "status": "built"},
+    {"name": "On the Mac, notes are looked for no more often than the conversation, and an unchanged one draws nothing", "verify": "test", "status": "built"},
+    {"name": "On the Mac, a transcript says when Cami and other singers last spoke", "verify": "test", "status": "built"},
+    {"name": "On the Mac, an open note can be read whole at Cami's window size, and the buttons beside the draft still fit", "verify": "screen", "status": "planned"}
+  ]
+}

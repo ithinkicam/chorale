@@ -1,0 +1,16 @@
+{
+  "feature": "Projects on the phone",
+  "plan": "docs/phone.md",
+  "behaviours": [
+    {"name": "Every project fits at 320 pixels with 30 pixel text", "verify": "screen", "status": "built"},
+    {"name": "A conversation keeps its draft, its photo and the place being read", "verify": "screen", "status": "built"},
+    {"name": "Going back returns to the same card, and to the place in a project", "verify": "screen", "status": "built"},
+    {"name": "A half-written thought stays with its project, and never reaches a conversation", "verify": "screen", "status": "built"},
+    {"name": "Projects sit under the state the singers gave them, and the finished ones are folded", "verify": "screen", "status": "built"},
+    {"name": "Something new is marked in words until the project is opened, and never on a first visit", "verify": "screen", "status": "built"},
+    {"name": "A folded group says in words when something inside is new, and stops once it is opened", "verify": "screen", "status": "built"},
+    {"name": "A project that has gone, or a strange address, opens the shelf", "verify": "screen", "status": "built"},
+    {"name": "It can be used without touch, in a sensible order", "verify": "screen", "status": "built"},
+    {"name": "The page carries the notes named in the selection, and nothing that could end its script", "verify": "screen", "status": "built"}
+  ]
+}

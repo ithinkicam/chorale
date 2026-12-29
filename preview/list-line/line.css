@@ -1,0 +1,92 @@
+/* The live page has a summary of its own now. This is the sketch it came from. */
+#asking {
+  display: none;
+}
+/* Two short lines, whether or not anyone needs her, so the list never moves. */
+#needLine {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(2.5rem + 14px);
+  margin: 8px 5px;
+  padding: 0 7px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--muted);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#needLine b,
+#needLine span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#needLine span {
+  font-size: max(15px, 0.77rem);
+}
+#needLine.waiting {
+  background: var(--panel);
+  border-color: var(--waiting);
+  color: var(--text);
+}
+#needLine.waiting span {
+  color: var(--waiting);
+}
+footer.places:has(.tryList) {
+  display: block;
+}
+.tryList {
+  display: flex;
+}
+footer.places:has(.tryList) button {
+  flex: 1;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px;
+  border: 2px solid var(--line);
+  color: var(--accent);
+  font-size: max(15px, 0.77rem);
+  line-height: 1.2;
+}
+.tryList button:first-child {
+  border-radius: 12px 0 0 0;
+}
+.tryList button:last-child {
+  border-left: 0;
+  border-radius: 0 12px 0 0;
+}
+.tryList button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--selected);
+  box-shadow: inset 0 -4px var(--accent);
+}
+footer.places:has(.tryList) #tryNeed {
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+.agent small[hidden] {
+  display: none;
+}
+/* A row is the same size whatever its word is, so the ones below it stay put. */
+.list.still {
+  padding-top: 4px;
+}
+.still .agent.waiting {
+  margin: 0;
+  padding: 16px 5px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--waiting);
+}
+.still .who b {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.still .status {
+  min-width: 14ch;
+}
+/* A preview has no Playroom of its own to open. */
+nav a[href="previews/"] {
+  display: none;
+}

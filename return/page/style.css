@@ -1,0 +1,6 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--background);color:var(--text);font:max(20px,1.25rem)/1.5 "IBM Plex Mono",ui-monospace,monospace;color-scheme:dark;overflow-wrap:anywhere}
+main{max-width:1120px;margin:auto}
+h1:focus{outline:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}

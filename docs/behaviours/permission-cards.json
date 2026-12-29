@@ -1,0 +1,76 @@
+{
+  "feature": "Answering permission prompts from the chat",
+  "plan": "docs/conversation-view-plan.md",
+  "behaviours": [
+    {
+      "name": "A numbered permission prompt is read as its choices, each answered by its number key",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Antigravity's numbered prompt is read the same way, and earlier lines marked with > are ignored",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An unnumbered prompt is answered by moving from the marked choice with up or down, then enter",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A choice above the marked one is reached with up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A choice that wraps onto the next line keeps its whole text",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A screen with no prompt gives no choices",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A choice is sent only while the agent is still blocked on the same prompt",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The card's heading is herdr's summary of the prompt",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A blocked agent's chat shows each choice as a large button, and pressing one answers the prompt",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "One request takes one answer, from however many phones and however often it is retried",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An answer that may have been pressed is never pressed again",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "When the terminal can't be reached before the press, the phone hears that nothing was pressed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Longer, narrower and unfamiliar lists either match their keys or show no buttons",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An answer meant for an earlier request presses nothing, even when the choices match",
+      "verify": "test",
+      "status": "built"
+    }
+  ]
+}

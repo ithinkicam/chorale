@@ -1,0 +1,21 @@
+{
+  "feature": "Who is on what, together, as a preview",
+  "plan": "preview/coming-back/together/README.md",
+  "ui": "preview/coming-back/together/check.js",
+  "behaviours": [
+    {"name":"An ask never means somebody took it","verify":"test","status":"built"},
+    {"name":"Nobody can pick up another singer's ask, or end what they don't hold","verify":"test","status":"built"},
+    {"name":"One part can ship while the singer who began it still explores another","verify":"test","status":"built"},
+    {"name":"A singer's side keeps where they left off beside what others did since","verify":"test","status":"built"},
+    {"name":"A thought stays a thought","verify":"test","status":"built"},
+    {"name":"Working says nothing about on what","verify":"test","status":"built"},
+    {"name":"A singer who finished everything has nothing open, and only one with no step hasn't said","verify":"test","status":"built"},
+    {"name":"An opened list of steps stays with its own piece when the order changes","verify":"screen","status":"built"},
+    {"name":"What a singer was asked is never shown as their own words","verify":"screen","status":"built"},
+    {"name":"Names and events read as sentences","verify":"test","status":"built"},
+    {"name":"An ask nobody picked up has an empty place instead of a face","verify":"screen","status":"built"},
+    {"name":"Leaving a singer's page returns to that singer in the list","verify":"screen","status":"built"},
+    {"name":"Everything fits at 320 pixels with the largest text","verify":"screen","status":"built"},
+    {"name":"Cami decides whether Work or Singers comes first, and whether Hasn't said helps","verify":"screen","status":"planned"}
+  ]
+}

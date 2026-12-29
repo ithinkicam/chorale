@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "chat-history",
+  "title": "Chat history",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/quests/chat-history.md#where-this-stands",
+  "changed": {
+    "note": "docs/quests/chat-history.md#what-changed-last",
+    "commits": ["docs/quests/chat-history.md"]
+  },
+  "back": [
+    "docs/quests/chat-history.md#an-easy-way-back-in"
+  ]
+}

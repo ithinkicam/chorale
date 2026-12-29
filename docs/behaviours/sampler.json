@@ -1,0 +1,13 @@
+{
+  "feature": "Call and answer, a sampler for two recordings, as a preview",
+  "plan": "docs/phone.md",
+  "ui": "preview/samples/check.js",
+  "behaviours": [
+    {"name":"A take is found again by its settings, whatever order they are named in","verify":"test","status":"built"},
+    {"name":"Going back to a kept take adds no copy, and the page says which one is back","verify":"screen","status":"built"},
+    {"name":"A file that is refused says why beside its own clip, and the old clip stays","verify":"screen","status":"built"},
+    {"name":"Words, not only color, say whether a clip loops and which one is playing","verify":"screen","status":"built"},
+    {"name":"If the sound never wakes, the page says so","verify":"screen","status":"built"},
+    {"name":"Cami's recordings stay in the tab, and nothing sends or stores them","verify":"screen","status":"built"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "feature": "How much is left of each plan",
+  "plan": "docs/architecture/usage.md",
+  "behaviours": [
+    {"name": "Each program's limits come out in one shape", "verify": "test", "status": "built"},
+    {"name": "What a report leaves out or gets wrong is unknown, never zero", "verify": "test", "status": "built"},
+    {"name": "Nothing that says whose account it is gets through", "verify": "test", "status": "built"},
+    {"name": "Saying the same again doesn't make a reading newer, unless something else in it is", "verify": "test", "status": "built"},
+    {"name": "Without a reset time the latest report counts, and one with a time is better", "verify": "test", "status": "built"},
+    {"name": "A program that won't stop is stopped, with anything it started", "verify": "test", "status": "built"},
+    {"name": "An idle session repeating an old report never hides a newer one", "verify": "test", "status": "built"},
+    {"name": "Times are said as someone would say them", "verify": "test", "status": "built"},
+    {"name": "A limit says what is left and when it starts again", "verify": "test", "status": "built"},
+    {"name": "Once a limit has started again the old number is gone, not zero", "verify": "test", "status": "built"},
+    {"name": "The pace is only said when it would run out early and enough has gone by", "verify": "test", "status": "built"},
+    {"name": "Programs are asked only when someone looks, and at most every five minutes", "verify": "test", "status": "built"},
+    {"name": "One that can't answer keeps its last reading, is left alone for a while, and doesn't stop the others", "verify": "test", "status": "built"},
+    {"name": "Readings are private to this account, and a damaged one is unknown", "verify": "test", "status": "built"},
+    {"name": "The status line keeps Claude's limits, and speaks only when one is near", "verify": "test", "status": "built"},
+    {"name": "A singer can ask how much is left from a terminal", "verify": "test", "status": "built"},
+    {"name": "Only Cami's page can see it, and an error gives no reason", "verify": "test", "status": "built"},
+    {"name": "A date that isn't in the calendar, or a stop with no time, never holds a message", "verify": "test", "status": "built"},
+    {"name": "Each plan says what is left, when it starts again and how old that is", "verify": "screen", "status": "built"},
+    {"name": "A limit nearly used up shows without opening anything", "verify": "screen", "status": "built"},
+    {"name": "The Mac is asked every five minutes, and it stays open meanwhile", "verify": "screen", "status": "built"},
+    {"name": "When the Mac can't answer the last reading stays and says so", "verify": "screen", "status": "built"},
+    {"name": "Without the grant, or with a server from before this, nothing shows", "verify": "screen", "status": "built"}
+  ]
+}

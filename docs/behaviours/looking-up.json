@@ -1,0 +1,262 @@
+{
+  "feature": "The singer sits on the message box and looks up when a message is taken",
+  "plan": "docs/phone.md",
+  "ui": "scripts/phone/checks/look/acknowledge.js",
+  "behaviours": [
+    {
+      "name": "The portrait looks up once when a message is taken, and not before or again",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Send anyway goes straight to the singer too, so the portrait looks up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued, refused or lost message gets no look, and keeps its draft unless it was queued",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Nothing moves with reduced motion, a hidden page, or while she reads further up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A singer with a letter, or a picture that never came, just takes the message",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Someone else in that terminal never looks up for a message meant for the last one",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A look ends at once when she leaves, the page is hidden, the singer changes or motion is turned off",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The real look moves nothing else, asks for nothing, and leaves the portrait as it was",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "What she types next is kept while the portrait looks up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer has one face, and Cami keeps hers",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Words pass behind the singer, and scrolling to the end brings them clear",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Whatever is above the box, the singer sits over it and covers no control",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A button that floats at the right of the ledge doesn't make the singer hop",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stays put while she writes, and a long draft never runs under their feet",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "With hardly any room for the conversation, the singer leaves it to the words",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer goes on looking when a reply comes and the status changes",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A second message starts one new look, never two at once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still with reduced motion, for a queued message, or while she reads further up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "With no room, no resting picture or a face it can't draw, the portrait looks up instead",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The figure is silent, takes no taps, and asks for its picture once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "With reading aloud on, the Read button waits until the singer has looked",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued message has the singer look up when it reaches them, once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued message is noticed whichever the Mac tells of first, the list or the conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued message is still noticed after a long turn has pushed the older messages off the page",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Of two queued messages with the same words, one that is removed elsewhere gets no look",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Two queued messages with the same words each get a look when they arrive",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued message she removes and sends again gets one look",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A queued message is noticed in a conversation that was empty",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: phone",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: narrow",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: narrow largest",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: landscape",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits on the message box, looks up once and stays, covering nothing: desktop",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A picture that comes late moves nothing she is reading when she is caught up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A picture that comes late moves nothing she is reading when she is reading further up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when she types",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when she reads back",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when she opens Settings",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when she leaves",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when the page is hidden",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when motion is turned off",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when someone else takes that terminal",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer stops looking at once when the room runs out",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when it was removed on another device",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when it was set aside unsent",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when she is writing another",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when she is reading further up",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when the page was away when it went",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The singer sits still for a queued message when motion is reduced",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Cami sees a singer look up on her iPhone and says whether it stays",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

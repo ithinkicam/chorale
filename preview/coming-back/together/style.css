@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--size,20px)/1.5 Plex,"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark;overflow-wrap:anywhere}
+main{max-width:680px;margin:auto;padding:16px 16px 48px}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}
+h1{font-size:1.3em}
+h2{font-size:1.1em}
+h3{font-size:1em;color:var(--accent);margin-top:16px}
+ol,ul{list-style:none}
+.muted{color:var(--muted)}
+button{font:inherit;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 14px;min-height:56px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#views{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#views button{flex:1 1 auto;padding:10px 8px}
+#views button[aria-pressed="true"]{border-color:var(--accent);font-weight:600;box-shadow:inset 0 -4px var(--accent)}
+.card{margin-top:16px;padding:16px;background:var(--panel);border-radius:14px}
+.line{display:flex;gap:12px;align-items:flex-start;margin-top:14px}
+canvas{flex:none;width:48px;height:48px;image-rendering:pixelated}
+/* Nobody has this yet, so it has an empty place where a face would be. */
+.empty{flex:none;width:48px;height:48px;border:2px dashed var(--muted);border-radius:10px}
+.open{display:block;width:100%;text-align:left;margin-top:12px}
+.open .line{margin:0}
+.open span:not(.line){display:block}
+.open b{display:block}
+/* At the largest text the words go under the face. */
+.line{flex-wrap:wrap}
+.line>:last-child{flex:1 1 9em;min-width:0}
+details{margin-top:12px}
+summary{min-height:48px;padding:10px 0;font-weight:600;cursor:pointer}
+details li{padding:8px 0;border-top:1px solid var(--line)}
+details .muted{display:block}
+section{margin-top:32px}
+#next{width:100%;text-align:left;margin-top:12px}
+#next:disabled{color:var(--muted)}
+#happened:not(:empty){margin-top:14px}

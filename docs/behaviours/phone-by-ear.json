@@ -1,0 +1,77 @@
+{
+  "feature": "The phone page by ear",
+  "plan": "docs/phone.md",
+  "ui": "scripts/phone/checks/listen.js",
+  "behaviours": [
+    {
+      "name": "A request is announced by name, never by its words, and so is the next one",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An answer is never followed by the news that the singer still needs one",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A check asked for before an answer brings no old news or failure after it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "One missed check doesn't announce the same request again, or lose her place",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A request that changes or goes while she is on it leaves her at the heading",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Opening the profile while a message is being removed causes no error",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The list keeps its place when a singer's status changes, and says when the Mac is out of reach",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Moving between pages starts at the new page's heading",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Removing or editing a waiting message says so and stays by the list",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Copying and removing an unsent message say so",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Latest leaves her in the conversation, and Edit leaves her on her page",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A notice's area is there before its words, and takes no room while empty",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Each message says who is speaking, and dots and arrows are not read out",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A long request leaves the message box on screen at 320 pixels with the largest text",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

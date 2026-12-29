@@ -1,0 +1,17 @@
+{
+  "feature": "Notes in a project's margin",
+  "plan": "return/README.md",
+  "behaviours": [
+    {"name": "Cami's note on a project she keeps elsewhere, or on Chorale's shelf, comes back as hers", "verify": "test", "status": "built"},
+    {"name": "Only Cami's own device with the grant can read or leave a note, even with the server's gate off", "verify": "test", "status": "built"},
+    {"name": "A request can't name a path, an author or a project the server doesn't know", "verify": "test", "status": "built"},
+    {"name": "Notes sent together are all kept, in order, and one sent twice is kept once", "verify": "test", "status": "built"},
+    {"name": "Several programs writing at once lose nothing", "verify": "test", "status": "built"},
+    {"name": "Notes are private files in one place for every checkout, and nothing is made by looking", "verify": "test", "status": "built"},
+    {"name": "A damaged or linked note is counted and left alone, and an open folder is refused", "verify": "test", "status": "built"},
+    {"name": "Words are kept as written, without anything unseen", "verify": "test", "status": "built"},
+    {"name": "The next singer reads where a project stands, the way back and its notes, by its id", "verify": "test", "status": "built"},
+    {"name": "A singer's note carries their own name, and only a known singer can leave one", "verify": "test", "status": "built"},
+    {"name": "Leaving a note starts nothing and tells no singer", "verify": "test", "status": "built"}
+  ]
+}

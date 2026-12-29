@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "new-reply",
+  "title": "Whether a new reply makes a sound",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "preview/new-reply/README.md#where-this-stands",
+  "changed": {
+    "note": "preview/new-reply/README.md#what-changed-last",
+    "commits": [
+      "scripts/phone/alerts/showing.js",
+      "preview/new-reply/news.js",
+      "preview/new-reply/sound.js"
+    ]
+  },
+  "back": [
+    "preview/new-reply/README.md#an-easy-way-back-in"
+  ]
+}

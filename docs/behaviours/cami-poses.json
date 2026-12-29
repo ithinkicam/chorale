@@ -1,0 +1,23 @@
+{
+  "feature": "Cami's poses and belongings",
+  "plan": "docs/ROADMAP.md",
+  "ui": "preview/cami/check.js",
+  "behaviours": [
+    {"name": "Cami's live portrait hasn't changed by a pixel", "verify": "test", "status": "built"},
+    {"name": "The usual choice is her live portrait exactly, and it is still", "verify": "test", "status": "built"},
+    {"name": "No pose or belonging touches her face, and her hair and clothes keep their colors", "verify": "test", "status": "built"},
+    {"name": "Every choice looks different, and nothing is cut off at the edge", "verify": "test", "status": "built"},
+    {"name": "Both hands are always there, and an empty hand is really empty", "verify": "test", "status": "built"},
+    {"name": "Whatever she holds is in her hand, not beside it", "verify": "test", "status": "built"},
+    {"name": "In both hands the baton slants, and the mug shows its handle", "verify": "test", "status": "built"},
+    {"name": "A waving hand stands out from her hair", "verify": "test", "status": "built"},
+    {"name": "Moving is a pixel at most, and ends where it began", "verify": "test", "status": "built"},
+    {"name": "Choices are named for what she does or holds, with a source for each", "verify": "test", "status": "built"},
+    {"name": "The page opens on her usual portrait, holding still", "verify": "screen", "status": "built"},
+    {"name": "A choice stays until she makes another, and no other choice changes with it", "verify": "screen", "status": "built"},
+    {"name": "Coming Back to the page never leaves the ticks and the portrait apart", "verify": "screen", "status": "built"},
+    {"name": "Movement stops when she says so, and never starts when the device asks for less", "verify": "screen", "status": "built"},
+    {"name": "The figure stays in view and nothing is cut off at 320 pixels with the largest text", "verify": "screen", "status": "built"},
+    {"name": "Cami decides whether her live portrait can change, and where a choice shows", "verify": "screen", "status": "planned"}
+  ]
+}

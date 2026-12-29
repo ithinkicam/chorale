@@ -1,0 +1,12 @@
+{
+  "feature": "Recognizing a singer after a change of model",
+  "plan": "docs/ROADMAP.md",
+  "ui": "preview/familiar/check.js",
+  "behaviours": [
+    {"name": "each keepsake can be told apart, and none covers the face", "verify": "test", "status": "built"},
+    {"name": "every question has one reply of each kind, in an order that gives nothing away", "verify": "test", "status": "built"},
+    {"name": "Portraits, names and models stay hidden until Cami asks to see them", "verify": "screen", "status": "built"},
+    {"name": "Not sure is an answer, nothing is marked right or wrong, and answers are kept while the page is open", "verify": "screen", "status": "built"},
+    {"name": "Cami decides whether a singer who changes program is still that singer", "verify": "screen", "status": "planned"}
+  ]
+}

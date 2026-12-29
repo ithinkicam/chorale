@@ -1,0 +1,52 @@
+{
+  "feature": "Reading a file on the phone",
+  "plan": "docs/phone.md",
+  "ui": "scripts/phone/checks/look/reader.js",
+  "behaviours": [
+    {
+      "name": "Drawing a conversation asks for no file, and a tap asks for that one",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A file is only words: no markup, pictures, diagrams or links but to the web",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Closing leaves the place, the draft and the focus as they were, and keeps none of the file",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The keyboard opens a file, a heading is found, and Back returns to where the last one was",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "What can’t be read says so plainly, and Try again is there only when it could help",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An answer that comes after Close shows nothing",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "June’s conversation asks with the address she has on the list",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A project offers its files and the note behind the way back, and asks only on a tap",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "One name for two files opens neither",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

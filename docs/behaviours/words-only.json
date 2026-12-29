@@ -1,0 +1,27 @@
+{
+  "feature": "Names and words only",
+  "plan": "docs/ROADMAP.md",
+  "ui": "scripts/phone/checks/look/ledge.js",
+  "behaviours": [
+    {"name": "Mac words only follows a known conversation and keeps the latest hundred choices", "verify": "test", "status": "built"},
+    {
+      "name": "Names and words only keeps the recipient, place and draft on this phone",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Names and words only keeps the photo and the permission request without submitting either",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Names and words only stops a look already playing and keeps the next delivery still",
+      "verify": "screen",
+      "status": "built"
+    },
+    {"name": "Names and words only waits for a conversation it can be kept for", "verify": "screen", "status": "built"},
+    {"name": "Long replies stay where they were when portraits go and when they come back", "verify": "test", "status": "built"},
+    {"name": "A lookup that fails for a moment keeps names and words only, the reading place and the way back", "verify": "test", "status": "built"},
+    {"name": "A new conversation starts with portraits, even after a failed lookup, and the old choice stays with the old one", "verify": "test", "status": "built"}
+  ]
+}

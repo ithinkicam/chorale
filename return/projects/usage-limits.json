@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "usage-limits",
+  "title": "Usage limits",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/quests/usage-limits.md#where-this-stands",
+  "changed": {
+    "note": "docs/quests/usage-limits.md#what-changed-last",
+    "commits": [
+      "shared/choir/room/usage",
+      "mobile/asking/usage.js"
+    ]
+  },
+  "back": [
+    "docs/quests/usage-limits.md#an-easy-way-back-in"
+  ]
+}

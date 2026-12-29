@@ -1,0 +1,58 @@
+/* Scoped styles for the reusable conversation ledge singer.
+   No global element or ID selectors; hosts opt in with these classes and --nook-* variables. */
+
+.chorale-nook-root {
+  position: relative;
+}
+
+.chorale-nook-figure {
+  position: absolute;
+  left: var(--nook-left, 12px);
+  bottom: calc(100% - var(--nook-feet, 17px));
+  width: var(--nook-width, 88px);
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 10;
+  filter: drop-shadow(0 0 3px var(--c-background, var(--background, transparent)));
+}
+
+/* Composer sits inside footer padding, so align relative to the composer box. */
+.chorale-nook-figure--footer {
+  left: var(--nook-left, 12px);
+}
+
+/* Ensures the final message scrolls clear of the seated figure. */
+.chorale-nook-clearance {
+  padding-bottom: var(--nook-rise, 0px);
+  scroll-padding-bottom: var(--nook-rise, 0px);
+}
+
+/* Thick top border keeps a long draft from scrolling behind the singer's feet. */
+.chorale-nook-ledge {
+  border-top-width: max(0px, calc(var(--nook-feet, 0px) - 4px));
+  border-top-style: solid;
+  border-top-color: var(--c-panel, var(--panel, transparent));
+}
+
+/* Extra top padding when the singer sits above stacked footer rows instead of the textarea. */
+.chorale-nook-footer {
+  padding-top: calc(var(--nook-feet, 0px) + 3px);
+}
+
+/* Shifts a compact status/notice row beside the singer instead of underneath them. */
+.chorale-nook-beside {
+  padding-left: calc(var(--nook-left, 12px) + var(--nook-width, 0px) - 2px);
+}
+
+/* Keeps a floating Latest control beside the seated figure. */
+.chorale-nook-latest {
+  max-width: calc(100% - var(--nook-left, 12px) - var(--nook-width, 0px) - 22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chorale-nook-figure {
+    animation: none;
+    transition: none;
+  }
+}

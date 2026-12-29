@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "getting-your-bearings",
+  "title": "Seeing which agents are asking",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/STATE.md#where-the-request-summary-stands",
+  "changed": {
+    "note": "docs/STATE.md#what-changed-last-in-the-request-summary",
+    "commits": [
+      "mobile/asking"
+    ]
+  },
+  "back": [
+    "docs/STATE.md#a-way-back-into-the-request-summary"
+  ]
+}

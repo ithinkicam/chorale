@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "list-line",
+  "title": "A line that says who needs you",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "let go",
+  "stopped": "preview/list-line/README.md#where-this-stands",
+  "changed": {
+    "note": "preview/list-line/README.md#what-changed-last",
+    "commits": [
+      "preview/list-line/line.js",
+      "preview/list-line/still.js"
+    ]
+  },
+  "back": [
+    "preview/list-line/README.md#an-easy-way-back-in"
+  ]
+}

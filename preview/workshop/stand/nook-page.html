@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>At June’s stand</title><style>/*style*/</style>
+<body>
+<main>
+<section>
+<header><strong>June <i>♥</i></strong><button id="toggle" aria-controls="stand" aria-expanded="false">Stand <span id="count"></span></button></header>
+<article aria-label="Example conversation" tabindex="0"></article>
+<footer><button id="keep" hidden aria-label="Bookmark" title="Bookmark"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z" stroke-linejoin="round"/></svg></button>
+<button id="character" aria-label="Change June’s pose"><canvas width="88" height="90"></canvas></button>
+<form><textarea rows="1" placeholder="Message" aria-label="Try a draft"></textarea><button aria-label="Try a look up">↑</button></form>
+</footer>
+</section>
+<aside id="stand" hidden>
+<header><strong>June’s stand</strong><button id="close" aria-label="Close stand">×</button></header>
+<div class="paper">
+<h2>Kit’s reading pose</h2>
+<div class="marks"></div>
+<h2>Bookmarks</h2>
+<div id="pins"></div>
+</div>
+</aside>
+</main>
+<div class="hint">Select words to try a bookmark · Demo only</div>
+<dialog aria-labelledby="heading"><h2 id="heading">Bookmark</h2><blockquote></blockquote><div id="choices"></div><button id="cancel">Cancel</button></dialog>
+<script>/*app*/</script></body></html>

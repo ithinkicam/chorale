@@ -1,0 +1,131 @@
+{
+  "feature": "Keeping her place on the Mac",
+  "plan": "docs/STATE.md",
+  "behaviours": [
+    {
+      "name": "On the Mac, a table that arrives in a new reply is followed, or waits",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, another singer and back finds the same place, and the end if she was there",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, scrolling back to the end, or Latest, follows again",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, room opening up near the end doesn't count as scrolling to it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, closing a tool group near the end doesn't count as scrolling to it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the Read aloud buttons come and go once she returns to the end",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a new reply doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a new reply is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a reply that grows doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a reply that grows is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, older messages leaving doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, older messages leaving is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the message box growing doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the message box growing is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a queued message doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a queued message is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, Read aloud turning on doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, Read aloud turning on is followed when she is caught up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a failed lookup doesn't move her while she reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a picture that arrives late doesn't move her place",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a picture that arrives late leaves her at the end if she was there",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a picture she sent that arrives late doesn't move her place",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a picture she sent that arrives late leaves her at the end if she was there",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a diagram that arrives late doesn't move her place",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a diagram that arrives late leaves her at the end if she was there",
+      "verify": "test",
+      "status": "built"
+    }
+  ]
+}

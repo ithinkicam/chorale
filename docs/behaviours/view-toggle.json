@@ -1,0 +1,56 @@
+{
+  "feature": "The Chat / Terminal toggle",
+  "plan": "docs/conversation-view-plan.md",
+  "behaviours": [
+    {
+      "name": "The chat follows the focused agent in the shown tab",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "When the chat has the keyboard, it keeps following the agent it was showing in that tab",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A tab with no agent follows nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each agent keeps the view it was left in, and an agent never toggled shows its terminal",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Switching an agent's view records it and selects that child of the stack",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only agents whose conversation the chat can read get the toggle",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Agent panes have no close button in their header, and other panes keep it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The header of every Claude Code pane shows a Chat / Terminal toggle, and it swaps the view in place without splitting",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Switching tabs shows each agent in the view it was left in",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Clicking a chorister or Open conversation shows that agent's chat in place",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

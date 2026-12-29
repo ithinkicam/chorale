@@ -1,0 +1,65 @@
+.projects{padding:16px 16px 64px;display:grid;gap:40px;align-content:start}
+.projects,.projects :is(#view,section,article,.words){grid-template-columns:minmax(0,1fr)}
+.projects :is(#view,section,article,.words){display:grid;gap:16px;align-content:start}
+.projects :is(h1,h2,h3,p,ul){margin:0}
+.projects h1{font-size:1.4em;line-height:1.25}
+.projects h2{font-size:1em;color:var(--accent)}
+.projects h3{font-size:1em}
+.projects :is(p,li,summary){max-width:38em}
+.projects .quiet{color:var(--muted)}
+.projects .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.projects :is(button,.back,.sketch-link){font:inherit;text-align:left;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:8px;min-height:48px;padding:8px 14px;cursor:pointer;justify-self:start}
+.projects .main{background:var(--action);border-color:var(--action);color:var(--onAction);font-weight:600}
+.projects .back{text-decoration:none}
+.projects #shelf{display:grid;gap:28px}
+.projects #shelf ul{list-style:none;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr))}
+.projects #shelf li{max-width:none;display:grid}
+.projects #shelf a{display:flex;flex-wrap:wrap;gap:16px;align-items:center;color:var(--text);text-decoration:none;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px}
+.projects #shelf a:hover{border-color:var(--accent)}
+.projects #shelf .words{flex:1 1 8em;min-width:0;gap:4px}
+.projects #shelf strong{font-size:1.1em;line-height:1.3}
+.projects #shelf summary{font-weight:600}
+.projects .new{color:var(--accent);font-weight:600}
+.projects .picture{flex:none;width:112px;height:112px;border-radius:10px;background:var(--selected);display:grid;place-items:center;overflow:hidden}
+.projects .picture canvas{max-width:100%;max-height:100%;height:96px;image-rendering:pixelated}
+.projects .letter{font-size:56px;line-height:1;color:var(--accent)}
+.projects article{gap:24px;padding:0}
+.projects article section{gap:6px}
+.projects article .picture{width:176px;height:176px}
+.projects article .picture canvas{height:160px}
+.projects article .top{gap:20px}
+.projects article .top .words{flex:1 1 10em;min-width:0;gap:6px}
+.projects article p{white-space:normal}
+.projects summary{font-size:1em;min-height:48px;padding:8px 0;cursor:pointer;color:var(--accent)}
+.projects details ul{padding-left:1.2em;display:grid;gap:10px}
+.projects article .passage{border-left:4px solid var(--accent);padding-left:14px;gap:12px}
+.projects .passage ul{padding-left:1.2em;display:grid;gap:10px}
+.projects .passage :focus{outline:none}
+.projects #way{display:grid;gap:28px;margin-top:12px}
+.projects #pocket{border-top:2px solid var(--line);padding-top:24px}
+.projects textarea{font:inherit;width:100%;max-width:38em;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical}
+.projects #thoughts{list-style:none;padding:0;display:grid;gap:12px}
+.projects #thoughts li{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;background:var(--panel);border-radius:10px;padding:14px}
+.projects #thoughts p{white-space:pre-wrap}
+.projects #thoughts button{background:var(--background)}
+.projects #shelf{gap:12px}
+.projects #shelf .group>summary,.projects .next>summary{background:var(--panel);padding:12px;border-radius:10px;font-weight:600}
+.projects .next>summary{color:var(--action)}
+.projects .next ol{padding-left:1.6em;margin:.35em 0}
+.projects .next li::marker{color:var(--action)}
+.projects .next a{display:flex;flex-wrap:wrap;gap:0 .5em;align-items:center;justify-content:space-between;padding:.3em 0;min-height:48px;color:var(--text);text-decoration:none}
+.projects #shelf ul{gap:0 1em}
+.projects #shelf a{padding:.7em 0;gap:.6em;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.projects #shelf .picture,.projects article .picture{width:3em;height:3em;background:none}
+.projects .picture .letter{font-size:1.4em;color:var(--accent)}
+.projects #shelf canvas,.projects article .picture canvas{height:3em}
+.projects .blocked,.projects .unblock h2:first-child{color:var(--waiting)}
+.projects .landed{color:var(--action)}
+.projects .byline{color:var(--accent)}
+.projects .margin[open]{display:grid;gap:12px}
+.projects .margin p span{display:block;white-space:pre-wrap}
+.projects .margin button:disabled{color:var(--muted)}
+.projects .margin p+p,.projects .unblock p+h2{margin-top:12px}
+.projects .next a span{font-size:1em}
+.projects .group .words{overflow-wrap:anywhere}
+.projects .margin,.projects .margin div{min-width:0;overflow-wrap:anywhere}

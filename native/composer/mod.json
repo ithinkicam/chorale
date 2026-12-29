@@ -1,0 +1,30 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Toggle names and words only in this conversation",
+      "command": "chorale-composer.words",
+      "words": "portraits faces quiet motion"
+    },
+    {
+      "title": "Read the latest reply aloud, or stop",
+      "command": "chorale-composer.aloud",
+      "words": "speak speech voice listen hear quiet"
+    },
+    {
+      "title": "Open a file beside Conversation",
+      "command": "chorale-composer.read",
+      "words": "read document markdown preview image"
+    },
+    {
+      "title": "Expand or split the reading pane",
+      "command": "chorale-composer.expand",
+      "words": "reader zoom"
+    },
+    {
+      "title": "Close the reading pane",
+      "command": "chorale-composer.close",
+      "words": "reader conversation"
+    }
+  ]
+}

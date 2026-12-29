@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "chorale-green-room",
+  "title": "The Green Room, the choir’s group chat",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "resting",
+  "stopped": "docs/green-room.md#where-this-stands",
+  "changed": {
+    "note": "docs/green-room.md#what-changed-last",
+    "commits": [
+      "shared/choir/room",
+      "mobile/room.js"
+    ]
+  },
+  "ideas": [
+    "docs/green-room.md#left-for-later"
+  ],
+  "back": [
+    "docs/green-room.md#an-easy-way-back-in"
+  ]
+}

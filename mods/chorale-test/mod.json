@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Chorale test",
+  "palette": [{ "title": "Chorale test", "command": "mod.open", "args": { "name": "chorale-test" }, "words": "chorister transcript" }]
+}

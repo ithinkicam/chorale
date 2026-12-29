@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kit · For the record</title>
+<style>
+:root{/*palette*/;color-scheme:dark;--base:var(--size,18px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--base)/1.55 "IBM Plex Mono",monospace}
+main{max-width:860px;margin:auto;padding:clamp(14px,4vw,38px)}
+header,footer,nav,article{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between;color:var(--accent);font-size:clamp(var(--base)*16/18,16px,var(--base))}
+canvas{image-rendering:pixelated;display:block}
+#stage{width:min(100%,448px);margin:0 auto}
+article{align-items:flex-start;flex-wrap:nowrap;padding:20px 0;border-top:1px solid var(--line)}
+article canvas{width:64px;flex:none}
+b{color:var(--waiting)}
+p{margin:4px 0}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 13px;min-height:46px;cursor:pointer}
+button[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent)}
+button:hover{border-color:var(--action)}
+button:focus-visible{outline:3px solid var(--focus)}
+small{color:var(--muted);font-size:clamp(var(--base)*15/18,15px,var(--base))}
+@media(max-width:520px){body{font-size:var(--size,16px)}article canvas{width:52px}nav{gap:5px}button{padding:7px 9px}}
+</style>
+<main>
+<header><span>♫ chorale / expression study</span><button id="pause">Pause</button></header>
+<canvas id="stage" width="64" height="56" role="img" aria-label="Kit in a crab hood, knitting a striped scarf"></canvas>
+<article><canvas id="mini" width="64" height="56" aria-hidden="true"></canvas><div><b>Kit</b>
+<p>And for the record, I would like it noted that I do not nurse the same mug for 12 hours. Singers wandering off for a real break sounds right to me.</p></div></article>
+<footer><nav aria-label="Try a delivery"><button>Deadpan</button><button>Delighted</button><button>Sheepish</button><button>Wink</button></nav><button id="again">↻ Replay</button></footer>
+</main>
+<script>
+const {pixels,ink:c,skin}=/*sprite*/;
+const stage=document.querySelector("#stage"),ctx=stage.getContext("2d");
+const mini=document.querySelector("#mini").getContext("2d");
+const box=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+function dot(x,y,r,color){
+  for(let i=-r;i<=r;i++){
+    const d=Math.round(Math.sqrt(r*r-i*i));
+    box(x-d,y+i,2*d+1,1,color);
+  }
+}
+function line(x,y,u,v,color){
+  const n=Math.max(Math.abs(u-x),Math.abs(v-y));
+  for(let i=0;i<=n;i++)box(Math.round(x+(u-x)*i/n),Math.round(y+(v-y)*i/n),1,1,color);
+}
+function face(mood,blink){
+  const dry=mood===1, happy=mood===2, shy=mood===3;
+  box(13,19,21,10,skin);
+  for(const x of [17,29]){
+    box(x-3,25,5,2,shy?c.pink:c.blush);
+    const y=dry?24:22;
+    dot(x,y,5,c.clasp);dot(x,y,4,skin);
+    box(x-3,y-3,2,1,c.fabric);
+    if(blink)box(x-2,22,5,1,c.ink);
+    else if(dry){
+      box(x-3,20,7,1,c.edge);box(x+1,21,2,2,c.ink);
+      if(x===29){line(26,18,29,16,c.edge);box(29,16,3,1,c.edge)}
+      else box(14,18,6,1,c.ink);
+    }else if(happy || (mood===4 && x===17)){
+      box(x-2,21,5,1,c.ink);box(x-3,22,1,1,c.ink);box(x+3,22,1,1,c.ink);
+    }else box(x+(shy?-2:0),mood?20:22,2,3,c.edge);
+  }
+  box(22,dry?23:21,3,1,c.clasp);
+  box(20,26,7,3,skin);
+  if(happy){box(20,25,7,3,c.ink);box(21,28,5,1,c.ink);box(22,27,3,2,c.pink)}
+  else if(dry){box(22,27,4,1,c.ink);box(26,26,2,1,c.ink);box(27,25,1,1,c.ink)}
+  else if(shy)box(22,27,3,1,c.ink);
+  else {box(21,27,5,1,c.ink);box(20,26,1,1,c.ink);box(26,26,1,1,c.ink)}
+}
+function knitting(k){
+  for(const x of [7,33])box(x,34,7,8,c.edge);
+  for(let y=0;y<14;y++){
+    const start=16+Math.floor(y/4);
+    box(start,35+y,16,1,[c.mint,c.mint,c.mint,c.sky,c.violet,c.violet][y%6]);
+    for(let x=1;x<16;x+=4)box(start+x,35+y,1,1,y%2?c.sea:c.sky);
+  }
+  for(let x=19;x<35;x+=3)box(x,49,1,2,c.mint);
+  line(14,40,31-k,28,c.honey);line(34,41,17+k,28,c.butter);
+  for(const x of [13+k,34-k]){dot(x,39,4,c.fabric);dot(x,37+k,3,skin)}
+  line(30,42,43,50,c.mint);line(43,50,50,46,c.mint);
+  dot(51,46,6,c.sea);dot(51,45,5,c.mint);
+  for(let j=0;j<3;j++)line(47+j*2,44,51+j*2,48,c.sea);
+}
+function draw(t){
+  const t0=t%7600,hold=t0>=1710&&t0<4890;
+  const k=hold?0:[0,1,2,1][Math.floor(t0/210)%4];
+  ctx.clearRect(0,0,64,56);
+  box(6,51,54,1,c.shade);box(11,52,46,1,c.shade);
+  ctx.save();ctx.translate(6,2);
+  for(let y=0;y<48;y++)for(let x=0;x<48;x++)if(pixels[y][x])box(x,y,1,1,pixels[y][x]);
+  face(hold?choice:0,(t0>1580&&t0<1750)||(t0>4800&&t0<4950));
+  knitting(k);
+  ctx.restore();mini.clearRect(0,0,64,56);mini.drawImage(stage,0,0);
+}
+const buttons=[...document.querySelectorAll("nav button")];
+const pause=document.querySelector("#pause");
+let choice=1,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,time=playing?0:2600,last=performance.now();
+function select(i){
+  choice=i;buttons.forEach((b,j)=>b.setAttribute("aria-pressed",i===j+1));
+  stage.setAttribute("aria-label","Kit pauses her knitting. "+buttons[i-1].textContent+" delivery.");
+  time=2400;draw(time);
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i+1));
+pause.onclick=()=>{playing=!playing;pause.textContent=playing?"Pause":"Play"};
+document.querySelector("#again").onclick=()=>{time=0;playing=true;pause.textContent="Pause";draw(0)};
+select(1);if(playing)time=0;else pause.textContent="Play";draw(time);
+setInterval(()=>{const now=performance.now();if(playing&&!document.hidden){time+=Math.min(120,now-last);draw(time)}last=now},80);
+</script></html>

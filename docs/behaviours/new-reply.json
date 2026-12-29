@@ -1,0 +1,13 @@
+{
+  "feature": "Hearing that a reply has come, as a preview",
+  "plan": "preview/new-reply/README.md",
+  "ui": "preview/new-reply/check.js",
+  "behaviours": [
+    {"name":"A reply is told once it has settled, and several close together are told once","verify":"test","status":"built"},
+    {"name":"New reply never lands on a reading or on the message box, and comes a moment after","verify":"test","status":"built"},
+    {"name":"Nothing is told when she chose quiet or the page is out of sight","verify":"test","status":"built"},
+    {"name":"The soft sound is short and quiet, and starts and ends at nothing","verify":"test","status":"built"},
+    {"name":"New reply is said by a voice on the phone and never announced to a screen reader as well","verify":"screen","status":"built"},
+    {"name":"A phone that won't let the page speak or play a sound is never said to have done it","verify":"screen","status":"built"}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "feature": "Coming back to a conversation",
+  "plan": "docs/architecture/coming-back.md",
+  "ui": "preview/coming-back/check.js",
+  "behaviours": [
+    {"name": "coming back says at once whether the singer left a question", "verify": "test", "status": "built"},
+    {"name": "without a note the page says so, and claims nothing about what is needed", "verify": "test", "status": "built"},
+    {"name": "a note from before later work says it may be out of date", "verify": "test", "status": "built"},
+    {"name": "work later in the note's own turn is admitted", "verify": "test", "status": "built"},
+    {"name": "a missing or impossible time is never called up to date", "verify": "test", "status": "built"},
+    {"name": "a turn count that makes no sense is never called up to date", "verify": "test", "status": "built"},
+    {"name": "a singer waiting on a person, or stopped by an error, says so first", "verify": "test", "status": "built"},
+    {"name": "a usage stop comes from the program and stays apart from the singer's words", "verify": "test", "status": "built"},
+    {"name": "a usage stop on another day names the day, and work since then ends it", "verify": "test", "status": "built"},
+    {"name": "a note never looks newer than it is", "verify": "test", "status": "built"},
+    {"name": "a note is short plain words, and a question brings what the singer suggests", "verify": "test", "status": "built"},
+    {"name": "the made-up singers cover each way of stopping, and their notes could really be left", "verify": "test", "status": "built"},
+    {"name": "The question, or the missing note, is the first thing read about a singer", "verify": "screen", "status": "built"},
+    {"name": "At 320 pixels with large text nothing is cut off or scrolls sideways", "verify": "screen", "status": "built"},
+    {"name": "Reading on and moving on are both one tap, and neither sends anything", "verify": "screen", "status": "built"},
+    {"name": "Cami decides how much a singer should leave", "verify": "screen", "status": "planned"},
+    {"name": "A singer leaves one private note, and a new one replaces it", "verify": "test", "status": "built"},
+    {"name": "A private conversation keeps no note, now or later", "verify": "test", "status": "built"},
+    {"name": "Only the conversation's own snapshot on the phone carries the note", "verify": "test", "status": "built"}
+  ]
+}

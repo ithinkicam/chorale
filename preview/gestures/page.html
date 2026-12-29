@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Little gestures · Chorale</title>
+<style>
+:root{/*palette*/;color-scheme:dark;--base:var(--size,18px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--base)/1.5 "IBM Plex Mono",monospace}
+main{margin:auto;max-width:960px;padding:clamp(14px,4vw,42px)}
+header,footer,nav,article{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;flex-wrap:wrap}
+header{color:var(--accent);font-weight:600}
+button{font:inherit;color:var(--muted);background:none;cursor:pointer;border:1px solid var(--line);padding:8px 13px;border-radius:9px;min-height:46px}
+button:hover{background:var(--selected)}
+button:focus-visible{outline:3px solid var(--focus)}
+section{display:flex;align-items:center;justify-content:center;gap:6%;padding:26px 0}
+#large svg{width:min(32vw,240px);height:auto}
+h1{font-size:clamp(var(--base)*23/18,4vw,var(--base)*38/18);line-height:1.18;margin:10px 0}
+small{color:var(--muted);font-size:clamp(var(--base)*16/18,16px,var(--base))}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+nav button{padding:8px 0}
+nav svg{width:min(12vw,72px);height:auto;display:block;margin:auto}
+[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--text)}
+article{align-items:flex-start;margin:20px 0}
+article svg{flex:none}
+b{color:var(--action)}
+#question b{color:var(--accent)}
+#chat{margin:26px 0;padding:2px 16px;background:var(--panel);border-radius:16px}
+footer{font-size:clamp(var(--base)*16/18,16px,var(--base))}
+@media(max-width:480px){#chat{padding:1px 10px}article{gap:7px}small{font-size:clamp(var(--base)*14/18,14px,var(--base))}header{font-size:clamp(var(--base)*16/18,16px,var(--base))}}
+</style>
+<main>
+<header><span>♫ chorale / little gestures</span><button id="motion"></button></header>
+<section><div id="large" aria-hidden="true"></div><div aria-live="polite"><small id="counter"></small><h1></h1><small id="status"></small></div></section>
+<nav aria-label="Choose a gesture"></nav>
+<div id="chat">
+<article id="question">/*cami*/<div><b>Cami</b><div>Can we make cinnamon rolls for tomorrow?</div></div></article>
+<article><span id="small" aria-hidden="true"></span><div><b id="name"></b><div id="line"></div></div></article>
+</div>
+<footer><button id="prev">← Back</button><small>48 px in chat</small><button id="next">Next →</button></footer>
+</main>
+<script>
+const scenes=/*scenes*/;
+const el=id=>document.getElementById(id);
+let current=0, timer, moving=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+const buttons=scenes.map((scene,i)=>{
+  const button=document.createElement("button");
+  button.title=scene.title;
+  button.setAttribute("aria-label",scene.title);
+  button.innerHTML=scene.frames[2];
+  button.onclick=()=>show(i);
+  document.querySelector("nav").append(button);
+  return button;
+});
+function show(i){
+  clearTimeout(timer);
+  current=(i+scenes.length)%scenes.length;
+  const s=scenes[current];
+  buttons.forEach((b,j)=>b.setAttribute("aria-pressed",j===current));
+  el("counter").textContent="0"+(current+1)+" / 05";
+  document.querySelector("h1").textContent=s.title;
+  for(const key of ["name","status","line"])el(key).textContent=s[key];
+  el("motion").textContent=moving?"Pause motion":"Play motion";
+  function paint(n){
+    el("small").innerHTML=el("large").innerHTML=s.frames[n];
+    if(moving)timer=setTimeout(()=>paint((n+1)%4),[2100,750,1100,900][n]);
+  }
+  paint(moving?0:2);
+}
+el("motion").onclick=()=>{moving=!moving;show(current)};
+el("prev").onclick=()=>show(current-1);
+el("next").onclick=()=>show(current+1);
+document.onkeydown=e=>{
+  if(e.key==="ArrowRight") show(current+1);
+  if(e.key==="ArrowLeft") show(current-1);
+};
+show(0);
+</script></html>

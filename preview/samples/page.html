@@ -1,0 +1,31 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call and answer</title>
+<style>:root{/*theme*/}/*style*/</style>
+<main>
+<h1>Call <span>&amp;</span> answer</h1>
+<header><button id="stop">■ Stop all</button><div id="cues" hidden><button id="call">A · Call</button><button id="answer">B · Answer</button></div></header>
+<p>Choose a recording or drop one on either side. Let it finish and leave a breath, or bring the other in early. If an iPhone stays quiet, check its silent switch.</p>
+<p class="leaving">Leaving this page, even for an alert, clears your recordings and takes.</p>
+<div id="pair"></div>
+<div class="bar"><button id="both" disabled>▶ Together</button><button id="save" disabled>Keep take</button></div>
+<p id="note" role="status">Your recordings stay in this tab.</p>
+<div id="history"></div><button id="clear" hidden>Clear takes</button>
+</main>
+<template id="part">
+<section>
+<div class="bar"><h2></h2><button class="open">Add audio</button><input type="file" hidden accept="audio/*,.wav,.m4a,.aif,.aiff,.flac"></div>
+<p class="filename">Choose a clip up to 45 seconds</p>
+<p class="said" role="status"></p>
+<canvas aria-hidden="true"></canvas>
+<fieldset disabled>
+<label>In <input type="range" class="start" min="0" step=".001"><output></output></label>
+<label>Out <input type="range" class="end" min="0" step=".001"><output></output></label>
+<label>Level <input type="range" class="gain" min="0" max="1" step=".01"><output></output></label>
+<div class="bar"><button class="play">▶ Play</button><button class="loop">↻ Loop off</button></div>
+<button class="copy">Use on both sides</button>
+</fieldset>
+</section>
+</template>
+<script>/*script*/</script></html>

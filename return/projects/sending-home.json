@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "sending-home",
+  "title": "Sending a singer home",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/quests/sending-home.md#where-this-stands",
+  "changed": {
+    "note": "docs/quests/sending-home.md#what-changed-last",
+    "commits": [
+      "scripts/phone/answers/home",
+      "shared/choir/room/home.js",
+      "mobile/asking/homeward.js"
+    ]
+  },
+  "back": [
+    "docs/quests/sending-home.md#an-easy-way-back-in",
+    "docs/architecture/going-home.md#closing-a-terminal-by-hand"
+  ]
+}

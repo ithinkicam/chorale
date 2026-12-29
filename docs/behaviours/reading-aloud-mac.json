@@ -1,0 +1,106 @@
+{
+  "feature": "Reading replies aloud on the Mac",
+  "plan": "docs/STATE.md",
+  "behaviours": [
+    {
+      "name": "The Mac's helper gets the words in a file, never in its arguments",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Words can't give the Mac's voice orders",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice says each piece in order, then rests",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice stops within a quarter of a second of being told",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Stopping the Mac's reading is final, even with a refresh on its way",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A voice nobody is refreshing goes quiet by itself",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice goes quiet when the app that started it dies",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A reloaded Conversation silences whatever the last one left talking",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice stays quiet while a microphone is in use",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac says why a reading ended early",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice only uses a private folder, and a plain name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Starting another reply on the Mac silences the first",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A long reply reaches the helper in turns, and stopping ends them all",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The reply being read is found again after new messages arrive or old ones roll off",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reading aloud on the Mac is off until Cami turns it on in Settings",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The latest reply or any other can be read on the Mac, by button or command palette",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Typing, Escape, sending, changing singer, Terminal, closing the tab and reloading each stop the Mac's reading",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Mac mentions a waiting request and never reads it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The button that opens a file says Open file, so only reading aloud is called Read",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Mac's voice gives way when a microphone comes on",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

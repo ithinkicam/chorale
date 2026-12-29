@@ -1,0 +1,19 @@
+{
+  "feature": "A question on the wall of the Green Room, as a preview",
+  "plan": "preview/wall/README.md",
+  "ui": "preview/wall/check.js",
+  "behaviours": [
+    {"name":"One question hangs at a time, and the one before it is kept with its answers","verify":"test","status":"built"},
+    {"name":"An empty question, or one too long to hear in a breath, isn't hung","verify":"test","status":"built"},
+    {"name":"Putting up the question that is already there changes nothing, and keeps its answers","verify":"test","status":"built"},
+    {"name":"A question with line breaks hangs as one line, so it can't pose as the room's own words","verify":"test","status":"built"},
+    {"name":"Answers come only to the made-up questions, once, and nobody answers for a real one","verify":"test","status":"built"},
+    {"name":"A singer reads the question first, as another's words, and is never told to answer","verify":"test","status":"built"},
+    {"name":"One question is dull on purpose, and its answers read like reports","verify":"test","status":"built"},
+    {"name":"Everybody in the sketch is made up, and every note would fit in the real room","verify":"test","status":"built"},
+    {"name":"After any change on the wall, Cami is at the question and can see it","verify":"screen","status":"built"},
+    {"name":"What a press did is in view at the largest text","verify":"screen","status":"built"},
+    {"name":"The wall fits 320 pixels with the largest text","verify":"screen","status":"built"},
+    {"name":"Cami decides whether she'd leave a question herself, and whether singers may","verify":"screen","status":"planned"}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "feature": "Going home",
+  "plan": "docs/architecture/going-home.md",
+  "behaviours": [
+    {"name": "A singer signals, its lead releases it, and the terminal is left alone", "verify": "test", "status": "built"},
+    {"name": "Only the lead a singer named can release it, and never the singer itself", "verify": "test", "status": "built"},
+    {"name": "A signal needs a lasting handoff that stays as it was", "verify": "test", "status": "built"},
+    {"name": "Either side can call it off, and an old release never covers a new signal", "verify": "test", "status": "built"},
+    {"name": "A lead stays while someone waits for its release, and can leave afterwards", "verify": "test", "status": "built"},
+    {"name": "A clock that steps back never hides a recall or keeps an old release", "verify": "test", "status": "built"},
+    {"name": "A later singer with the lead's name can't release, and the lead still can", "verify": "test", "status": "built"},
+    {"name": "Only a singer's newest conversation counts", "verify": "test", "status": "built"},
+    {"name": "A recall wins over its release in any order, and a damaged record means staying", "verify": "test", "status": "built"},
+    {"name": "A record that can't be read keeps the singer here, and a half-written one is ignored", "verify": "test", "status": "built"},
+    {"name": "A folder that can't be written confirms nothing", "verify": "test", "status": "built"},
+    {"name": "Wrong options print the usage, and the installed command reaches the list", "verify": "test", "status": "built"},
+    {"name": "Being sent home needs the lead's release, and a recall undoes it", "verify": "test", "status": "built"},
+    {"name": "A singer goes home once they signal and their lead agrees, and nothing closes", "verify": "test", "status": "built"},
+    {"name": "Calling someone back whose terminal is open starts nothing", "verify": "test", "status": "built"},
+    {"name": "Work after going home puts them back on the list", "verify": "test", "status": "built"},
+    {"name": "A change between the first look and the last keeps them here", "verify": "test", "status": "built"},
+    {"name": "An old button does nothing", "verify": "test", "status": "built"},
+    {"name": "Someone whose terminal has closed comes back to the same conversation", "verify": "test", "status": "built"},
+    {"name": "Calling back is off until it is turned on, and then shows how to do it on the Mac", "verify": "test", "status": "built"},
+    {"name": "A start that can't be confirmed isn't called a success, and isn't repeated", "verify": "test", "status": "built"},
+    {"name": "A program started with limits can't be brought back without them", "verify": "test", "status": "built"},
+    {"name": "Nobody without the grant can look or act", "verify": "test", "status": "built"},
+    {"name": "A request can't name a terminal, a path or a command", "verify": "test", "status": "built"},
+    {"name": "Someone who has gone home still gets messages, and closing their terminal by hand touches nobody else", "verify": "screen", "status": "built"},
+    {"name": "A released singer closes by itself only if Herdr confirms nothing changed", "verify": "test", "status": "later"}
+  ]
+}

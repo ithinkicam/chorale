@@ -1,0 +1,61 @@
+{
+  "feature": "Agent notices on the Mac",
+  "plan": "docs/architecture/notices.md",
+  "behaviours": [
+    {
+      "name": "A finished notice names the singer and keeps the program and place",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A notice names the singer when Herdr calls the terminal by a name of its own",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A notice keeps Herdr's words when nobody is known to sit there",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A notice keeps the name of who was singing when it arrived",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only a notice that leads to an agent is moved",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A notice is refused unless the copy that draws them looked lately",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An agent has one notice at a time, and each goes when its time is up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A crowd of notices shows who needs Cami first and counts the rest",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Notices sit at the top of the work area, clear of the message box at zoom 1.7 and 2",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Notices leave the keyboard where it was",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Clicking a notice goes to that agent",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

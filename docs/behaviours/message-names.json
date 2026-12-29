@@ -1,0 +1,116 @@
+{
+  "feature": "Naming one message",
+  "plan": "docs/architecture/conversation-events.md",
+  "behaviours": [
+    {
+      "name": "Antigravity: a step used again after a rewind isn't the message it replaced",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Codex: a counter such as item-3 names nothing, as another thread or a resume can count again",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Claude Code: an ID that isn't one of its own kind names nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An ID that comes back with other words isn't given the first message's name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Two pieces of text in one reply have a name each, and thinking or tools before them don't change it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message from another singer can be named, and nothing but a message can",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "claude-code: every message has a name of its own, even when the words are the same",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "claude-code: a name survives a reload, a restart and more messages after it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "claude-code: a name survives older messages leaving the page",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "claude-code: after a clear or in a copy, the same words are another message",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "claude-code: a record with no time or no ID has no name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "codex: every message has a name of its own, even when the words are the same",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "codex: a name survives a reload, a restart and more messages after it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "codex: a name survives older messages leaving the page",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "codex: after a clear or in a copy, the same words are another message",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "codex: a record with no time or no ID has no name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "antigravity: every message has a name of its own, even when the words are the same",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "antigravity: a name survives a reload, a restart and more messages after it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "antigravity: a name survives older messages leaving the page",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "antigravity: after a clear or in a copy, the same words are another message",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "antigravity: a record with no time or no ID has no name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Known limit: one ID and one time for two messages can't be told apart once the first has left the page",
+      "verify": "test",
+      "status": "built"
+    }
+  ]
+}

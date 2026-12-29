@@ -1,0 +1,18 @@
+{
+  "feature": "Reading a project's whole notes on the phone",
+  "plan": "return/README.md",
+  "behaviours": [
+    {"name": "A project on Chorale's shelf offers the whole notes its record links to, and no others", "verify": "test", "status": "built"},
+    {"name": "A private note is offered whole only when Cami's own list says so", "verify": "test", "status": "built"},
+    {"name": "The shelf still shows a project that offers a whole note, and refuses a list it can't follow", "verify": "test", "status": "built"},
+    {"name": "No path leads out of a home, through a link or into anything hidden", "verify": "test", "status": "built"},
+    {"name": "A note with a key in it, or that isn't plain text, is held back", "verify": "test", "status": "built"},
+    {"name": "Chorale's own notes are read only as they were last committed", "verify": "test", "status": "built"},
+    {"name": "A path written in a conversation finds only a note that is offered, and says when it is another checkout's", "verify": "test", "status": "built"},
+    {"name": "The running server reads a private note to Cami with the grant, as data and never as a page", "verify": "test", "status": "built"},
+    {"name": "A path a listed singer wrote starts in the folder their terminal gives, and an unknown singer finds nothing", "verify": "test", "status": "built"},
+    {"name": "A request that isn't exactly one of the three kinds is refused, and an unknown one says nothing", "verify": "test", "status": "built"},
+    {"name": "A link standing in for the list, a record or their folder is refused, even when it leads to something committed", "verify": "test", "status": "built"},
+    {"name": "A project's record from another repository is refused, however it got there", "verify": "test", "status": "built"}
+  ]
+}

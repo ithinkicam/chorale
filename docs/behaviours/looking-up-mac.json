@@ -1,0 +1,106 @@
+{
+  "feature": "The singer looks up on the Mac",
+  "plan": "docs/STATE.md",
+  "behaviours": [
+    {
+      "name": "On the Mac, a singer looks up from a book once when a message starts their turn",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a queued message brings the singer when it goes, not when it is queued",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when reduced motion is on",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when the switch is off",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when the window is out of sight",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when no turn began",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when the message was refused",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when delivery is in doubt",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up when the singer has no portrait",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, no singer looks up while Cami reads earlier messages",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure leaves for good when Cami types",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure leaves for good when Cami scrolls up",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure leaves for good when Cami chooses another singer",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure leaves for good when the window goes out of sight",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure leaves for good when the singer needs Cami",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the pictures are kept in a hidden folder and old robes are cleared",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a robe that changes and changes back still has its pictures",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a queued message that starts no turn brings nobody",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, a second message during the scene starts it again, and it still ends",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "On the Mac, the figure rests on the message box without covering words or buttons",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

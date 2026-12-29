@@ -1,0 +1,113 @@
+/*style*/
+*{box-sizing:border-box}
+body{margin:0;background:#0a091a;color:var(--text);font:18px/1.5 Plex,monospace;display:flex;flex-direction:column;height:100dvh}
+button,textarea{font:inherit;color:inherit;background:none;border:none}
+button{cursor:pointer;min-height:44px;padding:0 13px;color:var(--accent);font-size:16px;border-radius:9px}
+button:hover,button[aria-pressed=true]{background:var(--selected);color:white}
+:focus-visible{outline:2px solid var(--focus)}
+nav,header,.hint{display:flex;align-items:center}
+nav{padding:8px 2%;gap:5px;justify-content:center}
+nav span,#size{font-size:14px;letter-spacing:1px;color:var(--muted);position:absolute}
+nav span{left:3%}#size{right:3%;border:1px solid var(--line)}
+main{display:flex;width:min(1240px,96%);margin:auto;flex:1;min-height:0;position:relative;container-type:inline-size;overflow:hidden;border:1px solid var(--selected);border-radius:16px;background:var(--background)}
+body.phone main{max-width:390px;max-height:844px}
+section,aside{display:flex;flex-direction:column;min-width:0}
+section{flex:1}
+header{padding:9px 22px;gap:17px;background:var(--panel);border-bottom:1px solid var(--selected)}
+header button{display:flex;align-items:center;gap:9px;margin-left:auto;background:var(--selected)}
+#toggle[aria-expanded=true]{color:var(--action)}
+svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+i{color:var(--accent);font-style:normal}
+small,.hint{color:var(--muted);font-size:15px}
+article,#paper{overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-width:thin;scrollbar-color:var(--selected) transparent}
+article{padding:28px max(5%, (100% - 740px)/2);font-size:clamp(17px,1.7cqw,21px)}
+.line{margin:0 auto 24px;max-width:680px}
+b{display:block;color:var(--action);font-size:.9em;margin-bottom:5px}
+.line:nth-child(odd) b{color:var(--accent)}
+footer{padding:0 24px 18px}
+.scene{height:100px;position:relative}
+canvas{position:absolute;left:0;bottom:-35px;width:min(100%,720px);height:180px;object-fit:cover;object-position:left bottom;image-rendering:pixelated;pointer-events:none;z-index:1}
+#cue{position:absolute;bottom:4px;right:0;text-align:right;color:var(--muted);max-width:52%;font-size:15px}
+form{background:var(--panel);border:2px solid var(--line);border-radius:14px;display:flex;align-items:end;padding:12px;gap:8px}
+form:focus-within{border-color:var(--accent)}
+textarea{width:100%;resize:none;min-width:0;padding:3px 0 0 115px}
+textarea::placeholder{color:var(--muted)}
+form button{background:var(--action);color:var(--background);font-weight:600;border-radius:50%;width:44px;flex:none;font-size:23px}
+aside{width:38%;max-width:470px;background:var(--panel);border-left:1px solid var(--selected)}
+[hidden]{display:none!important}
+#close{font-size:25px}
+#paper{padding:24px;overflow-wrap:anywhere}
+h2{font-size:1.17em;line-height:1.35;margin:0 0 20px}
+p{margin:4px 0 14px}
+details{border-bottom:1px solid var(--selected);padding:12px 0}
+summary{color:var(--action);cursor:pointer;min-height:44px;display:flex;align-items:center;gap:9px}
+summary:before{content:'›';color:var(--accent)}
+details[open] summary:before{content:'⌄'}
+details p{color:var(--muted);font-size:.92em}
+.note{padding:15px 17px;background:#332746;border-left:3px solid #ffb4d4;color:#ffd7e8;margin:14px 0 18px}
+.note b{color:#ffb4d4}
+#paper textarea{display:block;resize:vertical;padding:12px;width:100%;font-size:16px;border:1px dashed var(--line);border-radius:8px}
+#paper textarea:placeholder-shown{height:56px}
+#paper small{display:block;margin-bottom:8px}
+.hint{justify-content:center;padding:8px;font-size:13px;text-align:center}
+[data-kind="1"] #paper{background:radial-gradient(circle at 85% 0,#34264b,transparent 55%)}
+[data-kind="1"] .note{transform:rotate(-1deg);border-radius:3px 3px 20px 3px}
+[data-kind="2"] #paper{background:repeating-linear-gradient(90deg,transparent 0 20px,#39305a 20px 22px,transparent 22px 100%);padding-left:40px}
+[data-kind="2"] details{position:relative}
+[data-kind="2"] details:before{content:'';position:absolute;left:-25px;top:28px;width:12px;height:12px;background:var(--action);border-radius:50%}
+@container (max-width:850px){
+aside{position:absolute;inset:auto 0 0;width:100%;max-width:none;height:79%;border-radius:18px 18px 0 0;z-index:3;box-shadow:0 -40px 100px #060416ca;border-top:1px solid var(--line)}
+header{padding:5px 12px;gap:10px}
+#paper{padding:18px}
+article{padding:19px 17px}
+footer{padding:0 12px 10px}
+.scene{height:85px}
+canvas{height:144px;bottom:-28px}
+#cue{font-size:13px;padding:3px;max-width:44%}
+textarea{font-size:17px;padding:19px 0 0 3px}
+form{padding:7px 10px}
+}
+@media(max-width:770px){nav span,#size{display:none}main{width:100%;border:none;border-radius:0}nav{padding:3px}.hint{font-size:11px;padding:4px}}
+@media(max-height:560px){.hint{display:none}.scene{height:64px}canvas{height:110px;bottom:-22px}nav{padding:0}}
+#change{position:absolute;left:0;bottom:0;width:110px;height:80px;z-index:2;background:none}
+form textarea:focus-visible{outline:none}
+form:focus-within{border-color:var(--focus)}
+.visitor{display:none}
+#paper,article,form textarea{overflow-wrap:anywhere;font-size:var(--size,clamp(17px,1.6cqw,20px))}
+#paper{font-size:var(--size,18px)}
+@container (max-width:850px){
+ .visitor{position:static;display:block;float:left;width:65px;height:65px;object-fit:contain;margin-right:8px}
+ [data-kind="2"] details:first-of-type{clear:none}
+ [data-kind="2"] #cue{font-size:13px;max-width:38%;bottom:2px;background:var(--background)}
+ [data-kind="2"] .scene canvas{height:124px;bottom:-24px}
+ form textarea{padding-top:23px}
+}
+@container (max-width:360px){
+ [data-kind="2"] .scene canvas{height:103px;bottom:-20px}
+ header small{display:none}
+}
+details p{clear:both}
+@container (max-width:850px){
+ [data-kind="2"] details:first-of-type summary{min-height:62px}
+}
+@container (max-width:850px){.scene{height:98px}}
+@media(max-height:560px){.scene{height:73px}article{padding:8px 14px}.line{margin-bottom:10px}}
+/* The Playroom passes the reader's selected size to its frame. */
+body{font-size:var(--size,18px)}
+button{font-size:.88em}
+nav span,#size,small{font-size:.78em}
+.hint{font-size:.72em;line-height:1.25}
+#cue,[data-kind="2"] #cue{font-size:.8em;line-height:1.2}
+#paper textarea{font-size:1em}
+#paper textarea:placeholder-shown{height:auto}
+form button,#close{font-size:1.25em;padding:0;min-width:44px}
+@media(max-width:1080px){nav span{display:none}}
+@media(max-width:770px){nav button{padding:0 6px}.hint{font-size:.7em}}
+@container (max-width:850px){
+ header{font-size:.9em}
+ #cue,[data-kind="2"] #cue{font-size:.75em;max-width:calc(100% - 140px)}
+ [data-kind="2"] #cue{max-width:calc(100% - 201px)}
+}
+@container (max-width:360px){
+ [data-kind="2"] #cue{max-width:calc(100% - 172px)}
+}

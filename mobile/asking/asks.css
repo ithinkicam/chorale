@@ -1,0 +1,149 @@
+/* Always two lines, whatever they say, so the list below never moves. */
+#asking {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(2.5rem + 14px);
+  margin: 8px 5px;
+  padding: 0 7px;
+  text-align: left;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+#asking b,
+#asking span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#asking span {
+  color: var(--muted);
+  font-size: max(15px, 0.77rem);
+}
+#asking.open {
+  background: var(--panel);
+  border-color: var(--waiting);
+}
+#asking.open b {
+  color: var(--waiting);
+}
+@media (max-height: 490px) {
+  #asking {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 1ch;
+    height: max(44px, 1.6rem);
+    margin-block: 2px;
+  }
+  #asking b {
+    flex: none;
+  }
+}
+/* A row is the same size whatever its status says, so the ones below stay put. */
+.agents .agent.waiting {
+  margin: 0;
+  padding: 16px 5px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--waiting);
+}
+.agents .who b {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.agents .status {
+  min-width: 14ch;
+}
+#openRequests h2:focus {
+  outline: none;
+}
+#openRequests a,
+#openRequests div > div {
+  display: block;
+  min-height: 52px;
+  padding: 10px 14px;
+  margin-top: 8px;
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+}
+#openRequests small {
+  display: block;
+  color: var(--muted);
+  font-size: max(15px, 0.86rem);
+}
+#openRequests button {
+  width: 100%;
+  min-height: 48px;
+}
+.homeward {
+  margin: 18px 5px;
+}
+.homeward h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.homeward p {
+  margin: 0;
+  color: var(--waiting);
+}
+.homeward ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.homeward li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+.homeward .avatar {
+  flex: none;
+  align-self: flex-start;
+}
+.homeward li > div {
+  min-width: 0;
+}
+.homeward a,
+.homeward b {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.homeward small,
+.homeward code {
+  display: block;
+  font-size: max(15px, 0.83rem);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.homeward [hidden] {
+  display: none;
+}
+.homeward code {
+  color: var(--text);
+}
+.homeward summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+.homeward button {
+  min-width: 48px;
+  min-height: 48px;
+  margin: 8px 8px 0 0;
+  padding: 4px 14px;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}

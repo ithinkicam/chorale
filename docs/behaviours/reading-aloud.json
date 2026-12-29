@@ -1,0 +1,126 @@
+{
+  "feature": "Reading replies aloud on the phone",
+  "plan": "docs/phone.md",
+  "behaviours": [
+    {
+      "name": "Reading aloud says the words of a reply without its marks",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reading aloud names code, tables, diagrams, drawings and pictures instead of reading them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reading aloud says a link's words, the site of a bare address, and a file's own name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reading aloud skips decorative emoji and says the ones that mean something",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Long replies are read in short pieces and no word is lost",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A reply is read piece by piece from the tap itself, then the reader rests",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Stop is immediate, and nothing left over speaks afterwards",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Starting another reply replaces the first, after the moment WebKit needs",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Speech that dies without a word is noticed, and an error is said plainly",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Only voices already on the phone are used, and a voice is always named",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The automatic voice is a natural one in Cami's language, though WebKit calls every voice the default",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reading aloud is off until Cami turns it on in Settings, and stays as she left it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The latest reply is read from a tap, and the same button stops it at once",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Any reply from the singer can be read, and nobody else's words offer it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A new reply or a longer one never interrupts, and nothing starts by itself",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Reading stops when Cami types, sends, answers, leaves, or the page is hidden",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A waiting request is mentioned and its words are never read",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Voices that arrive late are offered, and before then the page says none is ready",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Reading controls are large and fit 320 pixels with the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "When reading dies, the page says so ahead of anything older",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Read makes way for the keyboard and the waiting list, and Stop never does",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Opening Settings stops a reading, and so does a new conversation with the same words",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Read comes back when the waiting list empties by itself",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A tap on Latest lands even when it takes the focus from the message box",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

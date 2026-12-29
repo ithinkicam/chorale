@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#100e24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chorale">
+<link rel="manifest" href="/chorale/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="/chorale/icon-48.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/chorale/icon-180.png?v=2">
+<title>Chorale</title><style>/*CSS*//*STYLE*/</style></head>
+<body><div id="app"></div>
+<p id="said" role="status"></p>
+<button id="update" hidden></button>
+<dialog id="picture" aria-label="Picture"><button type="button" id="pictureClose">Close</button><div id="pictureView" tabindex="0" role="region" aria-label="Picture, which scrolls"></div></dialog>
+<dialog id="reader" aria-labelledby="readerTitle"><div id="readerBar"><button type="button" id="readerBack" hidden>‹ Back</button><button type="button" id="readerClose">Close</button></div><h2 id="readerTitle" tabindex="-1"></h2><p id="readerAbout"></p><p id="readerSaid" role="status"></p><button type="button" id="readerAgain" hidden>Try again</button><div id="readerView"></div></dialog>
+<dialog id="leaving" aria-labelledby="leavingWords"><p id="leavingWords" tabindex="-1"></p><button>Stay here</button><button></button></dialog>
+<dialog id="openRequests" aria-labelledby="openTitle"><h2 id="openTitle" tabindex="-1">Open requests</h2><div></div><p></p><button type="button">Close</button></dialog>
+<dialog id="options" aria-labelledby="optionLabel">
+<h2 id="optionLabel">Settings</h2>
+<label hidden class="looks" id="plainSetting"><input type="checkbox" id="plainConversation"> Names and words only in this conversation</label>
+<label for="sample">Text size</label>
+<div class="settings"><button id="less" aria-label="Smaller text">A−</button><output id="sample"></output><button id="more" aria-label="Larger text">A+</button></div>
+<label class="looks"><input type="checkbox" id="showLooks" checked> Show expressions in words</label>
+<section id="aloud" hidden aria-label="Reading aloud">
+<label class="looks"><input type="checkbox" id="aloudOn"> Offer to read replies aloud</label>
+<div id="aloudChoices" hidden><label>Voice <select id="aloudVoice"></select></label>
+<label>Speed <select id="aloudRate"><option value="0.8">Slower</option><option value="1">Normal</option><option value="1.25">Faster</option><option value="1.5">Fast</option><option value="2">Very fast</option></select></label>
+<button id="aloudTry">Try this voice</button><p id="aloudNote" role="status"></p></div>
+</section>
+<section id="alerts" aria-label="Alerts">
+<button id="notify" hidden>Turn on alerts for this phone</button>
+<div id="alertChoices" role="group" aria-labelledby="alertsLabel" hidden>
+<p id="alertsLabel">Alert me</p>
+<label class="looks"><input type="checkbox" id="alertNeeds"> When a singer needs me</label>
+<label class="looks"><input type="checkbox" id="alertFinishes"> When a singer finishes something I asked for</label>
+<label class="looks"><input type="checkbox" id="alertQuiet"> Quiet hours</label>
+<div id="alertTimes" hidden><label>From <input type="time" id="alertFrom" value="22:00"></label>
+<label>Until <input type="time" id="alertTo" value="07:00"></label>
+<p>Requests wait. If any are still open at the end, one alert says so.</p></div></div>
+<p id="notifyNote" role="status"></p>
+<button id="alertsOff" hidden>Turn alerts off on this phone</button>
+</section>
+<button id="finished">Done</button>
+<p>Unsent text stays on this phone. Photos clear on reload. A message you queue is kept on the Mac until it goes or you remove it.</p>
+<p>To dictate, tap the microphone on your iPhone keyboard.</p>
+</dialog>
+<script>/*VERSION*//*DATA*/
+/*JS*/</script></body></html>

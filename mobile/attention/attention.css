@@ -1,0 +1,114 @@
+#attention {
+  flex: none;
+  min-width: 0;
+}
+.attention {
+  max-height: max(52px, 28dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin-bottom: 7px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--waiting);
+  border-radius: 14px;
+}
+.attention summary {
+  color: var(--waiting);
+  font-weight: 600;
+}
+.attention p {
+  font-size: max(15px, 0.86rem);
+  padding-bottom: 10px;
+}
+#request {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+/* A request gives way before the message box leaves the screen. An iPhone's
+   keyboard makes the page shorter but not dvh, so a limit alone can't do it. */
+footer:has(.request) {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+footer:has(.request),
+#request:has(.request) {
+  display: flex;
+  flex-direction: column;
+}
+footer:has(.request) > :not(#request) {
+  flex: none;
+}
+footer:has(.request) > #anyway {
+  align-self: flex-start;
+}
+.request {
+  max-height: 62dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin-bottom: 7px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--waiting);
+  border-radius: 14px;
+}
+.request h2 {
+  margin: 0 0 8px;
+  color: var(--waiting);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.request .asked {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+.request .hint {
+  margin: 0 0 10px;
+  font-size: max(15px, 0.86rem);
+}
+.request button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+}
+.request button:disabled {
+  opacity: 0.55;
+}
+.request .lasting {
+  border: 2px dashed var(--waiting);
+}
+.request .lasting small {
+  display: block;
+  margin-top: 4px;
+  color: var(--waiting);
+  font-size: max(15px, 0.86rem);
+  font-weight: 600;
+}
+.chat #bookmark { flex: none; color: var(--accent); }
+#handoff p { font-size: 1rem; }
+#handoff div p:first-child { color: var(--muted); }
+#handoff strong { color: var(--accent); }
+#noteTitle { display:flex; align-items:end; gap:12px; }
+#noteTitle canvas { width:75px; height:63px; image-rendering:pixelated; flex:none; }
+
+#wordsOnly { flex:none; }
+.chat.words-only .avatar,
+.chat.words-only + .thread :is(.avatar,.expression) { display:none; }
+.chat.words-only + .thread .by { font-size:1rem; }
+/* Four controls and a six-letter name at the largest reading size. */
+@media (max-width: 365px) {
+  .chat.words-only { padding-inline: 4px; gap: 2px; }
+  .chat.words-only .back small { display:none; }
+  .chat.words-only .circle { width:46px; }
+}

@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "scarf",
+      "title": "A scarf for the choir",
+      "stopped": "The scarf fits every hood except the monitor, where the knot sits too high and covers the chin. We stopped just after deciding to lower it by two rows.",
+      "changed": "Perrin lowered the knot and drew it on all four hoods. The orange stayed as it was.",
+      "returnLabel": "Go back to the four hoods",
+      "source": "Made-up sketchbook, the page called Scarf",
+      "ideas": [
+        "A loose thread that only shows when a singer is reading.",
+        "What if somebody else is quietly knitting the other end?"
+      ],
+      "updated": "2026-12-05",
+      "passages": [
+        {
+          "note": "A scarf for the choir",
+          "heading": "Where we stopped",
+          "path": "scarf/notes.md",
+          "blocks": [
+            {
+              "text": "The scarf fits every hood except the monitor, where the knot sits too high and covers the chin. We stopped just after deciding to lower it by two rows."
+            },
+            {
+              "items": [
+                "Made up for trying the page."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "candle-robes",
+      "title": "Robes for a candlelit service",
+      "stopped": "The long white robes were finished. The candle was still a little too bright beside a face.",
+      "changed": "Nothing since then. It is just as you left it.",
+      "returnLabel": "Go back to the candle drawing",
+      "source": "Made-up wardrobe notes, the part about candles",
+      "ideas": [
+        "Wax drips along the hem, for one night only."
+      ],
+      "updated": "2026-12-02",
+      "passages": [
+        {
+          "note": "Robes for a candlelit service",
+          "heading": "Where we stopped",
+          "path": "candle-robes/notes.md",
+          "blocks": [
+            {
+              "text": "The long white robes were finished. The candle was still a little too bright beside a face."
+            },
+            {
+              "items": [
+                "Made up for trying the page."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windowsill",
+      "title": "Herbs for the windowsill",
+      "stopped": "You chose basil, thyme and mint, and measured the sill. Three small pots fit with room to open the window.",
+      "changed": "The note about light was filled in. The left end gets sun until noon, so the basil goes there.",
+      "returnLabel": "Go back to the windowsill plan",
+      "source": "Made-up house notebook, and one saved conversation",
+      "ideas": [],
+      "updated": "2026-11-29",
+      "passages": [
+        {
+          "note": "Herbs for the windowsill",
+          "heading": "Where we stopped",
+          "path": "windowsill/notes.md",
+          "blocks": [
+            {
+              "text": "You chose basil, thyme and mint, and measured the sill. Three small pots fit with room to open the window."
+            },
+            {
+              "items": [
+                "Made up for trying the page."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slow-bread",
+      "title": "Slow bread",
+      "stopped": "The second loaf was better than the first. The dough had the whole night in the fridge, and the crust came out dark.",
+      "changed": "The recipe card now has the longer rest written on it.",
+      "returnLabel": "Go back to the recipe card",
+      "source": "Made-up kitchen notebook, the card called Slow bread",
+      "ideas": [
+        "Walnuts.",
+        "Bake one the shape of a crab."
+      ],
+      "updated": "2026-12-04",
+      "passages": [
+        {
+          "note": "Slow bread",
+          "heading": "Where we stopped",
+          "path": "slow-bread/notes.md",
+          "blocks": [
+            {
+              "text": "The second loaf was better than the first. The dough had the whole night in the fridge, and the crust came out dark."
+            },
+            {
+              "items": [
+                "Made up for trying the page."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

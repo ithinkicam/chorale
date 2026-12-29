@@ -1,0 +1,240 @@
+// A real conversation that can be answered. The rules for what goes, and when a draft is let go, are in delivery.ts.
+import { useEffect, useRef, useState, useSyncExternalStore, useMemo, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useMessageScroller } from "@/components/ui/message-scroller";
+import { countWords } from "../../../../../../mobile/queue.js";
+import { createPortal } from "react-dom";
+import { StandButton, StandLedge, standLink, StandProvider } from "../../stand";
+import { faceUrl } from "../face";
+import { Refused, trouble } from "../live-adapter";
+import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
+import { useWordsOnly } from "../preferences";
+import { deliveries, unattended, unsendable, type Talk as Conversation, type Waiting } from "./delivery";
+import { draftsIn } from "./drafts";
+import { mac } from "./mac";
+import { Thread } from "./thread";
+
+const drafts = draftsIn(
+  (() => {
+    try {
+      return localStorage;
+    } catch {
+      return undefined;
+    }
+  })(),
+);
+const mail = deliveries(mac, drafts);
+
+/** The session shown at this address, once the Mac has named it. */
+export function useConversationAt(address: string) {
+  return useSyncExternalStore(mail.subscribe, () => mail.state(address).session);
+}
+
+function useTalk(address: string) {
+  const client = useQueryClient();
+  const queryKey = ["talk", address];
+  const { data, error } = useQuery({
+    ...unattended, queryKey, gcTime: 0, staleTime: 0, refetchInterval: 4000,
+    queryFn: async ({ signal }) => {
+      const talk = await mac.read(address, signal);
+      signal.throwIfAborted();
+      mail.seen(address, talk);
+      return talk;
+    },
+  });
+  const { session, busy, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
+  const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
+  useEffect(() => {
+    const follow = (event: StorageEvent) => drafts.changedElsewhere(event.key);
+    // Going back can bring this page out of storage as it was, having heard nothing since.
+    const back = () => drafts.changedElsewhere(null);
+    addEventListener("storage", follow);
+    addEventListener("pageshow", back);
+    return () => {
+      removeEventListener("storage", follow);
+      removeEventListener("pageshow", back);
+    };
+  }, []);
+  // No scope: a second tap must be refused by delivery.ts, where a scope would line it up to go next.
+  const { mutateAsync: act } = useMutation({
+    ...unattended,
+    mutationKey: queryKey,
+    mutationFn: ({ item, edit = false }: { item?: Waiting; edit?: boolean }) => (item ? mail.takeBack(address, item, edit) : mail.send(address, data!)),
+    async onSuccess(done, { item }) {
+      // A look asked for before Cami acted would put the old list back, so it is dropped.
+      await client.cancelQueries({ queryKey });
+      const without = (list: Waiting[]) => list.filter(({ id }) => id !== item?.id);
+      if (done && item)
+        client.setQueryData<Conversation>(queryKey, (was) => was && { ...was, queue: { ...was.queue, waiting: without(was.queue.waiting), aside: without(was.queue.aside) } });
+      void client.invalidateQueries({ queryKey });
+    },
+  });
+  return {
+    talk: data, error, busy, notice, draft, session, delivered,
+    write: (text: string) => mail.write(address, text),
+    kept: !session || drafts.kept(session),
+    send: () => act({}),
+    takeBack: (item: Waiting, edit: boolean) => act({ item, edit }),
+  };
+}
+
+function WaitingList({ talk, busy, takeBack }: { talk: Conversation; busy: boolean; takeBack: (item: Waiting, edit: boolean) => unknown }) {
+  const { waiting, aside, note } = talk.queue;
+  // When the list moves, another message may be under a finger that is still tapping.
+  const order = [...aside, ...waiting].map((item) => item.id).join();
+  const [settled, setSettled] = useState(order);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(order), 700);
+    return () => clearTimeout(timer);
+  }, [order]);
+  if (!waiting.length && !aside.length) return null;
+  const row = (item: Waiting, place: string) => (
+    <li key={item.id} className="flex flex-wrap items-center gap-2 border-t border-border py-2" inert={settled !== order}>
+      <p className="min-w-0 flex-1 basis-40 break-words whitespace-pre-wrap">
+        <span className="block text-sm text-muted-foreground">{place}</span>
+        {item.text}
+        {!!item.photos && <span className="block text-muted-foreground">Has photos. The phone page can edit it.</span>}
+      </p>
+      {!item.sending && !item.photos && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Edit: ${item.text.slice(0, 80)}`} onClick={() => takeBack(item, true)}>Edit</Button>}
+      {!item.sending && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Remove: ${item.text.slice(0, 80)}`} onClick={() => takeBack(item, false)}>Remove</Button>}
+    </li>
+  );
+  return (
+    <details className="max-h-[30cqh] shrink-0 min-h-[44px] overflow-y-auto border-t border-border px-3">
+      <summary className="flex min-h-[44px] cursor-pointer items-center">{countWords(waiting.length, aside.length)}</summary>
+      {!!aside.length && <p>Not sent. These won’t go by themselves.</p>}
+      <ul>{aside.map((item) => row(item, item.why))}</ul>
+      {!!waiting.length && <p>{note ? `Waiting: ${note}.` : `The next one goes when ${talk.name} finishes.`}</p>}
+      <ul>{waiting.map((item, i) => row(item, item.sending ? "Sending…" : `${i + 1}.`))}</ul>
+    </details>
+  );
+}
+
+/** Why the box is closed. This matters more than what became of the last message. */
+function closedBecause(talk: Conversation) {
+  if (!talk.terminalOnly && !talk.transcript) return `Can’t find ${talk.name}’s conversation. Use the terminal instead.`;
+  if (talk.terminalOnly) return `${talk.name} can only be answered in the terminal.`;
+  if (talk.readOnly) return `You can read ${talk.name} here, but not send.`;
+  if (talk.status === "blocked") return `${talk.name} is waiting for an answer. Give it on the phone page.`;
+  if (talk.stopped) return `${talk.name} can’t take a message just now. The phone page says why.`;
+  return "";
+}
+
+function doing(talk: Conversation) {
+  if (!talk.canSend && !talk.canQueue) return `${talk.name} can’t take a message just now.`;
+  return `${talk.name}: ${talk.status}.`;
+}
+
+/** Puts the keyboard's place back near where it was when the control that had it goes or closes. */
+function useKeptPlace(box: RefObject<HTMLDivElement | null>) {
+  const last = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const follow = (event: FocusEvent) => (last.current = box.current?.contains(event.target as Node) ? (event.target as HTMLElement) : null);
+    document.addEventListener("focusin", follow);
+    return () => document.removeEventListener("focusin", follow);
+  }, [box]);
+  useEffect(() => {
+    const was = last.current, now = document.activeElement;
+    if (!was || (now !== document.body && now !== was)) return;
+    if (was.isConnected && !was.matches(":disabled") && !was.closest("[inert]")) return;
+    last.current = null;
+    box.current?.querySelector<HTMLElement>("summary, [role=status]")?.focus({ preventScroll: true });
+  });
+}
+
+type Open = Omit<ReturnType<typeof useTalk>, "error"> & { talk: Conversation; trouble: string | null; address: string; bar: HTMLElement | null; keyboard: boolean };
+
+function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
+  const viewport = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null), under = useRef<HTMLDivElement>(null);
+  const portrait = useRef<HTMLImageElement>(null);
+  const [wordsOnly] = useWordsOnly(now.session);
+  const closed = talk.terminalOnly || talk.readOnly || !talk.transcript || !now.session;
+  // On the box when the line above it is empty of news, and above everything when there is more to read.
+  const crowded = !!talk.queue.waiting.length || !!talk.queue.aside.length || !!now.notice || !!unsendable(now.draft) || !!closedBecause(talk);
+  const placement: NookPlacement = crowded ? "footer" : "compose";
+  const delivery = useMemo<DeliveryEvent | null>(() => (now.delivered ? { id: now.delivered, kind: "confirmed" } : null), [now.delivered]);
+  // What had arrived before this was opened is no longer news.
+  const opened = useRef(now.delivered);
+  const nook = useNook({
+    portrait: talk.face, resolvePortrait: faceUrl, threadRef: viewport, composeRef: form, fallbackPortraitRef: portrait,
+    delivery: now.delivered === opened.current ? null : delivery, wordsOnly, enabled: !closed, placement,
+  });
+  const link = useMemo(() => standLink(address), [address]);
+  const src = !nook.seated && !wordsOnly ? faceUrl(talk.face) : null;
+  return (
+    // Only the session the Mac last named, so nothing is kept while it's unsure who is here.
+    <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport}>
+    {bar && createPortal(<StandButton className="h-auto min-h-[44px] min-w-[44px] px-[10px]" />, bar)}
+    <Thread keep talk={talk} trouble={offline} viewport={viewport} clear={nook.seated ? nook.style : undefined}>
+      <Composer talk={talk} offline={!!offline} closed={closed} nook={nook} under={under} form={form} {...now}
+        portrait={src && <img ref={portrait} alt="" data-slot="portrait" className="pixel shrink-0 self-start" src={src} width={36} height={36} />} />
+    </Thread>
+    </StandProvider>
+  );
+}
+
+type Composing = Omit<Open, "trouble" | "address" | "bar"> & {
+  offline: boolean; closed: boolean; nook: ReturnType<typeof useNook>; portrait: ReactNode;
+  under: RefObject<HTMLDivElement | null>; form: RefObject<HTMLFormElement | null>;
+};
+
+function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard, ...now }: Composing) {
+  const { draft, busy, notice, session } = now;
+  const { scrollToEnd } = useMessageScroller();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const onBox = nook.seated && nook.placement === "compose", above = nook.seated && !onBox;
+  useKeptPlace(under);
+  // The words belong to the session in the box, so nothing goes until the page shows that one too.
+  const open = !offline && talk.draftKey === session && (talk.canSend || talk.canQueue);
+  const ready = open && !busy && !!draft.trim() && !unsendable(draft);
+  async function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (ready && (await now.send()) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
+  }
+  async function takeBack(item: Waiting, edit: boolean) {
+    if ((await now.takeBack(item, edit)) && edit) box.current?.focus({ preventScroll: true });
+  }
+  return (
+    <div ref={under} className={`relative flex shrink-0 flex-col ${above ? "chorale-nook-footer border-t border-border" : ""}`} style={above ? nook.style : undefined}>
+      {above && <NookFigure nook={nook} />}
+      {/* The box needs the room the keyboard takes. */}
+      <div className={keyboard ? "hidden" : "contents"}>
+      <WaitingList talk={talk} busy={busy || offline} takeBack={takeBack} />
+      </div>
+      <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
+        <div className="flex w-full items-center gap-2">
+        {portrait}
+        <p role="status" tabIndex={-1} className={`min-h-6 min-w-0 flex-1 px-1 text-sm text-muted-foreground ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
+          {closedBecause(talk) || unsendable(draft) || notice || talk.queue.problem || (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.") || doing(talk)}
+        </p>
+        </div>
+        {!closed && (
+          <div className={`flex w-full flex-wrap items-end gap-[8px] ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
+            {onBox && <NookFigure nook={nook} />}
+            <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}
+              onChange={(event) => now.write(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && void submit()}
+              style={onBox ? { minHeight: nook.metrics.feet + 40 } : undefined}
+              className={`${onBox ? "chorale-nook-ledge " : ""}field-sizing-content max-h-[min(8rem,20dvh,30cqh)] min-h-[44px] min-w-0 flex-1 basis-[120px] resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
+            <Button type="submit" focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>{talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}</Button>
+          </div>
+        )}
+      </form>
+      <StandLedge />
+    </div>
+  );
+}
+
+export function Talk({ address, bar, keyboard }: { address: string; bar: HTMLElement | null; keyboard: boolean }) {
+  const { talk, error, ...now } = useTalk(address);
+  // This address is only there when sending is switched on, or while the singer is.
+  if (error instanceof Refused && error.status === 404)
+    return <p role="alert" className="p-3">That singer has gone, or sending from here is switched off. Any draft is kept.</p>;
+  if (error && (!talk || error instanceof Refused)) return <p role="alert" className="p-3">{trouble(error)}</p>;
+  if (!talk) return <p className="p-3">Opening the conversation…</p>;
+  return (
+    <OpenTalk address={address} bar={bar} keyboard={keyboard} talk={talk} trouble={error && trouble(error)} {...now} />
+  );
+}

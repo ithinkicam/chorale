@@ -1,0 +1,16 @@
+{
+  "feature": "Sending from the React page",
+  "plan": "docs/experiments/react-server.md",
+  "ui": "apps/web/lab/check-talk.js",
+  "behaviours": [
+    {"name": "Sending from the React page is off unless its own switch is on", "verify": "screen", "status": "built"},
+    {"name": "The read-only look has no message box and never uses a sending address", "verify": "screen", "status": "built"},
+    {"name": "A message goes once to the session its draft was written for", "verify": "screen", "status": "built"},
+    {"name": "A draft survives a reload and is let go only when the Mac has the words", "verify": "screen", "status": "built"},
+    {"name": "A draft never moves to a new session", "verify": "screen", "status": "built"},
+    {"name": "A message for a busy singer waits, goes once, and can be taken back or removed", "verify": "screen", "status": "built"},
+    {"name": "Leaving while a message is on its way can’t send it again", "verify": "screen", "status": "built"},
+    {"name": "Losing the grant takes the words off the page and keeps the draft", "verify": "screen", "status": "built"},
+    {"name": "It fits at 320 pixels with 30 pixel text", "verify": "screen", "status": "built"}
+  ]
+}

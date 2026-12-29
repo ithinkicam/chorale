@@ -1,0 +1,48 @@
+/* The bar at the bottom, on the phone page and in the Playroom. */
+.icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav {
+  display: flex;
+  gap: 6px;
+  padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+}
+nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  text-align: center;
+  line-height: 1.25;
+  font-size: clamp(15px, 0.78rem, 19px);
+  color: var(--muted);
+  border-radius: 13px;
+}
+nav a[aria-current] {
+  color: var(--accent);
+  background: var(--selected);
+  font-weight: 600;
+}
+@media (max-height: 490px) {
+  nav {
+    padding-block: 2px;
+  }
+  nav a {
+    flex-direction: row;
+  }
+  nav .icon {
+    display: none;
+  }
+}

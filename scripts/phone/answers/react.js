@@ -1,0 +1,176 @@
+// The React app's own route, /chorale/react/. The built files are read once, as the server starts, so a
+// request can only ever name one of them and never reaches the disk. Off unless CHORALE_REACT_ENABLED is "1".
+import { createHash } from "node:crypto";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+
+// From the start of the path, so /chorale/api/room/react is never ours. Serve may drop /chorale.
+const route = /^(?:\/chorale)?\/react(?=[/?]|$)/;
+const hashed = /-[A-Za-z0-9_-]{8}\.(js|css)$/;
+const types = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
+
+/** Exact sources for this host and route. Inline scripts are allowed only by the hash of what's in the shell. */
+export function policy(host, shell) {
+  const own = `https://${host}/chorale/react/assets/`;
+  const hashes = [...shell.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(([, code]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`);
+  return [
+    "default-src 'none'",
+    ["script-src", own, ...hashes].join(" "),
+    `style-src ${own}`,
+    "style-src-attr 'unsafe-inline'",
+    "img-src data:",
+    // Not the phone's own API: CSP can't tell a read from a send, so this page has a route of its own.
+    `connect-src https://${host}/chorale/check-access https://${host}/chorale/react/api/`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+/** The folder to serve, or null when the route is off. A bad setting leaves it off and the phone page running. */
+export function reactRoot(env, warn = console.error) {
+  const { CHORALE_REACT_ENABLED: enabled, CHORALE_REACT_ROOT: root } = env;
+  if (!enabled || enabled === "0") return null;
+  if (enabled !== "1") warn('React route off: CHORALE_REACT_ENABLED must be "1" or "0".');
+  else if (!root || !isAbsolute(root)) warn("React route off: CHORALE_REACT_ROOT must be an absolute path.");
+  else return root;
+  return null;
+}
+
+// A link is never followed to a file, so nothing outside the build can be picked up.
+const regular = (path) => {
+  if (!lstatSync(path).isFile()) throw Error(path + " isn't a plain file");
+  return readFileSync(path);
+};
+
+/** The page, its policy and its assets, held in memory. The root itself may be a link, to switch releases. */
+export function load(root, host) {
+  if (!/^[A-Za-z0-9.-]+(:\d+)?$/.test(host ?? "")) throw Error("No usable host for the content policy");
+  const shell = regular(join(root, "index.html"));
+  const assets = new Map();
+  if (!lstatSync(join(root, "assets")).isDirectory()) throw Error("assets isn't a plain folder");
+  for (const entry of readdirSync(join(root, "assets"), { withFileTypes: true })) {
+    const kind = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(js|css)$/.exec(entry.name);
+    if (kind && entry.isFile())
+      assets.set("assets/" + entry.name, { type: types[kind[1]], body: regular(join(root, "assets", entry.name)) });
+  }
+  // A half-copied build, or one made for another public path, is refused whole.
+  const named = [...shell.toString().matchAll(/["']\/chorale\/react\/(assets\/[^"'?#]+)/g)].map(([, name]) => name);
+  if (!named.length) throw Error("The page wasn't built for /chorale/react/");
+  const missing = named.find((name) => !assets.has(name));
+  if (missing) throw Error("The page names a missing file: " + missing);
+  return { shell, assets, policy: policy(host, shell.toString()) };
+}
+
+// What the live look may see. A conversation also has a key for sending, a queue and a private note
+// about where the singer left off, and none of those are passed on.
+const listed = ({ address, name, face, status }) => ({ address, name, face, status });
+const shown = ({ name, status, transcript, face, turns }) => ({
+  name,
+  status,
+  transcript,
+  face: face ?? null,
+  turns: turns.map(({ id, by, text, images }) => ({ id, by, text, ...(images?.length && { pictures: images.length }) })),
+});
+
+// What a page that can send also needs: which session it is, the server's key, what is waiting, and the
+// singer's note about where they left off, which the read-only look never has.
+const talking = ({ snapshot, waiting, key }, left) => ({
+  ...shown({
+    ...snapshot,
+    // A line about a stop or a gap isn't a message, so without an ID nobody can bookmark it.
+    turns: snapshot.turns.map((turn) => (turn.stop || turn.gap ? { ...turn, id: undefined } : turn)),
+  }),
+  key,
+  draftKey: snapshot.draftKey ?? null,
+  canSend: snapshot.canSend === true,
+  canQueue: waiting?.canQueue === true,
+  readOnly: snapshot.readOnly === true,
+  terminalOnly: snapshot.terminalOnly === true,
+  stopped: !!snapshot.stop,
+  queue: waiting?.queue ?? null,
+  left: left ?? null,
+});
+
+async function conversation(talk, singer) {
+  const found = await talk.look(singer);
+  return talking(found, await found.source.left?.().catch(() => null));
+}
+
+/** Reads only: the singers running, or one conversation. Answers with null when there is no such singer. */
+async function look(singers, address) {
+  if (address === undefined) return { agents: (await singers.list()).map(listed) };
+  const found = await singers.open(decodeURIComponent(address));
+  if (!found) return null;
+  return shown(await ((await found.current?.()) ?? found).read());
+}
+
+/** True when the request was for this route and has been answered. */
+export function reactRoute({ env, host, granted, singers, talk, warn = console.error }) {
+  const root = reactRoot(env, warn);
+  const { CHORALE_REACT_SEND: send } = env;
+  const sending = !!root && !!talk && send === "1";
+  if (root && send && !["0", "1"].includes(send)) warn('React sending off: CHORALE_REACT_SEND must be "1" or "0".');
+  let build = null;
+  if (root)
+    try {
+      build = load(root, host);
+    } catch (error) {
+      warn("React route has nothing to serve: " + error.message);
+    }
+  return (req, res) => {
+    const found = root && route.exec(req.url);
+    if (!found) return false;
+    const path = req.url.slice(found[0].length).split("?")[0].replace(/^\//, "");
+    const reading = req.method === "GET" || req.method === "HEAD";
+    const answer = (status, headers, body) => (res.writeHead(status, headers).end(req.method === "HEAD" ? undefined : body), true);
+    // A page address has no dot in it. Only a page may be opened from the Home Screen or a bookmark.
+    const page = !/^(assets|api)(\/|$)/.test(path) && /^[A-Za-z0-9_/-]*$/.test(path);
+    // The grant comes first: without it, nothing says whether a file exists.
+    if (!granted(req.headers, reading && page)) return answer(403);
+    // Sending, at addresses of its own and behind its own switch. The phone's own rules decide what goes.
+    const line = sending && /^api\/talk\/(?:agents\/([^/]+)|(queue))$/.exec(path);
+    if (line) {
+      const [, address, queue] = line;
+      if (req.method !== "POST" && (queue || req.method !== "GET")) return answer(405, { Allow: queue ? "POST" : "GET, POST" });
+      if (queue) talk.sendBack(req, res);
+      else
+        (async () => {
+          const singer = await singers.open(decodeURIComponent(address));
+          if (!singer) return answer(404);
+          if (req.method === "POST") return talk.send(req, res, singer);
+          return answer(200, { "Content-Type": "application/json" }, JSON.stringify(await conversation(talk, singer)));
+        })().catch(() => answer(503));
+      return true;
+    }
+    // Bookmarks change something, so they come with sending. The phone's route answers under its own address.
+    if (sending && talk.bookmarks && /^api\/bookmarks(\/source)?$/.test(path)) {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      talk.bookmarks(req, res);
+      return true;
+    }
+    // The live look. There is no way to write here, whatever the page asks.
+    const data = /^api\/agents(?:\/([^/]+))?$/.exec(path);
+    if (data) {
+      if (req.method !== "GET") return answer(405, { Allow: "GET" });
+      if (!singers) return answer(503);
+      look(singers, data[1]).then(
+        (found) => (found ? answer(200, { "Content-Type": "application/json" }, JSON.stringify(found)) : answer(404)),
+        () => answer(503),
+      );
+      return true;
+    }
+    if (!reading) return answer(405, { Allow: "GET, HEAD" });
+    if (!build) return answer(503);
+    if (page) {
+      res.setHeader("Content-Security-Policy", build.policy);
+      return answer(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": build.shell.length }, build.shell);
+    }
+    const file = build.assets.get(path);
+    if (!file) return answer(404);
+    // A name with its content's hash never changes, so this device may keep it.
+    if (hashed.test(path)) res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    return answer(200, { "Content-Type": file.type, "Content-Length": file.body.length }, file.body);
+  };
+}

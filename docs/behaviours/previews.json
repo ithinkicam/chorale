@@ -1,0 +1,96 @@
+{
+  "feature": "The Playroom, where previews live, on the phone",
+  "plan": "docs/phone.md",
+  "behaviours": [
+    {
+      "name": "Every preview opens and runs in the phone's sandbox without a mistake",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Every page made in the previews folder is in the Playroom or left out on purpose",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A new page that nobody listed is noticed, however deep it is and whatever makes it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The pictures on the Playroom's cards show real singers in their own programs' hats",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Each thing in the Playroom has a name of its own, a page that exists, and its words",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Real singers wear their own programs' hats on their cards, and nobody else's hat changes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The newest in each group comes first",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The bar has three rooms in every one of them, at every size, with nothing cut off",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "From the list of agents she can go to the Playroom, into something, back to it, and home",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Swiping back to the Playroom lands where she was, however she had come to it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Playroom groups sketches without asking for decisions and follows her text size",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The things to play with keep still under reduced motion",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Everything new fits a narrow phone, sideways too",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Playroom opens at once when no photo is waiting",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Everything in the Playroom opens at her text size, and still fits a narrow phone",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A preview takes only one of the five sizes from the page around it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Playroom asks before it clears a waiting photo, and staying keeps it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The Playroom waits while a message is on its way",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

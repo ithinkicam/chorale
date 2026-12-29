@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "phone-reader",
+  "title": "Reading project files on the phone",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "done",
+  "stopped": "docs/quests/reading-on-the-phone.md#where-this-stands",
+  "changed": {
+    "note": "docs/quests/reading-on-the-phone.md#what-changed-last",
+    "commits": ["return/reader", "mobile/reader"]
+  },
+  "back": ["docs/quests/reading-on-the-phone.md#an-easy-way-back-in", "return/README.md#whole-notes"]
+}

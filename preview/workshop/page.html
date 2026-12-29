@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chorale · Animation workshop</title>
+<style>:root{/*theme*/}/*style*/</style>
+<main>
+<header><span><b>♫</b> chorale <i>/</i> animation workshop</span><button id="reset">↺ Reset</button></header>
+<div class="tag"><label for="pose">Pose</label><select id="pose" aria-label="Pose"><option>Sock swing</option><option>Criss-cross</option><option>On one side</option><option>Belly down</option><option>On my back</option><option>Quiet notice</option></select></div>
+<div class="work">
+<section class="stage" aria-label="Preview">
+<div class="edge"></div>
+<canvas width="64" height="64" id="actor" role="img" aria-label="A seated singer swinging striped socks"></canvas>
+
+<div class="actual"><canvas width="64" height="64" id="tiny" aria-label="Chat size"></canvas><small>96 px</small></div>
+</section>
+<section class="controls" aria-label="Animation controls">
+<div class="row"><label for="singer">Singer</label><select id="singer"><option>June</option><option>Kit</option><option>Agnes</option></select></div>
+<div class="row"><label for="prop">Belonging</label><select id="prop"><option value="none">None</option><option value="pillow">Pillow</option><option value="robe">Folded robe</option><option value="mug">Mint mug</option></select></div>
+<div class="row"><label for="dye">Socks</label><select id="dye"><option>Lilac</option><option>Mint</option><option>Advent blue</option></select></div>
+<div class="row"><label for="speed">Tempo</label><output id="rate" for="speed"></output></div>
+<input id="speed" type="range" min="2" max="12" value="5" aria-label="Frames per second">
+<label class="check"><input id="ease" type="checkbox" checked> Linger at the ends</label>
+<fieldset><legend>Layers</legend>
+<label><input id="body" type="checkbox" checked> Singer</label>
+<label><input id="book" type="checkbox" checked> Book</label>
+<label><input id="socks" type="checkbox" checked> Stripes</label>
+<label><input id="ghost" type="checkbox"> Previous pose</label>
+<label id="rigLabel"><input id="rig" type="checkbox"> Arm joints</label>
+</fieldset>
+</section></div>
+<section class="timeline" aria-label="Animation timeline">
+<div class="transport">
+<button id="play"></button><button id="back" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button>
+<input type="range" id="seek" min="1" max="8" value="1" aria-label="Frame">
+<span id="count"></span></div>
+<div id="frames" aria-label="Choose a frame"></div>
+</section>
+<section class="lesson"><h2>Try it</h2><p id="hint"></p></section>
+</main>
+<script>/*script*/</script></html>

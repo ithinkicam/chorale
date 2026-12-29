@@ -1,0 +1,10 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Toggle Conversation and Terminal",
+      "command": "chorale-switch.toggle",
+      "words": "draft compose dictate reader"
+    }
+  ]
+}

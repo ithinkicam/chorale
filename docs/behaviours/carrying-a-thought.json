@@ -1,0 +1,27 @@
+{
+  "feature": "Carrying one thought to another singer",
+  "plan": "docs/research/carrying-a-thought.md",
+  "ui": "scripts/phone/checks/carry.js",
+  "behaviours": [
+    {
+      "name": "A thought typed to another singer arrives alone, and nothing else leaves",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A thought typed to another singer who is working arrives alone, and nothing else leaves",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Copying from one message brings only its words, and copying across messages brings names too",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Cami decides whether leaving the conversation to write it gets in her way",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

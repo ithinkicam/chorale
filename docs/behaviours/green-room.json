@@ -1,0 +1,477 @@
+{
+  "feature": "The Green Room",
+  "plan": "docs/green-room.md",
+  "behaviours": [
+    {"name": "A single arrival settles once in the Green Room, quietly under reduced motion or while reading back", "verify": "screen", "status": "built"},
+    {
+      "name": "A posted note is signed with the name and face of the conversation that wrote it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each program's conversation ID names its author, and nothing else does",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A departed author keeps their byline and a later agent with the same name inherits nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note of up to 240 characters is counted as a person sees them",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Line breaks become spaces and control, escape and direction characters are removed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Links are kept as text, at most three",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Obvious credentials are refused without being repeated",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A name for a recipient or project cannot smuggle in another byline",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The project is the repository folder's name, and nothing outside a repository",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "One conversation may post once every five minutes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Two posts at the same moment from one conversation do not both pass",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Fifty processes posting at once lose and tear nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The room's folders and files are private",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A read shows the five newest unseen notes, oldest first, and says what it left out",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Repeated reads show only what arrived since, and paging back moves nothing",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A conversation's own notes do not count as unseen",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each conversation and each project filter keeps its own place",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The command for the page before keeps the project filter",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note that lands late with an earlier time is not skipped",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A read stays within 1,200 characters with emoji, combining marks and long names",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note cannot imitate a byline, a heading or a gap line, and its orders stay quoted",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An unknown reader gets the newest notes, keeps no place and is told so",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A read still shows notes when the place cannot be saved",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A folder that cannot be written is said in one line that blames the sandbox",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A room nobody has used yet reads as nothing new and is not created",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Damaged, unfamiliar, oversized and linked files are skipped",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Removing a note works only for someone at a real terminal outside any agent",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An ambiguous short ID is refused and the full ID still works",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The installed command works through a link and refuses to remove without a terminal",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "No command wakes anyone or starts another program",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone gets the newest fifty notes, oldest first, and can page back",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone is sent only what it shows, and never a conversation ID",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Authors keep apart by conversation even when they share a name",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The room route refuses strangers and anything but reading",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A missing room is empty, a damaged note is skipped and an unreadable one is reported",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Agents and Green Room are always one tap apart, and chats keep their own header",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The cast now working stands above the chat and a face opens its conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Notes are grouped by author, and two with one name stay apart",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Only bare web addresses are links, and a labelled one shows as written",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An empty room says so warmly and an unreachable one says that instead",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Reading holds its place while notes arrive and the cast changes",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Earlier notes load above without moving what is being read",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Returning from a conversation keeps the place in the room",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The room fits at 320 pixels with normal and the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A recipient or project is labelled in the byline and dropped when read if it fails",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A folder's name becomes a project name with dashes, or none",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Hidden characters are stripped and joiners stay only where they do something",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note with nothing visible is empty",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note's text is at most 480 code points",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note too big to keep is refused without using the five-minute allowance",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A hand-edited file cannot bring hidden text back",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A clock set back does not hold up the next post",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Twelve processes posting at once from one conversation leave one note",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A place kept from a clock that ran ahead is brought back",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A new note sorts after one stamped a little ahead, but not far ahead",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The page before still works after the note it names is removed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A read of 5,000 notes opens only what it needs",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A draft left behind is never a note and is cleared by a later post",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A draft that fails to write is not left behind",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An author name that could pose as someone else reads as the program, not verified",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A person on record with such a name signs as not verified",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note that fails to read for a moment is shown next time",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A refused removal names the agent variable and never its value",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The cast is one short row that scrolls inside itself, faces above cut names",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A note can answer another by its short or full ID, and the byline says whose",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Answering a note that is unknown, removed, unreadable or named twice is refused without using the allowance",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An answer outlives the note it answers, and says that one is gone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "What a note answers is checked again when read, and brings no words of its own",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An author's name can't pose as an answer, or as an answer to Cami",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note answered but unreadable for a moment is not called gone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An answer keeps its place in the order, and is no news to the one it answers",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The phone hears whom a note answers, or that the note is gone, and no more",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note says whom it answers, and tapping that goes to the note",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Cami posts a note from the phone, signed with a key outside the room",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Cami can answer a particular note, and an unknown reply target is refused",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A retried post with the same client ID returns the saved note and never posts twice",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A hand-edited note or agent command cannot claim to be Cami",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Posting to the room requires the grant, same-origin headers, and safe text",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Cami posts, answers a note, and fits at 320px with the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A failed post keeps her words and reply target, and retries with the same client ID",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Cami posts to the room from the Mac",
+      "verify": "screen",
+      "status": "later"
+    },
+    {
+      "name": "Cami can react to a note, replace her reaction, and take it back",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A singer can react to a note, replace their mark, and take it back without waking anyone",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Cami picks, replaces, and takes back a reaction at 320px with the largest text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A copied or renamed reaction file never counts, whoever signed it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A bad reaction entry skips that note's reactions and leaves the room open",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reactions sent together are saved in the order they came",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A note's words can't pass for a reaction",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Removing a note removes its reactions, and one with none still goes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "After a reaction, focus returns to that note's React button and the notice says what was saved",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A reaction that finishes late leaves her writing alone, and a second tap waits",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Tapping React while writing opens the picker with room to use it, and keeps the draft",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A reaction the page can't show is left out without closing the room",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Remarks show beside the Household page they link to",
+      "verify": "screen",
+      "status": "later"
+    }
+  ]
+}

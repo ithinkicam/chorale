@@ -1,0 +1,13 @@
+{
+  "feature": "The stand and bookmarks as React components, not yet in a conversation",
+  "plan": "docs/architecture/music-stand.md",
+  "ui": "apps/web/lab/check-stand.js",
+  "behaviours": [
+    {"name": "The React stand keeps an exact passage or a whole message, and leads back to it without touching the draft", "verify": "screen", "status": "built"},
+    {"name": "The React stand shows the exact words and their readers before sharing, and Cancel shares nothing", "verify": "screen", "status": "built"},
+    {"name": "One conversation’s bookmarks never show in another in the React stand, even for a moment", "verify": "screen", "status": "built"},
+    {"name": "The React stand works from the keyboard alone, and focus returns to where it was", "verify": "screen", "status": "built"},
+    {"name": "The React stand fits at 320 wide with 36 px text, and axe finds nothing in either theme", "verify": "screen", "status": "built"},
+    {"name": "New lines don’t pull a reader off a bookmarked passage in React", "verify": "screen", "status": "built"}
+  ]
+}

@@ -1,0 +1,24 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font:var(--size,20px)/1.5 Plex,"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark;overflow-wrap:anywhere}
+main{max-width:680px;margin:auto;padding:16px 16px 48px}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}
+h1{font-size:1.3em}
+h2{font-size:1em;color:var(--accent);margin-bottom:8px}
+h3{font-size:1em}
+section{margin-top:32px}
+ol,ul{list-style:none}
+.muted{color:var(--muted)}
+button{font:inherit;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:8px;min-height:48px;padding:8px 14px;text-align:left}
+button[aria-pressed=true]{border-color:var(--accent);background:var(--selected)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.choices{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#messages>li{padding:16px 0;border-top:1px solid var(--line)}
+.who{font-weight:600}
+.mark{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted)}
+canvas{flex:none;width:36px;height:36px;image-rendering:pixelated}
+.react{margin-top:10px}
+.pick{display:grid;gap:10px;margin-top:10px}
+.pick button{display:flex;align-items:center;gap:12px;min-height:56px}
+.request{border:2px solid var(--waiting);border-radius:10px;padding:14px;margin-top:10px}
+#turn{border-left:4px solid var(--line);padding-left:14px;margin-top:12px}
+#set li{display:flex;align-items:center;gap:12px;padding:8px 0}

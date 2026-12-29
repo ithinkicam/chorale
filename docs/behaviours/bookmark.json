@@ -1,0 +1,8 @@
+{
+  "feature": "A singer’s bookmark in the phone conversation",
+  "plan": "docs/architecture/coming-back.md",
+  "ui": "scripts/phone/checks/round-trip.js",
+  "behaviours": [
+    {"name": "A singer's note opens on demand, leaving the draft and scroll position alone", "verify": "screen", "status": "built"}
+  ]
+}

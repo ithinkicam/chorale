@@ -1,0 +1,161 @@
+{
+  "feature": "A more playful sidebar",
+  "plan": "docs/sidebar-play-plan.md",
+  "behaviours": [
+    {
+      "name": "A working chorister sings, with a note beside its head that breathes slowly",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A blocked chorister raises a still hand",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A done chorister bows: its head and arms sit one pixel lower and a sparkle shows",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "An idle chorister dozes: eyes closed, a z beside its head, drawn dimmed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "With Reduce motion on, no chorister moves",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Reduce motion is read from the macOS setting, and a missing setting means off",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Every state has a word: working, Needs you, done, idle",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Each agent row shows its chorister's pose and its state in words, at the same row height",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "The sidebar opens 300 points wide",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A blocked agent's question is read from herdr's status message, first letter capitalised",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A blocked agent with no message has no question",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The question is looked up once each time an agent becomes blocked, and only for blocked agents",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Questions are forgotten once their agent is no longer blocked",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A blocked agent's row shows its question underneath, in at most two lines",
+      "verify": "screen",
+      "status": "planned"
+    },
+    {
+      "name": "Sunrise and sunset are worked out for the loft's place to within ten minutes",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The light is dawn, day, dusk or night by the sun",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Candles are lit from sunset to sunrise",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "In Advent the candles are the wreath, with one more lit each week and the rose third",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Outside Advent the candles are white and all four are lit at night",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The glass takes its colours from the day's observance",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Up to four choristers stand at the rail, the most urgent first",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The loft sits under the agents list with no words or controls, and follows the clock and the church year",
+      "verify": "screen",
+      "status": "planned"
+    },
+    {
+      "name": "Stalls follow the Spaces list's order, one per space that has agents",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A stall needs you when any of its agents is blocked",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A seated agent is named by its pane, else its tab, else its terminal title, else its program",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The message card follows the focused agent, else the first blocked one, else the first",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The message card shows the latest reply and the steps since your last message",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The switch offers List and Loft and selects that child of the sidebar stack",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "The Loft view fills the sidebar: window, stalls, message card and candles, and List brings the lists back",
+      "verify": "screen",
+      "status": "planned"
+    },
+    {
+      "name": "Clicking a seated chorister opens its chat in place and rings it in gold",
+      "verify": "screen",
+      "status": "planned"
+    },
+    {
+      "name": "The message card answers a blocked agent and sends a reply",
+      "verify": "screen",
+      "status": "planned"
+    }
+  ]
+}

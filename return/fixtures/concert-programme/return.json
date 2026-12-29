@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "example-concert-programme",
+  "title": "Winter concert programme",
+  "returnLabel": "Open the running order",
+  "stopped": "running-order.md#where-we-stopped",
+  "changed": "rehearsal.md#what-changed",
+  "ideas": ["running-order.md#maybe"]
+}

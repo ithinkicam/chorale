@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "cloned_from": {
+    "name": "sheet-side",
+    "version": "0.1.21"
+  },
+  "palette": [
+    {
+      "title": "Open conversation",
+      "command": "chorale-side.conversation",
+      "words": "chat transcript agent"
+    }
+  ]
+}

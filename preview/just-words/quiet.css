@@ -1,0 +1,158 @@
+/* Each rule under "Leaves the screen" hides one kind of thing. check.js removes
+   them one at a time and expects the made-up-phrase test to fail every time. */
+.words {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.words div {
+  flex: 0 1 26rem;
+  display: flex;
+}
+.words button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 2px 3px;
+  color: var(--accent);
+  border: 2px solid var(--line);
+  font-size: clamp(16px, 0.89rem, 20px);
+  line-height: 1.15;
+  overflow-wrap: normal;
+  min-width: min-content;
+}
+.words button + button {
+  border-left: 0;
+}
+.words button:first-child {
+  border-radius: 12px 0 0 12px;
+}
+.words button:last-child {
+  border-radius: 0 12px 12px 0;
+}
+.words button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--selected);
+  box-shadow: inset 0 -4px var(--accent);
+}
+.words p {
+  flex: 1 1 14em;
+  font-size: max(15px, 0.77rem);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.words p.others {
+  color: var(--text);
+}
+.words p.short {
+  flex: 0 1 auto;
+  display: none;
+}
+/* The keyboard, or an open request, leaves room for one line, so the full words
+   are only spoken. */
+#app:is(.keyboard, :has(#request.opened)) .words {
+  padding-block: 0;
+}
+#app:is(.keyboard, :has(#request.opened)) .words p.short:not([hidden]) {
+  display: block;
+}
+.quiet #app.keyboard .chat .title small.program,
+#app:is(.keyboard, :has(#request.opened)) .words p:not(.short) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#asks button {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 7px;
+  padding: 8px 14px;
+  text-align: left;
+  color: var(--waiting);
+  background: var(--panel);
+  border: 1px solid var(--waiting);
+  border-radius: 14px;
+}
+/* The message box stays on screen, and a long request scrolls above it. */
+.quiet footer:has(#request.opened) {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.quiet footer:has(#request.opened) > :not(#request) {
+  flex: none;
+}
+.quiet main:has(+ footer #request.opened) {
+  flex: 1 1 0;
+  padding-block: 0;
+}
+#asks button[aria-expanded="true"] {
+  font-size: max(16px, 0.8rem);
+}
+.quiet #request.opened {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quiet #request.opened .request {
+  max-height: none;
+}
+#request[inert] {
+  opacity: 0.55;
+}
+.quiet #app .chat .title small.program {
+  display: block;
+}
+.quiet article.aside:not(.more)::before {
+  content: "A note from another singer is hidden.";
+  color: var(--muted);
+  font-size: max(15px, 0.8rem);
+}
+
+/* The drawing is 48 pixels wide, so this keeps the resting face sharp. */
+.quiet #app .chat .me .staying {
+  width: 48px;
+}
+
+/* Leaves the screen */
+.quiet .avatar:not(.staying) {
+  display: none;
+}
+.quiet .mine {
+  display: none;
+}
+.quiet .expression {
+  display: none;
+}
+.quiet .cast {
+  display: none;
+}
+.quiet nav a[href="?view=room"] {
+  display: none;
+}
+.quiet article.aside > * {
+  display: none;
+}
+.quiet #request:not(.opened) {
+  display: none;
+}
+
+/* Preview only */
+#tryThis h2 {
+  margin-top: 22px;
+}
+#tryThis button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+}
+/* A preview has no Playroom of its own to open. */
+nav a[href="previews/"] {
+  display: none;
+}

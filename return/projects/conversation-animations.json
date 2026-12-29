@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "conversation-animations",
+  "title": "Conversation animations",
+  "returnLabel": "Find an easy way back in",
+  "root": "checkout",
+  "state": "resting",
+  "stopped": "docs/quests/conversation-animations.md#where-this-stands",
+  "changed": {
+    "note": "docs/quests/conversation-animations.md#what-changed-last",
+    "commits": [
+      "mobile/queue.js",
+      "mobile/attention"
+    ]
+  },
+  "back": [
+    "docs/quests/conversation-animations.md#an-easy-way-back-in"
+  ]
+}

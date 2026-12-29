@@ -1,0 +1,8 @@
+/* A kept passage, shown without changing the page under it. Without highlights the whole message is marked. */
+::highlight(kept) {
+  background-color: var(--c-selected);
+  color: var(--c-focus);
+}
+[data-turn].found {
+  background: var(--c-selected);
+}

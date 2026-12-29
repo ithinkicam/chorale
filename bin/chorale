@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+const [first, ...rest] = process.argv.slice(2);
+const own = {
+  me: () => import("../shared/choir/room/me.js").then((m) => m.me),
+  home: () => import("../shared/choir/room/home.js").then((m) => m.home),
+  left: () => import("../shared/choir/room/left.js").then((m) => m.left),
+  bookmarks: () => import("../shared/choir/room/bookmarks/command.js").then((m) => m.bookmarks),
+  margins: () => import("../return/margins/command.js").then((m) => m.margins),
+  usage: () => import("../shared/choir/room/usage/command.js").then((m) => m.usage),
+};
+const command = Object.hasOwn(own, first ?? "")
+  ? own[first]().then((act) => (_args, io) => act(rest, io))
+  : import("../shared/choir/room/command.js").then(({ run }) => run);
+command.then(async (run) => {
+  const { createInterface } = await import("node:readline/promises");
+  process.exitCode = await run(process.argv.slice(2), {
+    env: process.env,
+    cwd: process.cwd(),
+    now: Date.now,
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
+    tty: !!(process.stdin.isTTY && process.stdout.isTTY),
+    async ask(question) {
+      const lines = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
+      try {
+        return await lines.question(question);
+      } finally {
+        lines.close();
+      }
+    },
+  });
+});

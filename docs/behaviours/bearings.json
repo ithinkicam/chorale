@@ -1,0 +1,92 @@
+{
+  "feature": "Getting her bearings, at the top of the phone's list of agents",
+  "plan": "docs/phone.md",
+  "ui": "scripts/phone/checks/asks.js",
+  "behaviours": [
+    {
+      "name": "Rows and the summary keep their place and height through every status, at 390 by 700 with 20 pixel text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Rows and the summary keep their place and height through every status, at 320 by 568 with 30 pixel text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Rows and the summary keep their place and height through every status, at 1100 by 800 with 20 pixel text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Rows and the summary keep their place and height through every status, at 700 by 320 with 26 pixel text",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A request is counted only when its choices were read, and other stops are only waiting",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Errors, usage stops, finished work and a request already answered are never open requests",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Out of reach, refused or asleep, the page doesn't say who has a request",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Every request has a link of its own, and Back finds the list where it was",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "By keyboard the summary opens, closes and gives focus back, and news never takes it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A tap that began before a status changed still opens its conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A slow look at one agent never counts it, and only an open one is looked at every time",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A look that lands after she has been away says nothing about the request there now",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A sheet left open through a sleep closes, and a short look away leaves it",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Back and an alert both close the sheet",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An agent that comes back is where it was, and a new one goes to the end",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An older look at the list that lands last is ignored",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "An older look at the list that lands last is ignored, even when it failed",
+      "verify": "screen",
+      "status": "built"
+    }
+  ]
+}

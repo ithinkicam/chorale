@@ -1,0 +1,14 @@
+{
+  "feature": "Rehearsal",
+  "plan": "docs/design/README.md",
+  "ui": "scripts/check-preview.js",
+  "behaviours": [
+    {"name":"The reference cast keeps its names and singers keep choir uniforms","verify":"test","status":"built"},
+    {"name":"All twelve portraits are distinct across repeated rerolls","verify":"test","status":"built"},
+    {"name":"Every palette keeps primary text at seven to one","verify":"test","status":"built"},
+    {"name":"Changing choir dyes leaves both director outfits unchanged","verify":"test","status":"built"},
+    {"name":"Return to the selected singer without losing a rerolled cast","verify":"screen","status":"built"},
+    {"name":"Agnes, June and Kit wear their own programs' hats","verify":"screen","status":"built"},
+    {"name":"Cami can distinguish the singers comfortably at her preferred zoom","verify":"screen","status":"planned"}
+  ]
+}

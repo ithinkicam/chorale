@@ -1,0 +1,27 @@
+{
+  "feature": "Messages without raw marks",
+  "plan": "docs/phone.md",
+  "ui": "scripts/check-phone.js",
+  "behaviours": [
+    {"name": "A footnote and its mark share a number, whatever the singer called it", "verify": "test", "status": "built"},
+    {"name": "Everyday HTML is written as Markdown, and its words are kept", "verify": "test", "status": "built"},
+    {"name": "Tags a singer is talking about are kept as words", "verify": "test", "status": "built"},
+    {"name": "Indented HTML isn't mistaken for code", "verify": "test", "status": "built"},
+    {"name": "A folded part is shown open, with its summary first", "verify": "test", "status": "built"},
+    {"name": "An HTML list keeps its items apart", "verify": "test", "status": "built"},
+    {"name": "A notice says its kind in words", "verify": "test", "status": "built"},
+    {"name": "Bold that runs into the next word still shows as bold", "verify": "test", "status": "built"},
+    {"name": "Code, addresses, comments, comparisons and names in angle brackets stay as written", "verify": "test", "status": "built"},
+    {"name": "A long or broken message is written plainly in good time", "verify": "test", "status": "built"},
+    {"name": "Everyday math is written in plain characters", "verify": "test", "status": "built"},
+    {"name": "Math with a footnote straight after it, or bold words straight before it, is still math", "verify": "test", "status": "built"},
+    {"name": "A fraction or a root keeps the brackets it needs", "verify": "test", "status": "built"},
+    {"name": "Math too hard to write in a line is shown whole, as code", "verify": "test", "status": "built"},
+    {"name": "Money, shells, paths, patterns and code never turn into math", "verify": "test", "status": "built"},
+    {"name": "Math is read aloud in words", "verify": "test", "status": "built"},
+    {"name": "Math is drawn in plain characters, or whole as code, and fits", "verify": "screen", "status": "built"},
+    {"name": "Reading aloud leaves out footnote marks, tags and codes", "verify": "test", "status": "built"},
+    {"name": "Footnotes, everyday HTML and notices are drawn, and nothing in a reply can act on the page", "verify": "screen", "status": "built"},
+    {"name": "The Mac's viewer shows a footnote, a key and a folded part without raw marks", "verify": "screen", "status": "built"}
+  ]
+}
