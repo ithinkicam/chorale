@@ -1,6 +1,6 @@
 import { wordsIn } from "../../place.js";
 // A passage is a range of characters in one message's words, as `wordsIn` counts them.
-const blockParts = "li, .para, .heading, blockquote, code.block, td, th, p";
+const blockParts = "li, .para, .heading, blockquote, code.block, td, th, p, [data-turn]";
 const cells = "td, th";
 /** Whether a line break stands between this node and the words before it. */
 function afterBreak(node, block) {

@@ -1,8 +1,4 @@
 function photoDraft() {
-  const MAX = 3,
-    MAX_SOURCE = 20e6,
-    MAX_OUTPUT = 2.5e6,
-    MAX_EDGE = 2048;
   let images = [],
     pending = 0,
     error = "",
@@ -36,50 +32,12 @@ function photoDraft() {
     onChange();
   }
 
-  async function convert(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      const source = new Image();
-      source.src = url;
-      await source.decode();
-      const { naturalWidth: width, naturalHeight: height } = source;
-      if (!width || !height) throw new Error("Empty image");
-      const canvas = document.createElement("canvas");
-      for (
-        let edge = Math.min(MAX_EDGE, Math.max(width, height));
-        edge > 0;
-        edge = Math.floor(edge * 0.8)
-      ) {
-        const scale = Math.min(1, edge / Math.max(width, height));
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        const context = canvas.getContext("2d");
-        context.fillStyle = "white";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(source, 0, 0, canvas.width, canvas.height);
-        const result = canvas.toDataURL("image/jpeg", 0.9);
-        if (!result.startsWith("data:image/jpeg;base64,")) break;
-        const base64 = result.slice(result.indexOf(",") + 1);
-        const bytes =
-          (base64.length * 3) / 4 - (base64.match(/=*$/)[0].length || 0);
-        if (bytes <= MAX_OUTPUT) return result;
-        if (edge <= 256) break;
-      }
-      throw new Error("Could not encode image");
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-
   function add(files) {
     error = "";
     for (const file of files) {
-      if (file.type && !file.type.startsWith("image/")) {
-        error = "Only images can be attached.";
-      } else if (file.size > MAX_SOURCE) {
-        error = "Each photo must be 20 MB or smaller.";
-      } else if (images.length + pending >= MAX) {
-        error = "You can attach up to 3 photos.";
+      const problem = validatePhotoFile(file, images.length + pending);
+      if (problem) {
+        error = problem;
       } else {
         const started = generation;
         pending++;
@@ -87,7 +45,7 @@ function photoDraft() {
           if (started !== generation) return;
           let result;
           try {
-            result = await convert(file);
+            result = await encodePhoto(file, (file) => URL.createObjectURL(file));
           } catch {}
           if (started !== generation) return;
           pending--;

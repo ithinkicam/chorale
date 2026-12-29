@@ -1,5 +1,6 @@
 // The addresses that can send, kept apart from the read-only look's. They answer only when the Mac has sending switched on.
 import { Refused } from "../live-adapter";
+import { isImageId, readAsDataUrl } from "./photos/encode.js";
 import { talkFrom, type Mac } from "./delivery";
 
 const at = (path: string) => new URL("api/talk/" + path, new URL(import.meta.env.BASE_URL, location.origin));
@@ -27,3 +28,19 @@ export const mac: Mac = {
   edit: async (id) => (await post(at("queue"), { edit: id }, 15000)).json(),
   remove: (id) => post(at("queue"), { remove: id }, 15000),
 };
+
+/** Fetches a guarded transcript JPEG over connect-src as a data URL so `img-src data:` stays untouched. */
+export async function readTalkImage(address: string, id: string, size: "small" | "large", signal: AbortSignal): Promise<string> {
+  if (!isImageId(id)) throw new Refused(404);
+  const path = `agents/${encodeURIComponent(address)}/images/${id}${size === "small" ? "/small" : ""}`;
+  const response = await fetch(at(path), {
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  });
+  if (!response.ok) throw new Refused(response.status);
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().startsWith("image/jpeg")) throw new Refused(422);
+  const dataUrl = await readAsDataUrl(await response.blob());
+  if (!dataUrl.startsWith("data:image/jpeg;base64,")) throw new Refused(422);
+  return dataUrl;
+}

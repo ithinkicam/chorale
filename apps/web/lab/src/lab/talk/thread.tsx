@@ -9,19 +9,30 @@ import {
 import { Speaker, standArea, Words } from "../../stand";
 import { motion, useHoldForSelection } from "../conversation";
 import type { Read } from "../live-adapter";
+import { MessageBody } from "./markdown";
 
-type Props = {
-  talk: Pick<Read, "name" | "transcript" | "turns">;
+type Props<Turn extends Read["turns"][number]> = {
+  talk: Pick<Read, "name" | "transcript"> & { turns: Turn[] };
   trouble: string | null;
   viewport?: RefObject<HTMLDivElement | null>;
   /** Room under the last line for whoever sits there. */
   clear?: CSSProperties;
   /** Lets messages be bookmarked. Needs a `StandProvider` around it. */
   keep?: boolean;
+  /** Optional talk-only renderer for turn pictures. */
+  renderPictures?: (turn: Turn) => ReactNode;
   children: ReactNode;
 };
 
-export function Thread({ talk, trouble, viewport: given, clear, keep = false, children }: Props) {
+export function Thread<Turn extends Read["turns"][number] = Read["turns"][number]>({
+  talk,
+  trouble,
+  viewport: given,
+  clear,
+  keep = false,
+  renderPictures,
+  children,
+}: Props<Turn>) {
   const { viewport, holding } = useHoldForSelection(given);
   // What opened this has gone from the page, and the keyboard would otherwise start again from the top.
   useEffect(() => {
@@ -54,9 +65,11 @@ export function Thread({ talk, trouble, viewport: given, clear, keep = false, ch
                         <MessageHeader className="px-0 text-sm">{keep ? <Speaker turn={turn.id}>{turn.by}</Speaker> : turn.by}</MessageHeader>
                         <Bubble variant={mine ? "secondary" : "muted"} align={mine ? "end" : "start"} className="max-w-[92%]">
                           {keep
-                            ? <Words turn={turn.id} className="text-base break-words whitespace-pre-wrap">{turn.text}</Words>
-                            : <BubbleContent className="text-base break-words whitespace-pre-wrap">{turn.text}</BubbleContent>}
-                          {!!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>}
+                            ? <Words turn={turn.id} className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} /></Words>
+                            : <BubbleContent className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} /></BubbleContent>}
+                          {renderPictures
+                            ? renderPictures(turn)
+                            : !!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>}
                         </Bubble>
                       </MessageContent>
                     </Message>

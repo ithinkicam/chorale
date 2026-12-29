@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { isImageId } from "../../../mobile/photos/rules.js";
 
 // From the start of the path, so /chorale/api/room/react is never ours. Serve may drop /chorale.
 const route = /^(?:\/chorale)?\/react(?=[/?]|$)/;
@@ -76,22 +77,31 @@ const shown = ({ name, status, transcript, face, turns }) => ({
 
 // What a page that can send also needs: which session it is, the server's key, what is waiting, and the
 // singer's note about where they left off, which the read-only look never has.
-const talking = ({ snapshot, waiting, key }, left) => ({
-  ...shown({
+const talking = ({ snapshot, waiting, key }, left) => {
+  const base = shown({
     ...snapshot,
     // A line about a stop or a gap isn't a message, so without an ID nobody can bookmark it.
     turns: snapshot.turns.map((turn) => (turn.stop || turn.gap ? { ...turn, id: undefined } : turn)),
-  }),
-  key,
-  draftKey: snapshot.draftKey ?? null,
-  canSend: snapshot.canSend === true,
-  canQueue: waiting?.canQueue === true,
-  readOnly: snapshot.readOnly === true,
-  terminalOnly: snapshot.terminalOnly === true,
-  stopped: !!snapshot.stop,
-  queue: waiting?.queue ?? null,
-  left: left ?? null,
-});
+  });
+  return {
+    ...base,
+    // Validated 32-hex IDs only, and only in talk mode. The read-only look keeps `pictures` count alone.
+    turns: base.turns.map((turn, i) => {
+      const ids = Array.isArray(snapshot.turns[i]?.images) ? snapshot.turns[i].images.filter(isImageId) : [];
+      return ids.length ? { ...turn, images: ids } : turn;
+    }),
+    key,
+    draftKey: snapshot.draftKey ?? null,
+    canSend: snapshot.canSend === true,
+    canQueue: waiting?.canQueue === true,
+    readOnly: snapshot.readOnly === true,
+    terminalOnly: snapshot.terminalOnly === true,
+    stopped: !!snapshot.stop,
+    photos: true,
+    queue: waiting?.queue ?? null,
+    left: left ?? null,
+  };
+};
 
 async function conversation(talk, singer) {
   const found = await talk.look(singer);
@@ -129,6 +139,18 @@ export function reactRoute({ env, host, granted, singers, talk, warn = console.e
     const page = !/^(assets|api)(\/|$)/.test(path) && /^[A-Za-z0-9_/-]*$/.test(path);
     // The grant comes first: without it, nothing says whether a file exists.
     if (!granted(req.headers, reading && page)) return answer(403);
+    // Guarded transcript photos, talk mode only. Only 32-hex IDs owned by that singer resolve.
+    const imageLine = sending && talk.image && /^api\/talk\/agents\/([^/]+)\/images\/([a-f0-9]{32})(\/small)?$/.exec(path);
+    if (imageLine) {
+      const [, address, id, small] = imageLine;
+      if (req.method !== "GET") return answer(405, { Allow: "GET" });
+      (async () => {
+        const singer = await singers.open(decodeURIComponent(address));
+        if (!singer) return answer(404);
+        return talk.image(req, res, singer, id, Boolean(small));
+      })().catch(() => answer(503));
+      return true;
+    }
     // Sending, at addresses of its own and behind its own switch. The phone's own rules decide what goes.
     const line = sending && /^api\/talk\/(?:agents\/([^/]+)|(queue))$/.exec(path);
     if (line) {

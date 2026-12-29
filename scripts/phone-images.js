@@ -5,25 +5,25 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import { importImages, compose, sent } from "../native/composer/attachments.js";
+import { JPEG_PREFIX, MAX_ENCODED_LEN, MAX_PHOTOS, MAX_SERVER_BYTES } from "../mobile/photos/rules.js";
 
 export function validImages(images) {
-  const prefix = "data:image/jpeg;base64,";
   return (
     Array.isArray(images) &&
-    images.length <= 3 &&
+    images.length <= MAX_PHOTOS &&
     images.every((value) => {
       if (
         typeof value !== "string" ||
-        value.length > 3500000 ||
-        !value.startsWith(prefix)
+        value.length > MAX_ENCODED_LEN ||
+        !value.startsWith(JPEG_PREFIX)
       )
         return false;
-      const data = value.slice(prefix.length);
+      const data = value.slice(JPEG_PREFIX.length);
       if (!data.startsWith("/9j/") || /[^a-zA-Z0-9+/=]/.test(data))
         return false;
       const bytes = Buffer.from(data, "base64");
       return (
-        bytes.length <= 2621440 &&
+        bytes.length <= MAX_SERVER_BYTES &&
         bytes.toString("base64") === data &&
         bytes.at(-2) === 255 &&
         bytes.at(-1) === 217

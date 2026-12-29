@@ -2,7 +2,7 @@
 // singer's draft is there on both pages, and a message sent to wait keeps its name if it is tried again from the other.
 import { savedDrafts } from "../../../../../../mobile/drafts.js";
 
-export type Unsure = { id: string; text: string };
+export type Unsure = { id: string; text: string; photos?: number };
 
 export function draftsIn(storage: Storage | undefined) {
   const saved = savedDrafts(storage);

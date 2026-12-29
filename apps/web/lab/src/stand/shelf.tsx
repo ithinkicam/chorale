@@ -36,7 +36,7 @@ function Earlier({ one, message, draw }: { one: Kept; message: Message; draw: Dr
     (range?.startContainer.parentElement ?? row.current!).scrollIntoView({ block: "center" });
     return clearPassage;
   }, [one, message]);
-  return <p ref={row} data-turn="" className="py-3 whitespace-pre-wrap">{draw(message)}</p>;
+  return <div ref={row} data-turn="" className="py-3 whitespace-pre-wrap">{draw(message)}</div>;
 }
 
 /** Draws a message's words as the conversation does, or its passages can't be found again. */

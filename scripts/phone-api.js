@@ -74,7 +74,7 @@ const validAnswer = ({ id, answer }) =>
   Number.isInteger(answer.choice) &&
   answer.choice >= 0;
 
-const plainly = ["key", "draftKey", "id", "text", "queue"];
+const plainly = ["key", "draftKey", "id", "text", "queue", "images"];
 
 function chat({ host, login, queue, screens }) {
   const key = randomUUID();
@@ -86,7 +86,7 @@ function chat({ host, login, queue, screens }) {
     const snapshot = await source.read();
     return { source, snapshot, waiting: await queue?.view(source, snapshot), key };
   }
-  // A plain request may only carry words, to send now or to wait. Pictures, answers and sending anyway are refused.
+  // A plain request may carry words and validated photos, to send now or to wait. Answers and sending anyway are refused.
   const handle = async (req, res, asked, identified = false, when = screens?.asked(), plain = false) => {
     const fail = (code) => res.writeHead(code).end();
     const h = req.headers;
@@ -106,7 +106,7 @@ function chat({ host, login, queue, screens }) {
       const source = (await asked.current?.()) ?? asked;
       let input;
       try {
-        input = await readJson(req, plain ? 100000 : 10600000);
+        input = await readJson(req, 10600000);
       } catch (code) {
         return fail(code);
       }
@@ -409,6 +409,7 @@ export function liveApis({
       look: handle.look,
       send: (req, res, singer) => handle(req, res, singer, true, undefined, true),
       sendBack: sendBackApi({ host, queue }),
+      image: (req, res, singer, id, small) => sendImage(req, res, singer, [null, id, small ? "/small" : undefined]),
     },
     room: roomApi({ host, login, granted }),
     roomReact: roomReactApi({ host, login, granted }),

@@ -30,7 +30,13 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   await mkdir(join(release, "assets"), { recursive: true });
   await writeFile(join(release, "index.html"), '<script type="module" src="/chorale/react/assets/index-AbCd1234.js"></script>');
   await writeFile(join(release, "assets", "index-AbCd1234.js"), "export {}");
-  const world = { status: "idle", draftKey: "aaaa1111aaaa1111", allowed: true, turn: 3, sent: [], typed: [], warned: [] };
+  const world = { status: "idle", draftKey: "aaaa1111aaaa1111", allowed: true, turn: 3, sent: [], typed: [], warned: [], images: new Map(), otherImages: new Map() };
+  const otherSource = {
+    identity: () => ({ address: "mini/t10", name: "Invented Lark", app: "claude-code", created: 1, pid: 3, path: "/other.jsonl", draftKey: "cccc3333cccc3333", allowed: true }),
+    read: async () => ({ name: "Invented Lark", address: "mini/t10", status: "idle", draftKey: "cccc3333cccc3333", transcript: true, canSend: true, turns: [] }),
+    image: async (id, size) => world.otherImages.get(id)?.(size) ?? null,
+    send: async () => ({ turn: 1, landed: "started" }),
+  };
   const source = {
     identity: () => ({ address: "mini/t9", name: "Invented Wren", app: "claude-code", created: 1, pid: 2, path: "/made-up.jsonl", draftKey: world.draftKey, allowed: world.allowed }),
     read: async () => ({
@@ -40,6 +46,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
     left: async () => ({ line: "Left at the bridge", at: 5 }),
     keeping: () => ({ session: "session-one", draftKey: world.draftKey, folders: ["/made-up"] }),
     message: async (id) => (id === "1" ? { by: "Cami", text: "Which song?" } : null),
+    image: async (id, size) => world.images.get(id)?.(size) ?? null,
     lastStop: async () => null,
     answer: async () => world.typed.push("answer"),
     async send(text, images, expected) {
@@ -49,7 +56,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
       return { turn: ++world.turn, landed: "started" };
     },
   };
-  const directory = { list: async () => [], open: async (address) => (address === "mini/t9" ? source : null) };
+  const directory = { list: async () => [], open: async (address) => (address === "mini/t9" ? source : address === "mini/t10" ? otherSource : null) };
   const queue = phoneQueue({ folder: join(temp, "queue"), hc: async () => assert.fail("nothing is delivered here"), resolve: async () => source, photos: async (text) => text });
   const phone = liveApis({ host, login: "owner", granted: () => true, source, directory, queue });
   const kept = [];
@@ -119,7 +126,7 @@ test("without the grant, the login, the host or this page's own request, nothing
 test("a conversation passes on what the page shows, and no request or profile", async (t) => {
   const { ask, look } = await stage(t);
   const seen = await look();
-  assert.deepEqual(Object.keys(seen).sort(), ["canQueue", "canSend", "draftKey", "face", "key", "left", "name", "queue", "readOnly", "status", "stopped", "terminalOnly", "transcript", "turns"]);
+  assert.deepEqual(Object.keys(seen).sort(), ["canQueue", "canSend", "draftKey", "face", "key", "left", "name", "photos", "queue", "readOnly", "status", "stopped", "terminalOnly", "transcript", "turns"]);
   assert.doesNotMatch(JSON.stringify(seen), /secret/);
   assert.equal(seen.left.line, "Left at the bridge");
   assert.doesNotMatch((await ask("/chorale/react/api/agents/mini%2Ft9")).text, /bridge/, "the read-only look never has the note");
@@ -157,16 +164,24 @@ test("the phone page and the React page share one guard", async (t) => {
   assert.equal(world.sent.length, 1);
 });
 
-test("only plain words are taken: no pictures, answers, commands or sending past a usage limit", async (t) => {
-  const { world, post, message } = await stage(t);
+test("validated photos are accepted, while bad photos, answers, commands and sending anyway are refused", async (t) => {
+  const { world, post, look, message } = await stage(t);
+  assert.equal((await look()).photos, true);
   for (const extra of [
-    { images: ["data:image/jpeg;base64,/9j/2Q=="] }, { images: [] }, { anyway: true }, { answer: { request: "a".repeat(32), choice: 0 } }, { extra: 1 },
+    { images: ["data:image/jpeg;base64,/9j/AA=="] }, { images: ["data:image/png;base64,AAAA"] },
+    { anyway: true }, { answer: { request: "a".repeat(32), choice: 0 } }, { extra: 1 },
     { text: "/clear" }, { text: " !ls" }, { text: "  " }, { text: "a\u001b" }, { text: 7 }, { text: "a".repeat(16001) }, { id: "short" },
   ])
     assert.equal((await post(await message(extra))).status, 400, JSON.stringify(extra).slice(0, 80));
+  // Valid JPEG (SOI + EOI markers, canonical base64) goes through the same send guard.
+  const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]).toString("base64");
+  assert.equal((await post(await message({ images: [jpeg, jpeg, jpeg, jpeg] }))).status, 400, "at most 3 photos");
+  assert.equal((await post(await message({ text: "", images: [jpeg] }))).status, 200, "photo-only send allowed");
+  assert.equal(world.sent.length, 1);
   // The server may hang up on something this long before it has all arrived.
-  assert.equal(await post(await message({ text: "a".repeat(200000) })).then((r) => r.status, () => 413), 413);
-  assert.deepEqual([world.sent, world.typed], [[], []]);
+  assert.equal(await post(await message({ text: "a".repeat(11_000_000) })).then((r) => r.status, () => 413), 413);
+  assert.equal(world.sent.length, 1);
+  assert.deepEqual(world.typed, []);
   assert.equal((await post(await message({ text: "é".repeat(16000) }))).status, 200, "a long message still fits");
 });
 
@@ -216,4 +231,61 @@ test("bookmarks go through the phone's own rules, and only where sending is on",
   assert.equal((await ask(marks, { method: "DELETE" })).status, 403);
   const off = await stage(t, {});
   assert.deepEqual([(await off.ask(marks + query)).status, (await off.post(body, marks)).status], [404, 405]);
+});
+
+test("guarded transcript images stay in talk mode, enforce grant and recipient isolation, and pass error codes", async (t) => {
+  const wrenId = "a".repeat(32);
+  const larkId = "b".repeat(32);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
+  const { world, ask, look } = await stage(t);
+  world.turns = [{ id: "1", by: "Cami", text: "Here", images: [wrenId, "../secret", wrenId.toUpperCase(), "short"] }];
+  world.images.set(wrenId, () => jpeg);
+  world.otherImages.set(larkId, () => jpeg);
+
+  // Read-only route exposes count only, never image IDs.
+  const readonlyTurn = (await ask("/chorale/react/api/agents/mini%2Ft9")).json().turns[0];
+  assert.equal(readonlyTurn.pictures, 4);
+  assert.equal("images" in readonlyTurn, false);
+
+  // Talk route filters to validated 32-hex IDs only.
+  const talkTurn = (await look()).turns[0];
+  assert.deepEqual(talkTurn.images, [wrenId]);
+
+  // Valid owned image serves JPEG for both small and large.
+  assert.equal((await ask(`${talk}/images/${wrenId}`)).status, 200);
+  assert.equal((await ask(`${talk}/images/${wrenId}/small`)).status, 200);
+
+  // Recipient isolation: Lark's image cannot be read under Wren, and vice versa.
+  assert.equal((await ask(`${talk}/images/${larkId}`)).status, 404);
+  assert.equal((await ask(`/chorale/react/api/talk/agents/mini%2Ft10/images/${wrenId}`)).status, 404);
+  assert.equal((await ask(`/chorale/react/api/talk/agents/mini%2Ft10/images/${larkId}`)).status, 200);
+
+  // Denied access / wrong login / wrong host / cross-site always 403.
+  for (const change of [
+    { "tailscale-app-capabilities": "{}" },
+    { "tailscale-user-login": "someone" },
+    { host: "elsewhere.example" },
+    { "sec-fetch-site": "cross-site" },
+  ]) {
+    assert.equal((await ask(`${talk}/images/${wrenId}`, { headers: { ...own, ...change } })).status, 403);
+  }
+
+  // Non-GET refused; invalid IDs and arbitrary paths rejected.
+  assert.equal((await ask(`${talk}/images/${wrenId}`, { method: "POST" })).status, 405);
+  for (const bad of ["../secret", "not-hex", wrenId.toUpperCase(), `${wrenId}/extra`]) {
+    assert.equal((await ask(`${talk}/images/${bad}`)).status, 404, bad);
+  }
+  assert.equal((await ask(`/chorale/react/api/talk/agents/nobody/images/${wrenId}`)).status, 404);
+
+  // Error statuses pass through cleanly.
+  for (const code of [413, 415, 422]) {
+    world.images.set(wrenId, () => { throw Object.assign(Error("refused"), { status: code }); });
+    assert.equal((await ask(`${talk}/images/${wrenId}/small`)).status, code);
+  }
+
+  // Off when CHORALE_REACT_SEND is off.
+  const off = await stage(t, { CHORALE_REACT_SEND: "0" });
+  off.world.images.set(wrenId, () => jpeg);
+  assert.equal((await off.ask(`${talk}/images/${wrenId}`)).status, 404);
+  assert.equal((await off.ask(`${talk}/images/${wrenId}`, { method: "POST" })).status, 405);
 });

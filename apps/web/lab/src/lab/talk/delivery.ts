@@ -2,18 +2,22 @@
 // the Mac has said it has the words. It holds one record for each singer, outside React, so leaving
 // a conversation while a message is on its way and coming back can't send it a second time.
 import { handedOver, queueFrom, sentNotice } from "../../../../../../mobile/queue.js";
+import { nameToRepeat, settle } from "../../../../../../mobile/photos/unsure.js";
 import type { Left } from "../../stand";
 import type { Drafts } from "./drafts";
+import { isImageId, isValidJpegDataUrl, MAX_PHOTOS, sameImages } from "./photos/encode.js";
+import { EMPTY_PHOTO_DRAFT, photoDrafts } from "./photos/store.js";
+import type { PhotoDrafts } from "./photos/types";
 
 export type Waiting = { id: string; text: string; photos: number; sending: boolean; why: string };
 export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
-export type Line = { id?: string; by: string; text: string; pictures?: number };
+export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[] };
 export type Talk = {
   name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
   key: string; draftKey: string | null; canSend: boolean; canQueue: boolean;
-  readOnly: boolean; terminalOnly: boolean; stopped: boolean; queue: Queue; left?: Left | null;
+  readOnly: boolean; terminalOnly: boolean; stopped: boolean; photos?: boolean; queue: Queue; left?: Left | null;
 };
-export type Outgoing = { key: string; draftKey: string; id: string; text: string; queue?: true };
+export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true };
 /** Each of these throws the status the Mac refused with, or something else when no answer came. */
 export type Mac = {
   read: (address: string, signal: AbortSignal) => Promise<Talk>;
@@ -45,8 +49,14 @@ export function talkFrom(value: unknown): Talk {
   const open = read.transcript === true && read.readOnly !== true && read.terminalOnly !== true && !!read.draftKey;
   return {
     ...read,
+    turns: read.turns.map((turn) => {
+      if (!Array.isArray(turn.images)) return turn;
+      const ids = turn.images.filter(isImageId);
+      return ids.length ? { ...turn, images: ids } : { ...turn, images: undefined };
+    }),
     canSend: open && read.canSend === true && read.status !== "blocked",
     canQueue: open && read.canQueue === true,
+    photos: read.photos === true,
     queue: queueFrom(read.queue) as Queue,
   };
 }
@@ -68,14 +78,28 @@ export function unsendable(text: string) {
   return "";
 }
 
-export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.randomUUID() as string) {
+export function deliveries(
+  mac: Mac,
+  drafts: Drafts,
+  newId = () => crypto.randomUUID() as string,
+  photos: PhotoDrafts = photoDrafts(),
+) {
   const states = new Map<string, State>();
   const held = new Map<string, { at: number; items: Map<string, unknown> }>();
+  const unsurePhotos = new Map<string, { id: string; text: string; images: string[] }>();
   const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((listener) => listener());
   const state = (address: string) => states.get(address) ?? quiet;
+  const photosAt = (address: string) => {
+    const session = state(address).session;
+    return session ? photos.get(session) : EMPTY_PHOTO_DRAFT;
+  };
+  photos.subscribe(tell);
+  const unanswered = (session: string) => ({ own: unsurePhotos.get(session) ?? null, shared: drafts.unsure(session) });
+  const inBox = (session: string) => ({ text: drafts.get(session), ...photos.get(session) });
   function change(address: string, next: Partial<State>) {
     states.set(address, { ...state(address), ...next });
-    listeners.forEach((listener) => listener());
+    tell();
   }
 
   /** A fresh look at the conversation. Only a session the Mac has just named may take over the box. */
@@ -84,9 +108,10 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
     const now = talk.draftKey;
     if (now && session && now !== session) {
       held.delete(address);
+      const hadDraft = drafts.get(session) || photos.get(session).images.length || photos.get(session).loading;
       change(address, {
         session: now,
-        notice: drafts.get(session) ? `${talk.name}’s session changed. Your earlier draft was not carried over.` : "",
+        notice: hadDraft ? `${talk.name}’s session changed. Your earlier draft was not carried over.` : "",
       });
     } else if (now && !session) change(address, { session: now });
     // No key means the session isn't known for now, so the last real one stays.
@@ -98,14 +123,13 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
     if (arrived) change(address, { delivered: state(address).delivered + 1 });
     if (arrived && !talk.queue.waiting.length && notice === "Queued.") change(address, { notice: sentNotice(landed, talk.name) });
     // Its answer was lost, but the Mac says it has the message.
-    const unsure = drafts.unsure(now);
-    if (busy || !unsure || !talk.queue.received.includes(unsure.id)) return;
-    drafts.setUnsure(now, null);
-    const draft = drafts.get(now);
-    if (draft === unsure.text) {
-      drafts.set(now, "");
-      change(address, { notice: "Queued." });
-    } else if (draft) change(address, { notice: "The earlier message was queued. This draft is kept." });
+    const done = busy ? null : settle(unanswered(now), talk.queue.received, inBox(now));
+    if (!done) return;
+    if (done.own) unsurePhotos.delete(now);
+    if (done.shared) drafts.setUnsure(now, null);
+    if (!done.text) drafts.set(now, "");
+    if (!done.left) photos.clear(now);
+    change(address, { notice: done.left ? "The earlier message was queued. This draft is kept." : "Queued." });
   }
 
   /** What she types. An old notice is about other words, so it goes. */
@@ -116,6 +140,21 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
     if (!busy && notice) change(address, { notice: "" });
   }
 
+  /** Attaches picked or pasted image files to the active session only. */
+  function attach(address: string, files: Iterable<File>) {
+    const { session, busy, notice } = state(address);
+    if (!session || busy) return;
+    photos.add(session, files);
+    if (notice) change(address, { notice: "" });
+  }
+
+  /** Removes one attached photo from the active session. */
+  function removePhoto(address: string, index: number) {
+    const { session, busy } = state(address);
+    if (!session || busy) return;
+    photos.removeAt(session, index);
+  }
+
   /** Sends this session's draft, or leaves it to wait. True once the Mac has taken it. */
   async function send(address: string, talk: Talk) {
     const { draftKey, key, name } = talk;
@@ -123,18 +162,34 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
     // The session on the page must be the one whose draft is in the box.
     if (busy || !draftKey || draftKey !== session || !(talk.canSend || talk.canQueue)) return false;
     const text = drafts.get(draftKey);
-    if (!text.trim() || unsendable(text)) return false;
+    const { images, loading } = photos.get(draftKey);
+    if (loading || (!text.trim() && !images.length) || unsendable(text) || (images.length && talk.photos !== true)) return false;
     const later = talk.canQueue;
-    const unsure = later ? drafts.unsure(draftKey) : null;
     // The same message tried again keeps its name, so the Mac takes it once.
-    const id = unsure?.text === text ? unsure.id : newId();
-    if (later) drafts.setUnsure(draftKey, { id, text });
+    const id = (later && nameToRepeat(unanswered(draftKey), inBox(draftKey))) || newId();
+    if (later) {
+      drafts.setUnsure(draftKey, { id, text, ...(images.length && { photos: images.length }) });
+      if (images.length) unsurePhotos.set(draftKey, { id, text, images });
+      else unsurePhotos.delete(draftKey);
+    }
     change(address, { busy: true, notice: later ? "Queueing…" : "Sending…" });
     const moved = () => state(address).session !== draftKey;
     try {
-      const reply = await mac.send(address, { key, draftKey, id, text, ...(later && { queue: true as const }) });
-      if (later) drafts.setUnsure(draftKey, null);
+      const message: Outgoing = {
+        key,
+        draftKey,
+        id,
+        text,
+        ...(images.length && { images }),
+        ...(later && { queue: true as const }),
+      };
+      const reply = await mac.send(address, message);
+      if (later) {
+        drafts.setUnsure(draftKey, null);
+        unsurePhotos.delete(draftKey);
+      }
       if (drafts.get(draftKey) === text) drafts.set(draftKey, "");
+      if (sameImages(photos.get(draftKey).images, images)) photos.clear(draftKey);
       change(address, {
         busy: false,
         ...(!later && !moved() && { delivered: state(address).delivered + 1 }),
@@ -151,7 +206,8 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
   async function takeBack(address: string, item: Waiting, edit: boolean) {
     const { busy, session } = state(address);
     if (busy || !session) return false;
-    if (edit && drafts.get(session).trim()) {
+    const currentPhotos = photos.get(session);
+    if (edit && (drafts.get(session).trim() || currentPhotos.images.length || currentPhotos.loading)) {
       change(address, { notice: "Send or clear this draft first." });
       return false;
     }
@@ -162,10 +218,13 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
     };
     try {
       if (edit) {
-        const { text } = await mac.edit(item.id);
+        const { text, images = [] } = await mac.edit(item.id);
         // Someone else is here now, so it stays on the Mac under the session it was for.
         if (state(address).session !== session) return over("The session changed, so that message wasn’t moved.", false);
+        // Moving it takes it off the Mac, so nothing is moved unless all of it can be.
+        if (images.length > MAX_PHOTOS || !images.every(isValidJpegDataUrl)) return over("A photo couldn’t be read, so that message wasn’t moved.", false);
         drafts.set(session, text);
+        photos.restore(session, images);
       }
       const safe = !edit || drafts.kept(session);
       if (safe) await mac.remove(item.id);
@@ -178,8 +237,11 @@ export function deliveries(mac: Mac, drafts: Drafts, newId = () => crypto.random
 
   return {
     state,
+    photos: photosAt,
     seen,
     write,
+    attach,
+    removePhoto,
     send,
     takeBack,
     subscribe(listener: () => void) {

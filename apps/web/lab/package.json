@@ -6,12 +6,15 @@
     "dev": "vite dev",
     "build": "vite build && tsc --noEmit && node seal.js",
     "check:stand": "vite build -c vite.stand.config.ts && NODE_ENV=development vite build -c vite.stand.config.ts --mode development --outDir ../../dist/stand-strict && node --test check-stand.js",
-    "check:parts": "node --test --test-concurrency=2 src/lab/nook/check.mjs src/lab/preferences/check-text-size.mjs",
-    "test": "npm --prefix ../../.. run build:phone && LAB_BASE=/chorale/react/ npm run build && node --experimental-strip-types --test --test-concurrency=2 check.js check-server.js check-delivery.js check-talk.js && npm run check:stand && npm run check:parts"
+    "check:photos": "node --experimental-strip-types --test check-photos-unit.mjs && node --test src/lab/talk/photos/check-photos.mjs",
+    "check:parts": "node --test --test-concurrency=2 src/lab/nook/check.mjs src/lab/preferences/check-text-size.mjs src/lab/talk/markdown/check-markdown.mjs src/lab/talk/photos/check-photos.mjs",
+    "test": "npm --prefix ../../.. run build:phone && LAB_BASE=/chorale/react/ npm run build && node --experimental-strip-types --test --test-concurrency=2 check.js check-server.js check-delivery.js check-photos-unit.mjs check-talk.js && npm run check:stand && npm run check:parts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@shadcn/react": "^0.3.1",
+    "@tanstack/highlight": "1.2.12",
+    "@tanstack/markdown": "1.2.4",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",
     "@tanstack/react-start": "1.170.3",

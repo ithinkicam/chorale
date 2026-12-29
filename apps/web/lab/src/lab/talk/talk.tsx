@@ -1,5 +1,5 @@
 // A real conversation that can be answered. The rules for what goes, and when a draft is let go, are in delivery.ts.
-import { useEffect, useRef, useState, useSyncExternalStore, useMemo, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useMemo, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,9 @@ import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../
 import { useWordsOnly } from "../preferences";
 import { deliveries, unattended, unsendable, type Talk as Conversation, type Waiting } from "./delivery";
 import { draftsIn } from "./drafts";
-import { mac } from "./mac";
+import { mac, readTalkImage } from "./mac";
+import { MessageBody } from "./markdown";
+import { AttachButton, PhotoTray, TranscriptPhotos } from "./photos";
 import { Thread } from "./thread";
 
 const drafts = draftsIn(
@@ -45,6 +47,7 @@ function useTalk(address: string) {
     },
   });
   const { session, busy, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
+  const photos = useSyncExternalStore(mail.subscribe, () => mail.photos(address));
   const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
   useEffect(() => {
     const follow = (event: StorageEvent) => drafts.changedElsewhere(event.key);
@@ -72,11 +75,14 @@ function useTalk(address: string) {
     },
   });
   return {
-    talk: data, error, busy, notice, draft, session, delivered,
+    talk: data, error, busy, notice, draft, photos, session, delivered,
     write: (text: string) => mail.write(address, text),
+    attach: (files: File[]) => mail.attach(address, files),
+    removePhoto: (index: number) => mail.removePhoto(address, index),
     kept: !session || drafts.kept(session),
     send: () => act({}),
     takeBack: (item: Waiting, edit: boolean) => act({ item, edit }),
+    onDenied: () => void client.invalidateQueries({ queryKey }),
   };
 }
 
@@ -95,10 +101,10 @@ function WaitingList({ talk, busy, takeBack }: { talk: Conversation; busy: boole
       <p className="min-w-0 flex-1 basis-40 break-words whitespace-pre-wrap">
         <span className="block text-sm text-muted-foreground">{place}</span>
         {item.text}
-        {!!item.photos && <span className="block text-muted-foreground">Has photos. The phone page can edit it.</span>}
+        {!!item.photos && <span className="block text-muted-foreground">{item.photos === 1 ? "Has 1 photo." : `Has ${item.photos} photos.`}</span>}
       </p>
-      {!item.sending && !item.photos && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Edit: ${item.text.slice(0, 80)}`} onClick={() => takeBack(item, true)}>Edit</Button>}
-      {!item.sending && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Remove: ${item.text.slice(0, 80)}`} onClick={() => takeBack(item, false)}>Remove</Button>}
+      {!item.sending && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Edit: ${item.text.slice(0, 80) || "photo message"}`} onClick={() => takeBack(item, true)}>Edit</Button>}
+      {!item.sending && <Button variant="outline" className="h-auto min-h-[44px]" disabled={busy} aria-label={`Remove: ${item.text.slice(0, 80) || "photo message"}`} onClick={() => takeBack(item, false)}>Remove</Button>}
     </li>
   );
   return (
@@ -146,13 +152,25 @@ function useKeptPlace(box: RefObject<HTMLDivElement | null>) {
 
 type Open = Omit<ReturnType<typeof useTalk>, "error"> & { talk: Conversation; trouble: string | null; address: string; bar: HTMLElement | null; keyboard: boolean };
 
+const drawMessage = ({ by, text, note }: { by: string; text: string; note?: true }) => (
+  <MessageBody text={text} isUser={by === "Cami" || !!note} />
+);
+
 function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
   const viewport = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null), under = useRef<HTMLDivElement>(null);
   const portrait = useRef<HTMLImageElement>(null);
   const [wordsOnly] = useWordsOnly(now.session);
   const closed = talk.terminalOnly || talk.readOnly || !talk.transcript || !now.session;
   // On the box when the line above it is empty of news, and above everything when there is more to read.
-  const crowded = !!talk.queue.waiting.length || !!talk.queue.aside.length || !!now.notice || !!unsendable(now.draft) || !!closedBecause(talk);
+  const crowded =
+    !!talk.queue.waiting.length ||
+    !!talk.queue.aside.length ||
+    !!now.notice ||
+    !!unsendable(now.draft) ||
+    !!closedBecause(talk) ||
+    !!now.photos.images.length ||
+    now.photos.loading ||
+    !!now.photos.error;
   const placement: NookPlacement = crowded ? "footer" : "compose";
   const delivery = useMemo<DeliveryEvent | null>(() => (now.delivered ? { id: now.delivered, kind: "confirmed" } : null), [now.delivered]);
   // What had arrived before this was opened is no longer news.
@@ -162,12 +180,35 @@ function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
     delivery: now.delivered === opened.current ? null : delivery, wordsOnly, enabled: !closed, placement,
   });
   const link = useMemo(() => standLink(address), [address]);
+  const loadImage = useCallback(
+    (id: string, size: "small" | "large", signal: AbortSignal) => readTalkImage(address, id, size, signal),
+    [address],
+  );
   const src = !nook.seated && !wordsOnly ? faceUrl(talk.face) : null;
   return (
     // Only the session the Mac last named, so nothing is kept while it's unsure who is here.
-    <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport}>
+    <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport} draw={drawMessage}>
     {bar && createPortal(<StandButton className="h-auto min-h-[44px] min-w-[44px] px-[10px]" />, bar)}
-    <Thread keep talk={talk} trouble={offline} viewport={viewport} clear={nook.seated ? nook.style : undefined}>
+    <Thread
+      keep
+      talk={talk}
+      trouble={offline}
+      viewport={viewport}
+      clear={nook.seated ? nook.style : undefined}
+      renderPictures={(turn) =>
+        turn.images?.length ? (
+          <TranscriptPhotos
+            key={`${now.session ?? ""}:${turn.id ?? ""}`}
+            by={turn.by}
+            images={turn.images}
+            load={loadImage}
+            onDenied={now.onDenied}
+          />
+        ) : turn.pictures ? (
+          <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>
+        ) : null
+      }
+    >
       <Composer talk={talk} offline={!!offline} closed={closed} nook={nook} under={under} form={form} {...now}
         portrait={src && <img ref={portrait} alt="" data-slot="portrait" className="pixel shrink-0 self-start" src={src} width={36} height={36} />} />
     </Thread>
@@ -181,14 +222,16 @@ type Composing = Omit<Open, "trouble" | "address" | "bar"> & {
 };
 
 function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard, ...now }: Composing) {
-  const { draft, busy, notice, session } = now;
+  const { draft, photos, busy, notice, session } = now;
   const { scrollToEnd } = useMessageScroller();
   const box = useRef<HTMLTextAreaElement>(null);
   const onBox = nook.seated && nook.placement === "compose", above = nook.seated && !onBox;
+  const canAttach = !closed && talk.photos === true;
   useKeptPlace(under);
   // The words belong to the session in the box, so nothing goes until the page shows that one too.
   const open = !offline && talk.draftKey === session && (talk.canSend || talk.canQueue);
-  const ready = open && !busy && !!draft.trim() && !unsendable(draft);
+  const ready = open && !busy && !photos.loading && (!!draft.trim() || !!photos.images.length) && !unsendable(draft) && (!photos.images.length || talk.photos === true);
+  const said = closedBecause(talk) || unsendable(draft) || (photos.loading && "Preparing photo…") || notice || photos.error || talk.queue.problem || (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (ready && (await now.send()) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
@@ -204,22 +247,33 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard
       <WaitingList talk={talk} busy={busy || offline} takeBack={takeBack} />
       </div>
       <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
-        <div className="flex w-full items-center gap-2">
+        {/* Photos and the keyboard leave no room to say only that the singer is idle. */}
+        <div className={keyboard && photos.images.length && !said ? "sr-only" : "flex w-full items-center gap-2"}>
         {portrait}
         <p role="status" tabIndex={-1} className={`min-h-6 min-w-0 flex-1 px-1 text-sm text-muted-foreground ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          {closedBecause(talk) || unsendable(draft) || notice || talk.queue.problem || (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.") || doing(talk)}
+          {said || doing(talk)}
         </p>
         </div>
         {!closed && (
-          <div className={`flex w-full flex-wrap items-end gap-[8px] ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
-            {onBox && <NookFigure nook={nook} />}
-            <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}
-              onChange={(event) => now.write(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && void submit()}
-              style={onBox ? { minHeight: nook.metrics.feet + 40 } : undefined}
-              className={`${onBox ? "chorale-nook-ledge " : ""}field-sizing-content max-h-[min(8rem,20dvh,30cqh)] min-h-[44px] min-w-0 flex-1 basis-[120px] resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
-            <Button type="submit" focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>{talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}</Button>
-          </div>
+          <>
+            <PhotoTray images={photos.images} disabled={busy} onRemove={now.removePhoto} />
+            <div className={`flex w-full flex-wrap items-end gap-[8px] ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
+              {onBox && <NookFigure nook={nook} />}
+              {canAttach && <AttachButton disabled={busy || !open} count={photos.images.length} onSelect={now.attach} />}
+              <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}
+                onChange={(event) => now.write(event.target.value)}
+                onPaste={(event) => {
+                  const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+                  if (!files.length) return;
+                  event.preventDefault();
+                  if (canAttach && open && !busy) now.attach(files);
+                }}
+                onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && void submit()}
+                style={onBox ? { minHeight: nook.metrics.feet + 40 } : undefined}
+                className={`${onBox ? "chorale-nook-ledge " : ""}field-sizing-content max-h-[min(8rem,20dvh,30cqh)] min-h-[44px] min-w-0 flex-1 basis-[120px] resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
+              <Button type="submit" focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>{talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}</Button>
+            </div>
+          </>
         )}
       </form>
       <StandLedge />

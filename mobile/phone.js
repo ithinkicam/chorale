@@ -72,7 +72,7 @@ function chat(address) {
       canQueue: false,
       queue: noQueue,
       held: { at: 0, items: new Map() },
-      unsure: null,
+      own: null,
       acting: false,
       acts: 0,
       stopped: false,
@@ -97,7 +97,6 @@ function chat(address) {
     };
     c.draftKey = saved.last(address);
     c.draft = saved.get(c.draftKey);
-    c.unsure = saved.unsure(c.draftKey);
     c.spot = c.bookmark.get();
     chats.set(address, c);
   }
@@ -144,7 +143,6 @@ addEventListener("storage", (event) => {
   if (!change) return;
   for (const c of chats.values())
     if (!change.queued) follow(c, change.key, change.was);
-    else if (c.draftKey === change.key && !c.pending) c.unsure = saved.unsure(change.key);
 });
 // Going back can bring this page out of storage as she left it, having heard nothing since.
 addEventListener("pagehide", () => {
@@ -154,8 +152,6 @@ addEventListener("pageshow", ({ persisted }) => {
   if (!persisted) return;
   for (const c of chats.values()) {
     if (!c.draftKey) continue;
-    // A message may have been sent to wait meanwhile, and trying it again must use its name.
-    if (!c.pending) c.unsure = saved.unsure(c.draftKey);
     follow(c, c.draftKey, c.asLeft);
   }
 });
@@ -167,24 +163,20 @@ function clearSent(c, text) {
   c.photos.clear();
   c.follow = true;
 }
-// Photos are never saved on the phone, so after a reload any in the draft are new.
-const sameMessage = ({ text, images }, c) =>
-  text === c.draft &&
-  !c.photos.loading &&
-  JSON.stringify(images ?? []) === JSON.stringify(c.photos.images);
+const inBox = ({ draft, photos }) => ({ text: draft, images: photos.images, loading: photos.loading });
+const unanswered = (c) => ({ own: c.own?.key === c.draftKey ? c.own : null, shared: saved.unsure(c.draftKey) });
 // Its reply was lost, but the Mac says it has the message.
 function settleUnsure(c) {
-  const { unsure } = c;
-  if (!unsure || c.pending || !c.queue.received.includes(unsure.id)) return;
-  c.unsure = null;
-  saved.setUnsure(c.draftKey, null);
-  if (!sameMessage(unsure, c)) {
-    if (c.draft || c.photos.images.length || c.photos.loading)
-      c.notice = "The earlier message was queued. This draft is kept.";
-    return;
+  const done = !c.pending && settle(unanswered(c), c.queue.received, inBox(c));
+  if (!done) return;
+  if (done.own) c.own = null;
+  if (done.shared) saved.setUnsure(c.draftKey, null);
+  if (!done.text && c.draft) {
+    c.draft = "";
+    saved.set(c.draftKey, "");
   }
-  clearSent(c, unsure.text);
-  c.notice = "Queued.";
+  if (!done.left) clearSent(c, "");
+  c.notice = done.left ? "The earlier message was queued. This draft is kept." : "Queued.";
 }
 // A start for one singer's message box, until the Mac says who is there.
 let prepared = null;
@@ -201,7 +193,7 @@ function placeStart(c, session) {
   // What was said of an earlier draft still matters.
   const earlier = c.notice.endsWith("not carried over.") ? c.notice + " " : "";
   if (c.name !== name) c.notice = earlier + "This is " + who(c) + " now, not " + name + ", so nothing was put in the box.";
-  else if (c.draft !== text && (c.draft || c.unsure || c.photos.images.length || c.photos.loading))
+  else if (c.draft !== text && (c.draft || c.own || saved.unsure(session) || c.photos.images.length || c.photos.loading))
     c.notice = earlier + "You’d already started a message here, so it was left alone. You can copy the project’s words from its page.";
   else {
     c.draft = text;
@@ -284,7 +276,6 @@ async function poll(c) {
       c.notice = notice;
       c.follow = true;
       c.shown = [];
-      c.unsure = saved.unsure(draftKey);
       c.held.items.clear();
     } else if (draftKey && !c.draftKey && !c.draft)
       c.draft = saved.get(draftKey);
@@ -371,16 +362,13 @@ async function sendLive(c, anyway = false) {
   c.pending = true;
   c.notice = later ? "Queueing…" : "Sending…";
   repaint(c);
-  const { unsure } = c;
   let seen = false;
   // The same message tried again keeps its name, so the Mac takes it once.
-  const id =
-    later && unsure && sameMessage(unsure, c)
-      ? unsure.id
-      : crypto.randomUUID();
+  const id = (later && nameToRepeat(unanswered(c), inBox(c))) || crypto.randomUUID();
   if (later) {
-    c.unsure = { id, text, images };
-    saved.setUnsure(draftKey, { id, text });
+    saved.setUnsure(draftKey, { id, text, ...(images.length && { photos: images.length }) });
+    // Only this page has its photos. Without storage, only this page has its name.
+    c.own = images.length || saved.unsure(draftKey)?.id !== id ? { key: draftKey, id, text, images } : null;
   }
   try {
     const res = await fetch(endpoint(c), {
@@ -408,7 +396,7 @@ async function sendLive(c, anyway = false) {
         ? "Queued for the earlier session."
         : sentNotice(reply?.landed, who(c), true);
     } else {
-      if (later) c.unsure = null;
+      if (later) c.own = null;
       // Sending goes to the end, so ask first whether she was reading further up.
       seen = !later && c.follow;
       clearSent(c, text);
@@ -1045,7 +1033,7 @@ function liveConversation(c) {
               ? empty + "You can read " + who(c) + " here, but not send. Use Terminal to reply."
               : "") ||
         (c.away ? who(c) + " isn’t running right now." : "") ||
-        (photos.loading ? "Preparing photo…" : photos.error) ||
+        (photos.loading ? "Preparing photo…" : photos.error && (c.notice || photos.error)) ||
         aloud.trouble ||
         (c.tooLong?.(c.draft) ? "That’s too long for one message to " + who(c) + ". Shorten it, or send it in two." : "") ||
         c.notice ||

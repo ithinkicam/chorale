@@ -134,8 +134,8 @@ export function StandButton({ className }: { className?: string }) {
 
 /** One message's own words, and nothing else: a passage is counted from the start of this element. */
 export function Words({ turn, ...props }: ComponentProps<typeof BubbleContent> & { turn?: string }) {
-  // A <p>, as on the phone, so line breaks inside it are told apart the same way.
-  return <BubbleContent render={<p />} data-turn={turn ?? ""} tabIndex={-1} {...props} />;
+  // A <div> lets lists, tables, pre, and blockquotes stay valid HTML; [data-turn] anchors plain text in passage.js.
+  return <BubbleContent render={<div />} data-turn={turn ?? ""} tabIndex={-1} {...props} />;
 }
 
 /** A speaker's name. A tap keeps the whole message. */

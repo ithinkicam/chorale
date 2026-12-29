@@ -67,7 +67,14 @@ const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" +
     "\n" +
     (await src("attention/notify.js")) +
     "\n" +
-    (await src("photos.js")) +
+    "const { MAX_PHOTOS, MAX_SOURCE_BYTES, MAX_OUTPUT_BYTES, MAX_EDGE, validatePhotoFile, encodePhoto } = (() => {\n" +
+    (await src("photos/rules.js")).replace(/^export /gm, "") +
+    "\nreturn { MAX_PHOTOS, MAX_SOURCE_BYTES, MAX_OUTPUT_BYTES, MAX_EDGE, validatePhotoFile, encodePhoto };\n})();\n" +
+    (await src("photos/draft.js")) +
+    "\n" +
+    "const { nameToRepeat, settle } = (() => {\n" +
+    (await src("photos/unsure.js")).replace(/^export /gm, "") +
+    "\nreturn { nameToRepeat, settle };\n})();\n" +
     "\n" +
     (await src("queue.js")).replace(/^export /gm, "") +
     "\n" +

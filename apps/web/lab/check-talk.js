@@ -454,7 +454,7 @@ for (const [width, big] of [[390, false], [320, false], [320, true]])
     await box.fill("This one fails");
     assert.equal(await box.inputValue(), "This one fails", "what she types as the singer looks up is kept");
     await singer.and(page.locator(":not([data-looking])")).waitFor();
-    await page.locator("form button:not([aria-disabled=true])").tap();
+    await page.locator("form button[type=submit]:not([aria-disabled=true])").tap();
     await says("Send not confirmed.");
     assert.equal(await looks(), 1, "a send that failed is not news");
     await page.getByRole("button", { name: /^All singers$/i }).tap();

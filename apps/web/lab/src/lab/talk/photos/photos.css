@@ -1,0 +1,186 @@
+/* Scoped styles for composer photo attachments in real talk mode. */
+
+.chorale-photos-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.chorale-photos-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--c-panel, var(--color-card));
+  color: var(--c-text, var(--color-foreground));
+  cursor: pointer;
+}
+
+.chorale-photos-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chorale-photos-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--c-background, #110c1c);
+  color: var(--c-text, #f5f2ff);
+  border: 1px solid var(--c-line, var(--color-border));
+  font-size: 14px;
+  line-height: 1;
+}
+
+.chorale-photos-input {
+  display: none;
+}
+
+.chorale-photos-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chorale-photos-turn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px 8px;
+}
+
+.chorale-photos-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--c-panel, var(--color-card));
+  cursor: pointer;
+}
+
+/* The same room before and after it opens, so the words around it never move. */
+.chorale-photos-turn {
+  --photo-width: min(220px, 60vw);
+  --photo-height: 180px;
+}
+
+.chorale-photos-turn-small {
+  --photo-width: 120px;
+  --photo-height: 120px;
+}
+
+.chorale-photos-open,
+.chorale-photos-waiting {
+  box-sizing: border-box;
+  width: var(--photo-width);
+  height: var(--photo-height);
+}
+
+.chorale-photos-turn-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.chorale-photos-waiting,
+.chorale-photos-gone {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  color: var(--c-muted, var(--color-muted-foreground));
+  font-size: 0.875rem;
+}
+
+.chorale-photos-retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--c-panel, var(--color-card));
+  color: var(--c-text, var(--color-foreground));
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.chorale-photos-dialog {
+  max-width: min(96vw, 960px);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 12px;
+  background: var(--c-background, #110c1c);
+  color: var(--c-text, #f5f2ff);
+}
+
+.chorale-photos-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.chorale-photos-dialog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--c-line, var(--color-border));
+}
+
+.chorale-photos-dialog-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--c-panel, var(--color-card));
+  color: var(--c-text, var(--color-foreground));
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.chorale-photos-dialog-bar p {
+  flex: 1 1 8rem;
+  margin: 0;
+}
+
+.chorale-photos-dialog-body {
+  padding: 12px;
+  overflow: auto;
+  max-height: calc(92dvh - 64px);
+}
+
+.chorale-photos-dialog-img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(92dvh - 96px);
+  margin: 0 auto;
+  object-fit: contain;
+}
