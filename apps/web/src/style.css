@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* shadcn's color names, bound to Chorale's theme roles (set on <html> by frame.ts). */
+@theme inline {
+  --color-background: var(--c-background);
+  --color-foreground: var(--c-text);
+  --color-card: var(--c-panel);
+  --color-card-foreground: var(--c-text);
+  --color-primary: var(--c-action);
+  --color-primary-foreground: var(--c-onAction);
+  --color-secondary: var(--c-selected);
+  --color-secondary-foreground: var(--c-text);
+  --color-muted: var(--c-panel);
+  --color-muted-foreground: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-border: var(--c-line);
+  --color-input: var(--c-line);
+  --color-ring: var(--c-focus);
+  --font-sans: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
+  font-size: 18px;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--c-background);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 3px solid var(--c-focus) !important;
+  outline-offset: -3px;
+}
+img.pixel {
+  image-rendering: pixelated;
+}
+mark {
+  background: var(--c-selected);
+  color: inherit;
+  text-decoration: underline 2px var(--c-accent);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.arrive {
+  animation: arrive 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

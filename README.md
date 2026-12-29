@@ -4,20 +4,20 @@ Chorale is a voice-first companion for Herdr. A choir of pixel-art singers lives
 
 ## Try the web companion
 
-Use Node.js 26 and npm. From the repository root, install dependencies and start the demo.
+Use Node.js 26 and npm. From the repository root, install dependencies and start the local preview.
 
 ```sh
 npm ci
-cd apps/web/lab
+cd apps/web
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The demo uses fictional conversations. The live companion uses a separate Herdr phone server with device grants. Keep deployment settings outside the public tree. See [.env.example](.env.example) for the optional React settings. The server reads process environment variables directly.
+Open the local URL printed by Vite. The local app opens `/preview` with fictional conversations. The live companion uses a separate Herdr phone server with device grants. Keep deployment settings outside the public tree. See [.env.example](.env.example) for the optional React settings. The server reads process environment variables directly.
 
 ## Explore the source
 
-- [React app](apps/web/lab/src) uses TanStack Start, Router and Query.
+- [React app](apps/web/src) uses TanStack Start, Router and Query.
 - [Phone client](mobile) shares conversation code with the [Mac mods](mods).
 - [Phone server](scripts/phone-server.js) handles access and delivery.
 - [Shared code](shared) includes the choir artwork and conversation logic.

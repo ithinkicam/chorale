@@ -1,7 +1,7 @@
 {
   "feature": "Sending from the React page",
   "plan": "docs/experiments/react-server.md",
-  "ui": "apps/web/lab/check-talk.js",
+  "ui": "apps/web/check-talk.js",
   "behaviours": [
     {"name": "Sending from the React page is off unless its own switch is on", "verify": "screen", "status": "built"},
     {"name": "The read-only look has no message box and never uses a sending address", "verify": "screen", "status": "built"},

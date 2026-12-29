@@ -1,0 +1,258 @@
+// What happens to a message and its draft, by the phone page's rules in mobile/phone.js. A draft is let go only once
+// the Mac has said it has the words. It holds one record for each singer, outside React, so leaving
+// a conversation while a message is on its way and coming back can't send it a second time.
+import { handedOver, queueFrom, sentNotice } from "../../../../../mobile/queue.js";
+import { nameToRepeat, settle } from "../../../../../mobile/photos/unsure.js";
+import type { Left } from "../../stand";
+import type { Drafts } from "./drafts";
+import { isImageId, isValidJpegDataUrl, MAX_PHOTOS, sameImages } from "./photos/encode.js";
+import { EMPTY_PHOTO_DRAFT, photoDrafts } from "./photos/store.js";
+import type { PhotoDrafts } from "./photos/types";
+
+export type Waiting = { id: string; text: string; photos: number; sending: boolean; why: string };
+export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
+export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[]; note?: true; stop?: true; gap?: true };
+export type Talk = {
+  name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
+  key: string; draftKey: string | null; canSend: boolean; canQueue: boolean;
+  readOnly: boolean; terminalOnly: boolean; stopped: boolean; photos?: boolean; queue: Queue; left?: Left | null;
+};
+export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true };
+/** Each of these throws the status the Mac refused with, or something else when no answer came. */
+export type Mac = {
+  read: (address: string, signal: AbortSignal) => Promise<Talk>;
+  send: (address: string, message: Outgoing) => Promise<{ landed?: string }>;
+  edit: (id: string) => Promise<{ text: string; images: string[] }>;
+  remove: (id: string) => Promise<unknown>;
+};
+/** `delivered` counts the messages known to have reached the singer while the page was open. `queueing` stays true while a queued send is in flight so a poll cannot show the item before the draft clears. */
+export type State = { session: string | null; busy: boolean; queueing: boolean; notice: string; delivered: number };
+
+/**
+ * For every live query and mutation. Left alone, TanStack Query holds a send while the phone is offline and sends it
+ * by itself later, and holds a look without saying the Mac is out of reach. Nothing here is ever retried or resumed.
+ */
+export const unattended = { networkMode: "always", retry: false } as const;
+
+const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0 };
+export const statusOf = (error: unknown) => (error as { status?: number } | null)?.status ?? 0;
+
+/** Checked before the page trusts it with a draft. */
+export function talkFrom(value: unknown): Talk {
+  const read = value as Talk;
+  if (
+    typeof read?.name !== "string" || !read.name || read.name === "Cami" || typeof read.status !== "string" || typeof read.key !== "string" ||
+    !(read.draftKey === null || (typeof read.draftKey === "string" && read.draftKey)) ||
+    !Array.isArray(read.turns) || !read.turns.every((turn) => typeof turn?.text === "string" && typeof turn.by === "string")
+  )
+    throw Error("Not a conversation");
+  const open = read.transcript === true && read.readOnly !== true && read.terminalOnly !== true && !!read.draftKey;
+  return {
+    ...read,
+    turns: read.turns.map((turn) => {
+      if (!Array.isArray(turn.images)) return turn;
+      const ids = turn.images.filter(isImageId);
+      return ids.length ? { ...turn, images: ids } : { ...turn, images: undefined };
+    }),
+    canSend: open && read.canSend === true && read.status !== "blocked",
+    canQueue: open && read.canQueue === true,
+    photos: read.photos === true,
+    queue: queueFrom(read.queue) as Queue,
+  };
+}
+
+function refusal(error: unknown, later: boolean) {
+  const status = statusOf(error);
+  if (status === 409) return "This chat changed. Your draft is kept. Check the conversation, then try again.";
+  if (status === 429) return "Twenty messages are already held here. Your draft is kept.";
+  if (status >= 400 && status < 500) return `Not sent (${status}). Your draft is kept.`;
+  return later
+    ? "Not confirmed. Your draft is kept. Trying again won’t add it twice."
+    : "Send not confirmed. Your draft is kept. Check the conversation before sending again.";
+}
+
+/** Why these words can't go, or "". The Mac refuses the same ones. */
+export function unsendable(text: string) {
+  if (/^\s*[/!]/.test(text)) return "Commands starting with / or ! only work in the terminal.";
+  if (text.length > 16000) return "That’s too long for one message. Shorten it, or send it in two.";
+  return "";
+}
+
+export function deliveries(
+  mac: Mac,
+  drafts: Drafts,
+  newId = () => crypto.randomUUID() as string,
+  photos: PhotoDrafts = photoDrafts(),
+) {
+  const states = new Map<string, State>();
+  const held = new Map<string, { at: number; items: Map<string, unknown> }>();
+  const unsurePhotos = new Map<string, { id: string; text: string; images: string[] }>();
+  const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((listener) => listener());
+  const state = (address: string) => states.get(address) ?? quiet;
+  const photosAt = (address: string) => {
+    const session = state(address).session;
+    return session ? photos.get(session) : EMPTY_PHOTO_DRAFT;
+  };
+  photos.subscribe(tell);
+  const unanswered = (session: string) => ({ own: unsurePhotos.get(session) ?? null, shared: drafts.unsure(session) });
+  const inBox = (session: string) => ({ text: drafts.get(session), ...photos.get(session) });
+  function change(address: string, next: Partial<State>) {
+    states.set(address, { ...state(address), ...next });
+    tell();
+  }
+
+  /** A fresh look at the conversation. Only a session the Mac has just named may take over the box. */
+  function seen(address: string, talk: Talk) {
+    const { session, notice, busy } = state(address);
+    const now = talk.draftKey;
+    if (now && session && now !== session) {
+      held.delete(address);
+      const hadDraft = drafts.get(session) || photos.get(session).images.length || photos.get(session).loading;
+      change(address, {
+        session: now,
+        notice: hadDraft ? `${talk.name}’s session changed. Your earlier draft was not carried over.` : "",
+      });
+    } else if (now && !session) change(address, { session: now });
+    // No key means the session isn't known for now, so the last real one stays.
+    if (!now) return;
+    drafts.remember(now, address);
+    const waits = held.get(address) ?? { at: 0, items: new Map() };
+    held.set(address, waits);
+    const { arrived, landed } = handedOver(waits, talk.queue, talk.turns);
+    if (arrived) change(address, { delivered: state(address).delivered + 1 });
+    if (arrived && !talk.queue.waiting.length && notice === "Queued.") change(address, { notice: sentNotice(landed, talk.name) });
+    // Its answer was lost, but the Mac says it has the message.
+    const done = busy ? null : settle(unanswered(now), talk.queue.received, inBox(now));
+    if (!done) return;
+    if (done.own) unsurePhotos.delete(now);
+    if (done.shared) drafts.setUnsure(now, null);
+    if (!done.text) drafts.set(now, "");
+    if (!done.left) photos.clear(now);
+    change(address, { notice: done.left ? "The earlier message was queued. This draft is kept." : "Queued." });
+  }
+
+  /** What she types. An old notice is about other words, so it goes. */
+  function write(address: string, text: string) {
+    const { session, busy, notice } = state(address);
+    if (!session) return;
+    drafts.set(session, text);
+    if (!busy && notice) change(address, { notice: "" });
+  }
+
+  /** Attaches picked or pasted image files to the active session only. */
+  function attach(address: string, files: Iterable<File>) {
+    const { session, busy, notice } = state(address);
+    if (!session || busy) return;
+    photos.add(session, files);
+    if (notice) change(address, { notice: "" });
+  }
+
+  /** Removes one attached photo from the active session. */
+  function removePhoto(address: string, index: number) {
+    const { session, busy } = state(address);
+    if (!session || busy) return;
+    photos.removeAt(session, index);
+  }
+
+  /** Sends this session's draft, or leaves it to wait. True once the Mac has taken it. */
+  async function send(address: string, talk: Talk) {
+    const { draftKey, key, name } = talk;
+    const { busy, session } = state(address);
+    // The session on the page must be the one whose draft is in the box.
+    if (busy || !draftKey || draftKey !== session || !(talk.canSend || talk.canQueue)) return false;
+    const text = drafts.get(draftKey);
+    const { images, loading } = photos.get(draftKey);
+    if (loading || (!text.trim() && !images.length) || unsendable(text) || (images.length && talk.photos !== true)) return false;
+    const later = talk.canQueue;
+    // The same message tried again keeps its name, so the Mac takes it once.
+    const id = (later && nameToRepeat(unanswered(draftKey), inBox(draftKey))) || newId();
+    if (later) {
+      drafts.setUnsure(draftKey, { id, text, ...(images.length && { photos: images.length }) });
+      if (images.length) unsurePhotos.set(draftKey, { id, text, images });
+      else unsurePhotos.delete(draftKey);
+    }
+    change(address, { busy: true, queueing: later, notice: later ? "Queueing…" : "Sending…" });
+    const moved = () => state(address).session !== draftKey;
+    try {
+      const message: Outgoing = {
+        key,
+        draftKey,
+        id,
+        text,
+        ...(images.length && { images }),
+        ...(later && { queue: true as const }),
+      };
+      const reply = await mac.send(address, message);
+      if (later) {
+        drafts.setUnsure(draftKey, null);
+        unsurePhotos.delete(draftKey);
+      }
+      if (drafts.get(draftKey) === text) drafts.set(draftKey, "");
+      if (sameImages(photos.get(draftKey).images, images)) photos.clear(draftKey);
+      change(address, {
+        busy: false,
+        queueing: false,
+        ...(!later && !moved() && { delivered: state(address).delivered + 1 }),
+        notice: later ? (moved() ? "Queued for the earlier session." : "Queued.") : sentNotice(reply?.landed, name, moved()),
+      });
+      return true;
+    } catch (error) {
+      change(address, { busy: false, queueing: false, notice: (moved() ? "Earlier session: " : "") + refusal(error, later) });
+      return false;
+    }
+  }
+
+  /** Edit puts a waiting message back in the box. The Mac keeps it, unsent, until the words are saved here. True once it is off the list. */
+  async function takeBack(address: string, item: Waiting, edit: boolean) {
+    const { busy, session } = state(address);
+    if (busy || !session) return false;
+    const currentPhotos = photos.get(session);
+    if (edit && (drafts.get(session).trim() || currentPhotos.images.length || currentPhotos.loading)) {
+      change(address, { notice: "Send or clear this draft first." });
+      return false;
+    }
+    change(address, { busy: true, notice: "" });
+    const over = (notice: string, off: boolean) => {
+      change(address, { busy: false, notice });
+      return off;
+    };
+    try {
+      if (edit) {
+        const { text, images = [] } = await mac.edit(item.id);
+        // Someone else is here now, so it stays on the Mac under the session it was for.
+        if (state(address).session !== session) return over("The session changed, so that message wasn’t moved.", false);
+        // Moving it takes it off the Mac, so nothing is moved unless all of it can be.
+        if (images.length > MAX_PHOTOS || !images.every(isValidJpegDataUrl)) return over("A photo couldn’t be read, so that message wasn’t moved.", false);
+        drafts.set(session, text);
+        photos.restore(session, images);
+      }
+      const safe = !edit || drafts.kept(session);
+      if (safe) await mac.remove(item.id);
+      held.get(address)?.items.delete(item.id);
+      return over(edit ? "It’s in the message box." : "Removed.", safe);
+    } catch (error) {
+      return over(statusOf(error) === 409 ? "That message has gone, or is on its way." : "Not confirmed. Check the list before trying again.", false);
+    }
+  }
+
+  /** What leaving this page would lose: a message without its answer yet, and photos, which are never stored. */
+  const unsent = () => ({ sending: [...states.values()].some(({ busy }) => busy), photos: photos.held() });
+
+  return {
+    state,
+    unsent,
+    photos: photosAt,
+    seen,
+    write,
+    attach,
+    removePhoto,
+    send,
+    takeBack,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+export type Deliveries = ReturnType<typeof deliveries>;

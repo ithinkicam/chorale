@@ -1,7 +1,7 @@
 {
   "feature": "The stand and bookmarks as React components, not yet in a conversation",
   "plan": "docs/architecture/music-stand.md",
-  "ui": "apps/web/lab/check-stand.js",
+  "ui": "apps/web/check-stand.js",
   "behaviours": [
     {"name": "The React stand keeps an exact passage or a whole message, and leads back to it without touching the draft", "verify": "screen", "status": "built"},
     {"name": "The React stand shows the exact words and their readers before sharing, and Cancel shares nothing", "verify": "screen", "status": "built"},

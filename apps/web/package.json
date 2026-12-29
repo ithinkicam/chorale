@@ -1,0 +1,43 @@
+{
+  "name": "@chorale/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build && tsc --noEmit && node seal.js",
+    "check:stand": "vite build -c vite.stand.config.ts && NODE_ENV=development vite build -c vite.stand.config.ts --mode development --outDir ../../dist/stand-strict && node --test check-stand.js",
+    "check:photos": "node --experimental-strip-types --test check-photos-unit.mjs && node --test src/app/talk/photos/check-photos.mjs",
+    "check:profile": "node --test --test-concurrency=2 src/app/talk/profile/check-profile.mjs",
+    "check:links": "node --test src/app/talk/links/check-links.mjs",
+    "check:quiet": "node --test src/app/talk/quiet/check-quiet.mjs src/app/talk/quiet/check-quiet-ui.mjs",
+    "check:parts": "node --test --test-concurrency=2 src/app/nook/check.mjs src/app/preferences/check-text-size.mjs src/app/talk/markdown/check-markdown.mjs src/app/talk/photos/check-photos.mjs src/app/talk/quiet/check-quiet.mjs src/app/talk/quiet/check-quiet-ui.mjs src/app/talk/aloud/check-aloud.mjs",
+    "check:local": "node --test check-local.js",
+    "test": "npm --prefix ../.. run build:phone && WEB_BASE=/chorale/react/ npm run build && node --experimental-strip-types --test --test-concurrency=2 check.js check-local.js check-server.js check-delivery.js check-photos-unit.mjs check-talk.js check-roster.js && npm run check:profile && npm run check:links && npm run check:stand && npm run check:parts"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@shadcn/react": "^0.3.1",
+    "@tanstack/highlight": "1.2.12",
+    "@tanstack/markdown": "1.2.4",
+    "@tanstack/react-pacer": "0.25.0",
+    "@tanstack/react-query": "5.109.0",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/react-start": "1.170.3",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
