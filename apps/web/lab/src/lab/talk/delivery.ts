@@ -11,7 +11,7 @@ import type { PhotoDrafts } from "./photos/types";
 
 export type Waiting = { id: string; text: string; photos: number; sending: boolean; why: string };
 export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
-export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[] };
+export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[]; note?: true; stop?: true; gap?: true };
 export type Talk = {
   name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
   key: string; draftKey: string | null; canSend: boolean; canQueue: boolean;

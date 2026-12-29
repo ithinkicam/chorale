@@ -22,6 +22,8 @@ type Props<Turn extends Read["turns"][number]> = {
   onOpenFile?: (path: string) => void;
   /** Optional talk-only renderer for turn pictures. */
   renderPictures?: (turn: Turn) => ReactNode;
+  /** Optional talk-only actions rendered outside the message bubble so bookmark offsets stay untouched. */
+  renderActions?: (turn: Turn, id: string) => ReactNode;
   children: ReactNode;
 };
 
@@ -33,6 +35,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
   keep = false,
   onOpenFile,
   renderPictures,
+  renderActions,
   children,
 }: Props<Turn>) {
   const { viewport, holding } = useHoldForSelection(given);
@@ -73,6 +76,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
                             ? renderPictures(turn)
                             : !!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>}
                         </Bubble>
+                        {renderActions?.(turn, id)}
                       </MessageContent>
                     </Message>
                   </MessageScrollerItem>

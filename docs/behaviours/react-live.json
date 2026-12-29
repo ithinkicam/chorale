@@ -18,6 +18,11 @@
     {"name": "Back returns to the same row and the same place in the list", "verify": "screen", "status": "built"},
     {"name": "Leaving for another page asks first when unsent photos would be lost", "verify": "screen", "status": "built"},
     {"name": "Typing or a dropped connection leaves the messages, and an open file, as they were", "verify": "screen", "status": "built"},
-    {"name": "The heading names whoever the conversation says is there", "verify": "screen", "status": "built"}
+    {"name": "The heading names whoever the conversation says is there", "verify": "screen", "status": "built"},
+    {"name": "Reading aloud is off by default, uses on-device voices only, and shares the phone page's choraleAloud setting", "verify": "screen", "status": "built"},
+    {"name": "Per-turn Read sits outside bookmarkable words and skips notes, stops and gaps", "verify": "screen", "status": "built"},
+    {"name": "Reading stops on focusing or typing in the box, sending, Edit or Remove in the waiting list, opening Settings, leaving, hiding the page, or a vanished turn", "verify": "screen", "status": "built"},
+    {"name": "Read latest reply stays visible through notices, blocked, stopped and read-only states, yields only to the focused box, keyboard or open waiting list, and Stop never does", "verify": "screen", "status": "built"},
+    {"name": "Reading failures appear in the conversation status line ahead of older notices and clear when speech stops or restarts", "verify": "screen", "status": "built"}
   ]
 }

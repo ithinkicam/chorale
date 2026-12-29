@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -661,5 +661,412 @@ test("project files open on demand without taking the draft", async () => {
   await page.keyboard.press("Escape");
   await sheet.waitFor({state:"hidden"});
   assert.equal(await box.inputValue(), "Keep my place");
+  await close();
+});
+
+const installFakeSpeech = () => {
+  const events = [];
+  const voices = [
+    { voiceURI: "com.apple.voice.enhanced.en-US.Samantha", name: "Samantha", lang: "en-US", localService: true, default: true },
+    { voiceURI: "remote.voice", name: "Remote", lang: "en-US", localService: false, default: false },
+  ];
+  let active = null;
+  window.__speech = {
+    events,
+    getActive: () => active,
+    finishCurrent: () => active?.onend?.({}),
+  };
+  class FakeUtterance {
+    constructor(text) {
+      this.text = text;
+      this.voice = null;
+      this.lang = "";
+      this.rate = 1;
+      this.onend = null;
+      this.onerror = null;
+    }
+  }
+  const fakeSynth = {
+    getVoices: () => voices,
+    speak(utterance) {
+      active = utterance;
+      events.push({ kind: "speak", text: utterance.text, voiceURI: utterance.voice?.voiceURI, rate: utterance.rate, activeTag: document.activeElement?.tagName ?? "" });
+    },
+    cancel() {
+      active = null;
+      events.push({ kind: "cancel" });
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  Object.defineProperty(window, "speechSynthesis", { value: fakeSynth, configurable: true });
+  Object.defineProperty(window, "SpeechSynthesisUtterance", { value: FakeUtterance, configurable: true });
+  document.addEventListener("blur", (event) => {
+    if (event.target?.matches?.("textarea")) events.push({ kind: "blur-textarea" });
+  }, true);
+};
+
+async function openWithSpeech(options = {}) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: options.width ?? 390, height: options.height ?? 740 }, hasTouch: true });
+  const page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(9000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.violations = [];
+    document.addEventListener("securitypolicyviolation", (event) => violations.push(`${event.violatedDirective} ${event.blockedURI}`));
+  });
+  await page.addInitScript(installFakeSpeech);
+  if (options.big) await page.addInitScript(() => localStorage.setItem("choraleSize", "30"));
+  await page.goto(`${origin}/chorale/react/?talk=true`);
+  const shown = () => page.getByText("The invented lantern song.").waitFor();
+  await singerIn(page).tap();
+  await shown();
+  const box = page.getByRole("textbox", { name: "Message Invented Wren" });
+  const says = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
+  const close = async () => {
+    assert.deepEqual([errors, await page.evaluate(() => window.violations)], [[], []]);
+    await ctx.close();
+  };
+  return { page, box, shown, says, close, queue: page.getByRole("button", { name: "Queue for Invented Wren’s next turn" }) };
+}
+
+test("read aloud wires into real settings, blurs composer before speaking, and keeps bookmark text clean", async () => {
+  const { page, box, shown, close } = await openWithSpeech();
+  await page.getByRole("button", { name: "Settings" }).tap();
+  const toggle = page.getByRole("checkbox", { name: "Offer to read replies aloud" });
+  await toggle.tap();
+  await page.getByRole("button", { name: "Try this voice" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak" && e.text === "This is how replies will sound."));
+  // Only the local voice appears in Settings.
+  const voiceOptions = await page.getByLabel("Voice").locator("option").allTextContents();
+  assert.deepEqual(voiceOptions, ["Automatic", "Samantha · en-US"]);
+  // Closing Settings stops sample playback.
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "cancel"));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("choraleAloud")).on), true);
+
+  // Per-turn Read appears only on the agent reply, outside [data-turn].
+  assert.equal(await page.getByRole("button", { name: "Read", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Read latest reply" }).count(), 1);
+  const turnText = await page.evaluate(() => [...document.querySelectorAll("[data-turn]")].at(-1)?.textContent);
+  assert.equal(turnText, "The invented lantern song.");
+
+  // Focus composer, then press Read: textarea blurs strictly before speak().
+  await page.evaluate(() => { window.__speech.events.length = 0; });
+  await box.focus();
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  const events = await page.evaluate(() => window.__speech.events);
+  const blurAt = events.findIndex((e) => e.kind === "blur-textarea");
+  const speakAt = events.findIndex((e) => e.kind === "speak");
+  assert.ok(blurAt >= 0 && blurAt < speakAt, JSON.stringify(events));
+  assert.equal(events[speakAt].text, "The invented lantern song.");
+  assert.equal(events[speakAt].voiceURI, "com.apple.voice.enhanced.en-US.Samantha");
+
+  // Reload keeps read-aloud preference and buttons.
+  await page.reload();
+  await shown();
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  // Opening Settings stops an active reply.
+  await page.evaluate(() => { window.__speech.events.length = 0; });
+  await page.getByRole("button", { name: "Read latest reply" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "cancel"));
+  await page.getByRole("button", { name: "Settings" }).tap();
+  assert.equal(await page.getByRole("button", { name: "Stop reading" }).count(), 0);
+  await close();
+});
+
+test("read aloud stops on focus, typing, sending, Edit, Remove, unmount, vanished turn, skips notes/stops, and shows failures", async () => {
+  const { page, box, queue, says, close } = await openWithSpeech();
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("checkbox", { name: "Offer to read replies aloud" }).tap();
+  await page.getByRole("button", { name: "Settings" }).tap();
+
+  const startLatest = async () => {
+    await page.evaluate(() => { window.__speech.events.length = 0; });
+    await page.getByRole("button", { name: "Read latest reply" }).tap();
+    await page.getByRole("button", { name: "Stop reading" }).waitFor();
+  };
+  const stopped = () => page.getByRole("button", { name: "Stop reading" }).waitFor({ state: "detached" });
+
+  // Focusing the box stops reading.
+  await startLatest();
+  await box.tap();
+  await stopped();
+
+  // Typing in the box stops reading (using per-turn Read since the box is focused).
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
+  await box.fill("Draft words");
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "detached" });
+
+  // Sending stops reading, and Read latest reply stays visible through "Sent.".
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Send to Invented Wren" }).tap();
+  await says("Sent");
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+
+  // Speech failure shows in the status line ahead of "Sent." and clears on restart.
+  await startLatest();
+  await page.evaluate(() => window.__speech.getActive().onerror({}));
+  await stopped();
+  await says("Reading stopped partway.");
+  await startLatest();
+  assert.equal(await page.getByRole("status").filter({ hasText: "Reading stopped partway." }).count(), 0);
+  await page.getByRole("button", { name: "Stop reading" }).tap();
+
+  // Edit and Remove in the waiting list stop reading; open list hides Read latest reply, emptying brings it back.
+  set({ status: "working" });
+  await box.fill("Queued one");
+  await queue.tap();
+  await says("Queued.");
+  await box.fill("Queued two");
+  await queue.tap();
+  await says("Queued.");
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  await page.getByText("2 messages waiting").tap();
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Edit: Queued one" }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "detached" });
+  await box.fill("");
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Remove: Queued two" }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+
+  // Blocked status keeps Read latest reply visible and prepends waiting notice.
+  set({ status: "blocked" });
+  await page.getByRole("status").filter({ hasText: "Invented Wren is waiting for an answer." }).waitFor();
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  await startLatest();
+  assert.equal((await page.evaluate(() => window.__speech.events.find((e) => e.kind === "speak"))).text, "Invented Wren is waiting.");
+  await page.getByRole("button", { name: "Stop reading" }).tap();
+
+  // Note from another agent and rate-limit stop turn get no Read button and are skipped by Read latest reply.
+  set({ status: "idle" });
+  await page.getByRole("status").filter({ hasNotText: "waiting for an answer" }).waitFor();
+  appendFileSync(words(session), line("user", '<hc from="t5">Please check the invented bell.</hc>'));
+  appendFileSync(words(session), JSON.stringify({ type: "assistant", uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), sessionId: session, isApiErrorMessage: true, error: "rate_limit", message: { role: "assistant", content: [{ type: "text", text: "You've hit your limit · resets 3pm" }] } }) + "\n");
+  await page.getByText("Please check the invented bell.").waitFor();
+  await page.getByText(/out of .* usage/i).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Read", exact: true }).count(), 1);
+  await startLatest();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  assert.equal((await page.evaluate(() => window.__speech.events.find((e) => e.kind === "speak"))).text, "The invented lantern song.");
+  await page.getByRole("button", { name: "Stop reading" }).tap();
+
+  // Vanished turn cancels active reading.
+  await page.evaluate(() => { window.__speech.events.length = 0; });
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  writeFileSync(words(session), line("user", "Which song is first?") + line("assistant", "A different chorus now."));
+  await page.getByText("A different chorus now.").waitFor();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "cancel"));
+  assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 0);
+
+  // Navigating away unmounts OpenTalk and cancels active reading.
+  await page.evaluate(() => { window.__speech.events.length = 0; });
+  await page.getByRole("button", { name: "Read", exact: true }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  await page.getByRole("button", { name: "All singers" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "cancel"));
+  await close();
+});
+
+test("read aloud respects keyboard crowding, words-only mode, 320px/30px layout, and axe", async () => {
+  const { page, close } = await openWithSpeech({ width: 320, big: true, height: 640 });
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("checkbox", { name: "Offer to read replies aloud" }).tap();
+  await page.getByRole("checkbox", { name: "Names and words only in this conversation" }).tap();
+  // Axe clean and no sideways overflow with Settings open and words-only enabled.
+  const settingsAudit = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(settingsAudit.violations.map(({ id, nodes }) => [id, nodes[0].html.slice(0, 120)]), []);
+  await page.evaluate(() => (window.violations = []));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.getByRole("button", { name: "Settings" }).tap();
+  assert.equal(await page.locator("[data-slot=nook], [data-slot=portrait]").count(), 0);
+  assert.equal(await page.locator("[data-slot=read-aloud-button] svg").count(), 0);
+
+  // Start reading latest reply, then shrink viewport like virtual keyboard: Stop reading stays visible.
+  await page.getByRole("button", { name: "Read latest reply" }).tap();
+  await page.waitForFunction(() => window.__speech.events.some((e) => e.kind === "speak"));
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, "height", { get: () => 300, configurable: true });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.waitForTimeout(200);
+  assert.equal(await page.getByRole("button", { name: "Stop reading" }).isVisible(), true);
+  await page.getByRole("button", { name: "Stop reading" }).tap();
+  // Once stopped while keyboard is up, Read latest reply stays hidden.
+  assert.equal(await page.getByRole("button", { name: "Read latest reply" }).count(), 0);
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  const talkAudit = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(talkAudit.violations.map(({ id, nodes }) => [id, nodes[0].html.slice(0, 120)]), []);
+  await page.evaluate(() => (window.violations = []));
+  await close();
+});
+
+test("read aloud latest button recovers when the focused box closes and settles after blur", async () => {
+  const { page, box, queue, close } = await openWithSpeech({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("checkbox", { name: "Offer to read replies aloud" }).tap();
+  await page.getByRole("button", { name: "Settings" }).tap();
+
+  // Closing the box while focused resets boxFocused so Read latest reply comes back.
+  await box.tap();
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor({ state: "detached" });
+  const seat = join(temp, ".claude", "sessions", process.pid + ".json");
+  renameSync(seat, seat + ".away");
+  await box.waitFor({ state: "detached" });
+  renameSync(seat + ".away", seat);
+  await box.waitFor();
+  await page.getByText("The invented lantern song.").waitFor();
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  await close();
+
+  // Leaving the box waits 300ms before bringing Read latest reply back, so a slow press lands.
+  for (const big of [false, true]) {
+    const run = await openWithSpeech({ width: 320, height: 640, big });
+    set({ status: "working" });
+    await run.box.fill("Queued one");
+    await run.queue.tap();
+    await run.page.getByText("1 message waiting").waitFor();
+    await run.box.focus();
+    await run.page.getByRole("button", { name: "Read latest reply" }).waitFor({ state: "detached" });
+    const summary = run.page.locator("details summary");
+    const at = await summary.boundingBox();
+    await run.page.mouse.move(at.x + 40, at.y + at.height - 8);
+    await run.page.mouse.down();
+    await run.page.waitForTimeout(120);
+    const now = await summary.boundingBox();
+    assert.equal(now.y, at.y, `summary shifted ${now.y - at.y}px at big=${big}`);
+    await run.page.mouse.up();
+    await run.page.waitForFunction(() => document.querySelector("details")?.open === true);
+    await run.close();
+  }
+});
+
+test("combined Settings with both AloudSettings and AlertSettings passes axe and fits at 320px/30px", async () => {
+  const { page, close } = await openWithSpeech({ width: 320, height: 640, big: true });
+  const keyBytes = new Uint8Array(65);
+  keyBytes[0] = 4;
+  await page.addInitScript((bytes) => {
+    const rawKey = new Uint8Array(bytes).buffer;
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    Object.defineProperty(window, "Notification", {
+      value: { permission: "granted", requestPermission: async () => "granted" },
+      configurable: true,
+    });
+    Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
+    const fakeSub = {
+      endpoint: "https://push.invalid/device-1",
+      options: { applicationServerKey: rawKey },
+      toJSON: () => ({ endpoint: "https://push.invalid/device-1", keys: { p256dh: "a", auth: "b" } }),
+      unsubscribe: async () => true,
+    };
+    const fakeReg = {
+      pushManager: { getSubscription: async () => fakeSub, subscribe: async () => fakeSub },
+    };
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { getRegistration: async () => fakeReg },
+      configurable: true,
+    });
+  }, [...keyBytes]);
+  await page.route("**/api/push", async (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: { publicKey: Buffer.from(keyBytes).toString("base64url") } });
+    }
+    const choices = route.request().postDataJSON()?.choices ?? null;
+    return route.fulfill({ json: { choices, usual: { needs: true, finishes: true, quiet: false } } });
+  });
+  await page.reload();
+  await page.getByText("The invented lantern song.").waitFor();
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("checkbox", { name: "Offer to read replies aloud" }).tap();
+  await page.locator("#live-settings [data-slot=aloud-settings]").waitFor();
+  await page.getByRole("checkbox", { name: "Quiet hours" }).tap();
+  await page.locator("[data-slot=quiet-times]").waitFor();
+  const fits = await page.locator("#live-settings").evaluate((el) => {
+    const children = [...el.children].map((child) => child.getBoundingClientRect());
+    const noOverlap = children.every((rect, i) => i === 0 || children[i - 1].bottom <= rect.top + 1);
+    const buttonsFit = [...el.querySelectorAll(".chorale-aloud__button")].every((btn) => btn.scrollHeight <= btn.clientHeight + 1);
+    return {
+      noOverlap,
+      buttonsFit,
+      scrollable: el.scrollHeight >= el.clientHeight,
+      sideways: el.scrollWidth > el.clientWidth,
+      wide: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+  assert.deepEqual(fits, { noOverlap: true, buttonsFit: true, scrollable: true, sideways: false, wide: false });
+  const audit = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(audit.violations.map(({ id, nodes }) => [id, nodes[0].html.slice(0, 120)]), []);
+  await page.evaluate(() => (window.violations = []));
+  // Also assert every read-aloud button in the conversation fits its wrapped label at 320px/30px.
+  await page.getByRole("button", { name: "Settings" }).tap();
+  const readButtonsFit = async () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("[data-slot=read-aloud-button]")]
+        .map((btn) => ({ text: btn.textContent, scroll: btn.scrollHeight, client: btn.clientHeight }))
+        .every((info) => info.scroll <= info.client + 1),
+    );
+  await page.getByRole("button", { name: "Read latest reply" }).waitFor();
+  assert.equal(await readButtonsFit(), true, "Read latest reply / Read buttons clipped at 320px/30px");
+  if (process.env.ALOUD_SHOTS) {
+    await picture(page, `dist/aloud-idle-${process.env.LAB_BROWSER ?? "chromium"}.png`);
+  }
+  await page.getByRole("button", { name: "Read latest reply" }).tap();
+  await page.getByRole("button", { name: "Stop reading" }).waitFor();
+  assert.equal(await readButtonsFit(), true, "Stop reading / Stop buttons clipped at 320px/30px");
+  if (process.env.ALOUD_SHOTS) {
+    await picture(page, `dist/aloud-reading-${process.env.LAB_BROWSER ?? "chromium"}.png`);
+  }
+  await page.getByRole("button", { name: "Stop reading" }).tap();
+  await close();
+});
+
+test("Stop reading stays stable with queued messages and 30px text at 320px", async () => {
+  const { page, box, queue, close } = await openWithSpeech({ width: 320, height: 640, big: true });
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("checkbox", { name: "Offer to read replies aloud" }).tap();
+  await page.getByRole("button", { name: "Settings" }).tap();
+  set({ status: "working" });
+  await box.fill("First waiting");
+  await queue.tap();
+  await page.getByText(/\d+ messages? waiting/).waitFor();
+  await page.getByRole("button", { name: "Read latest reply" }).tap();
+  const stop = page.getByRole("button", { name: "Stop reading" });
+  await stop.waitFor();
+  const layout = await page.evaluate(async () => {
+    const findStop = () => [...document.querySelectorAll("[data-slot=read-aloud-button]")].find((el) => /Stop reading/.test(el.textContent));
+    const samples = [];
+    for (let i = 0; i < 6; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const p = document.querySelector("[role=status]");
+      const btn = findStop();
+      samples.push({
+        nook: document.querySelector("[data-slot=nook]")?.getAttribute("data-placement") ?? null,
+        statusWidth: p?.getBoundingClientRect().width ?? 0,
+        btnY: btn?.getBoundingClientRect().y ?? 0,
+      });
+    }
+    return samples;
+  });
+  assert.ok(layout.every((s) => s.statusWidth >= 140), `status squeezed: ${JSON.stringify(layout)}`);
+  // Allow up to 2px for the button's 1px active press transition; nook oscillation jumps ~20px.
+  assert.ok(layout.every((s) => s.nook === layout[0].nook && Math.abs(s.btnY - layout[0].btnY) <= 2), `layout oscillated: ${JSON.stringify(layout)}`);
+  await stop.tap();
   await close();
 });

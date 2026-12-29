@@ -228,10 +228,24 @@ test("a message for a busy singer waits, survives a lost answer, and can be take
   assert.deepEqual(world.sent, []);
 });
 
-test("a stop or a gap has no ID to bookmark", async (t) => {
+test("a stop or a gap has no ID to bookmark, and note/stop/gap are marked only in talk mode", async (t) => {
   const { world, ask } = await stage(t);
-  world.turns = [{ id: "1", by: "Cami", text: "Which song?" }, { id: "2", by: "Wren", text: "Stopped", stop: true }, { id: "3", by: "Wren", text: "Missing", gap: true }];
-  assert.deepEqual((await ask(talk)).json().turns.map(({ id }) => id), ["1", undefined, undefined]);
+  world.turns = [
+    { id: "1", by: "Cami", text: "Which song?" },
+    { id: "2", by: "Wren", text: "Stopped", stop: true },
+    { id: "3", by: "Wren", text: "Missing", gap: true },
+    { id: "4", by: "Kit", text: "From another agent", note: true },
+  ];
+  const talkTurns = (await ask(talk)).json().turns;
+  assert.deepEqual(talkTurns.map(({ id }) => id), ["1", undefined, undefined, "4"]);
+  assert.deepEqual(talkTurns.map(({ note, stop, gap }) => ({ note: !!note, stop: !!stop, gap: !!gap })), [
+    { note: false, stop: false, gap: false },
+    { note: false, stop: true, gap: false },
+    { note: false, stop: false, gap: true },
+    { note: true, stop: false, gap: false },
+  ]);
+  const liveTurns = (await ask("/chorale/react/api/agents/mini%2Ft9")).json().turns;
+  assert.ok(liveTurns.every((turn) => !("note" in turn) && !("stop" in turn) && !("gap" in turn)));
 });
 
 test("bookmarks go through the phone's own rules, and only where sending is on", async (t) => {

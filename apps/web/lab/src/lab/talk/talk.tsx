@@ -11,7 +11,8 @@ import { faceUrl } from "../face";
 import { Refused, trouble, useSteady } from "../live-adapter";
 import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
 import { useWordsOnly } from "../preferences";
-import { deliveries, unattended, unsendable, type Talk as Conversation, type Waiting } from "./delivery";
+import { ALOUD_SAMPLE_ID, ReadAloudButton, type ReadAloudState } from "./aloud";
+import { deliveries, unattended, unsendable, type Line, type Talk as Conversation, type Waiting } from "./delivery";
 import { draftsIn } from "./drafts";
 import { mac, readTalkImage } from "./mac";
 import { MessageBody } from "./markdown";
@@ -32,8 +33,8 @@ const mail = deliveries(mac, drafts);
 export const { unsent } = mail;
 
 /** The session shown at this address, once the Mac has named it. */
-export function useConversationAt(address: string) {
-  return useSyncExternalStore(mail.subscribe, () => mail.state(address).session);
+export function useConversationAt(address: string | undefined) {
+  return useSyncExternalStore(mail.subscribe, () => (address ? mail.state(address).session : null));
 }
 
 /** The name the open conversation itself gives, read from what is already here. It never asks the Mac. */
@@ -92,7 +93,17 @@ function useTalk(address: string) {
   };
 }
 
-function WaitingList({ talk, busy, takeBack }: { talk: Conversation; busy: boolean; takeBack: (item: Waiting, edit: boolean) => unknown }) {
+function WaitingList({
+  talk,
+  busy,
+  takeBack,
+  onOpenChange,
+}: {
+  talk: Conversation;
+  busy: boolean;
+  takeBack: (item: Waiting, edit: boolean) => unknown;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { waiting, aside, note } = talk.queue;
   // When the list moves, another message may be under a finger that is still tapping.
   const order = [...aside, ...waiting].map((item) => item.id).join();
@@ -101,7 +112,11 @@ function WaitingList({ talk, busy, takeBack }: { talk: Conversation; busy: boole
     const timer = setTimeout(() => setSettled(order), 700);
     return () => clearTimeout(timer);
   }, [order]);
-  if (!waiting.length && !aside.length) return null;
+  const empty = !waiting.length && !aside.length;
+  useEffect(() => {
+    if (empty) onOpenChange?.(false);
+  }, [empty, onOpenChange]);
+  if (empty) return null;
   const row = (item: Waiting, place: string) => (
     <li key={item.id} className="flex flex-wrap items-center gap-2 border-t border-border py-2" inert={settled !== order}>
       <p className="min-w-0 flex-1 basis-40 break-words whitespace-pre-wrap">
@@ -114,7 +129,10 @@ function WaitingList({ talk, busy, takeBack }: { talk: Conversation; busy: boole
     </li>
   );
   return (
-    <details className="max-h-[30cqh] shrink-0 min-h-[44px] overflow-y-auto border-t border-border px-3">
+    <details
+      className="max-h-[30cqh] shrink-0 min-h-[44px] overflow-y-auto border-t border-border px-3"
+      onToggle={(event) => onOpenChange?.((event.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary className="flex min-h-[44px] cursor-pointer items-center">{countWords(waiting.length, aside.length)}</summary>
       {!!aside.length && <p>Not sent. These won’t go by themselves.</p>}
       <ul>{aside.map((item) => row(item, item.why))}</ul>
@@ -156,14 +174,24 @@ function useKeptPlace(box: RefObject<HTMLDivElement | null>) {
   });
 }
 
-type Open = Omit<ReturnType<typeof useTalk>, "error"> & { talk: Conversation; trouble: string | null; address: string; bar: HTMLElement | null; keyboard: boolean };
+type Open = Omit<ReturnType<typeof useTalk>, "error"> & {
+  talk: Conversation;
+  trouble: string | null;
+  address: string;
+  bar: HTMLElement | null;
+  keyboard: boolean;
+  aloud: ReadAloudState;
+};
+
+const isAgentTurn = (turn: Line) => turn.by !== "Cami" && !turn.note && !turn.stop && !turn.gap;
 
 const drawMessage = ({ by, text, note }: { by: string; text: string; note?: true }) => (
   <MessageBody text={text} isUser={by === "Cami" || !!note} />
 );
 
-function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
+function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open) {
   const viewport = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null), under = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const portrait = useRef<HTMLImageElement>(null);
   const [file, setFile] = useState<{path: string; session: string} | null>(null);
   const [wordsOnly] = useWordsOnly(now.session);
@@ -175,6 +203,42 @@ function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
   useEffect(() => {
     if (!fileOpen) setFile(null);
   }, [fileOpen]);
+  const waitingPrefix = talk.status === "blocked" ? `${talk.name} is waiting.` : undefined;
+  const { turnIds, latestReply } = useMemo(() => {
+    const ids = new Set<string>();
+    let latest: { id: string; text: string } | null = null;
+    talk.turns.forEach((turn, i) => {
+      if (!isAgentTurn(turn)) return;
+      const id = turn.id ?? String(i);
+      ids.add(id);
+      if (turn.text.trim()) latest = { id, text: turn.text };
+    });
+    return { turnIds: ids, latestReply: latest as { id: string; text: string } | null };
+  }, [talk.turns]);
+  // Stop playback when the turn being read disappears or this conversation unmounts.
+  useEffect(() => {
+    if (aloud.readingId && aloud.readingId !== ALOUD_SAMPLE_ID && !turnIds.has(aloud.readingId)) aloud.stop();
+  }, [aloud.readingId, aloud.stop, turnIds]);
+  useEffect(() => () => aloud.stop(), [aloud.stop]);
+  // Blur the composer before speaking so the dictation microphone cannot hear playback.
+  const blurComposer = useCallback(() => {
+    if (document.activeElement === box.current) box.current?.blur();
+  }, []);
+  const renderActions = useCallback(
+    (turn: Line, id: string) =>
+      isAgentTurn(turn) ? (
+        <ReadAloudButton
+          aloud={aloud}
+          messageId={id}
+          text={turn.text}
+          waitingPrefix={waitingPrefix}
+          wordsOnly={wordsOnly}
+          onBeforeSpeak={blurComposer}
+          className="mt-1 self-start"
+        />
+      ) : null,
+    [aloud, blurComposer, waitingPrefix, wordsOnly],
+  );
   // On the box when the line above it is empty of news, and above everything when there is more to read.
   const crowded =
     !!talk.queue.waiting.length ||
@@ -227,35 +291,88 @@ function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
           <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>
         ) : null
       }
+      renderActions={renderActions}
     >
-      <Composer talk={talk} offline={!!offline} closed={closed} nook={nook} under={under} form={form} {...now}
-        portrait={src && <img ref={portrait} alt="" data-slot="portrait" className="pixel shrink-0 self-start" src={src} width={36} height={36} />} />
+      <Composer
+        talk={talk}
+        offline={!!offline}
+        closed={closed}
+        nook={nook}
+        under={under}
+        form={form}
+        box={box}
+        aloud={aloud}
+        latestReply={latestReply}
+        waitingPrefix={waitingPrefix}
+        wordsOnly={wordsOnly}
+        onBeforeSpeak={blurComposer}
+        {...now}
+        portrait={src && <img ref={portrait} alt="" data-slot="portrait" className="pixel shrink-0 self-start" src={src} width={36} height={36} />}
+      />
     </Thread>
     </StandProvider>
   );
 }
 
 type Composing = Omit<Open, "trouble" | "address" | "bar"> & {
-  offline: boolean; closed: boolean; nook: ReturnType<typeof useNook>; portrait: ReactNode;
-  under: RefObject<HTMLDivElement | null>; form: RefObject<HTMLFormElement | null>;
+  offline: boolean;
+  closed: boolean;
+  nook: ReturnType<typeof useNook>;
+  portrait: ReactNode;
+  under: RefObject<HTMLDivElement | null>;
+  form: RefObject<HTMLFormElement | null>;
+  box: RefObject<HTMLTextAreaElement | null>;
+  latestReply: { id: string; text: string } | null;
+  waitingPrefix?: string;
+  wordsOnly: boolean;
+  onBeforeSpeak: () => void;
 };
 
-function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard, ...now }: Composing) {
+function Composer({ talk, offline, closed, nook, portrait, under, form, box, aloud, latestReply, waitingPrefix, wordsOnly, onBeforeSpeak, keyboard, ...now }: Composing) {
   const { draft, photos, busy, notice, session } = now;
   const { scrollToEnd } = useMessageScroller();
-  const box = useRef<HTMLTextAreaElement>(null);
+  const [boxFocused, setBoxFocused] = useState(false);
+  const [waitingOpen, setWaitingOpen] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // If the box unmounts while focused, no blur event reaches React.
+  useEffect(() => {
+    if (!closed) return;
+    clearTimeout(blurTimer.current);
+    blurTimer.current = undefined;
+    setBoxFocused(false);
+  }, [closed]);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
   const onBox = nook.seated && nook.placement === "compose", above = nook.seated && !onBox;
   const canAttach = !closed && talk.photos === true;
   useKeptPlace(under);
   // The words belong to the session in the box, so nothing goes until the page shows that one too.
   const open = !offline && talk.draftKey === session && (talk.canSend || talk.canQueue);
   const ready = open && !busy && !photos.loading && (!!draft.trim() || !!photos.images.length) && !unsendable(draft) && (!photos.images.length || talk.photos === true);
-  const said = closedBecause(talk) || unsendable(draft) || (photos.loading && "Preparing photo…") || notice || photos.error || talk.queue.problem || (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
+  const said =
+    closedBecause(talk) ||
+    unsendable(draft) ||
+    (photos.loading && "Preparing photo…") ||
+    aloud.trouble ||
+    notice ||
+    photos.error ||
+    talk.queue.problem ||
+    (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
+  const hideStatus = keyboard && photos.images.length > 0 && !said;
+  const readingLatest = !!latestReply && aloud.readingId === latestReply.id;
+  // Matches mobile/phone.js: Read latest reply yields only to the focused box, keyboard, or open waiting list.
+  const hideLatest = boxFocused || keyboard || waitingOpen;
   async function submit(event?: FormEvent) {
     event?.preventDefault();
-    if (ready && (await now.send()) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
+    if (!ready) return;
+    aloud.stop();
+    if ((await now.send()) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
   }
   async function takeBack(item: Waiting, edit: boolean) {
+    if (edit && (draft.trim() || photos.images.length || photos.loading)) {
+      await now.takeBack(item, edit);
+      return;
+    }
+    aloud.stop();
     if ((await now.takeBack(item, edit)) && edit) box.current?.focus({ preventScroll: true });
   }
   return (
@@ -263,15 +380,30 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard
       {above && <NookFigure nook={nook} />}
       {/* The box needs the room the keyboard takes. */}
       <div className={keyboard ? "hidden" : "contents"}>
-      <WaitingList talk={talk} busy={busy || offline} takeBack={takeBack} />
+      <WaitingList talk={talk} busy={busy || offline} takeBack={takeBack} onOpenChange={setWaitingOpen} />
       </div>
       <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
-        {/* Photos and the keyboard leave no room to say only that the singer is idle. */}
-        <div className={keyboard && photos.images.length && !said ? "sr-only" : "flex w-full items-center gap-2"}>
-        {portrait}
-        <p role="status" tabIndex={-1} className={`min-h-6 min-w-0 flex-1 px-1 text-sm text-muted-foreground ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          {said || doing(talk)}
-        </p>
+        {/* Photos and the keyboard leave no room to say only that the singer is idle, though Stop reading always stays. */}
+        <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
+        {!hideStatus && portrait}
+        <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
+          <p role="status" tabIndex={-1} className={hideStatus ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+            {said || doing(talk)}
+          </p>
+          {latestReply && (
+            <ReadAloudButton
+              aloud={aloud}
+              messageId={latestReply.id}
+              text={latestReply.text}
+              waitingPrefix={waitingPrefix}
+              latest
+              crowded={hideLatest}
+              wordsOnly={wordsOnly}
+              onBeforeSpeak={onBeforeSpeak}
+              className="shrink-0"
+            />
+          )}
+        </div>
         </div>
         {!closed && (
           <>
@@ -280,7 +412,23 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard
               {onBox && <NookFigure nook={nook} />}
               {canAttach && <AttachButton disabled={busy || !open} count={photos.images.length} onSelect={now.attach} />}
               <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}
-                onChange={(event) => now.write(event.target.value)}
+                onFocus={() => {
+                  clearTimeout(blurTimer.current);
+                  blurTimer.current = undefined;
+                  aloud.stop();
+                  setBoxFocused(true);
+                }}
+                onBlur={() => {
+                  clearTimeout(blurTimer.current);
+                  blurTimer.current = setTimeout(() => {
+                    blurTimer.current = undefined;
+                    setBoxFocused(false);
+                  }, 300);
+                }}
+                onChange={(event) => {
+                  aloud.stop();
+                  now.write(event.target.value);
+                }}
                 onPaste={(event) => {
                   const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
                   if (!files.length) return;
@@ -300,7 +448,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, keyboard
   );
 }
 
-export function Talk({ address, bar, keyboard }: { address: string; bar: HTMLElement | null; keyboard: boolean }) {
+export function Talk({ address, bar, keyboard, aloud }: { address: string; bar: HTMLElement | null; keyboard: boolean; aloud: ReadAloudState }) {
   const { talk, error, ...now } = useTalk(address);
   // This address is only there when sending is switched on, or while the singer is.
   if (error instanceof Refused && error.status === 404)
@@ -308,6 +456,6 @@ export function Talk({ address, bar, keyboard }: { address: string; bar: HTMLEle
   if (error && (!talk || error instanceof Refused)) return <p role="alert" className="p-3">{trouble(error)}</p>;
   if (!talk) return <p className="p-3">Opening the conversation…</p>;
   return (
-    <OpenTalk address={address} bar={bar} keyboard={keyboard} talk={talk} trouble={error && trouble(error)} {...now} />
+    <OpenTalk address={address} bar={bar} keyboard={keyboard} aloud={aloud} talk={talk} trouble={error && trouble(error)} {...now} />
   );
 }

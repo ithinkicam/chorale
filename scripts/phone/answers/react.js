@@ -87,8 +87,15 @@ const talking = ({ snapshot, waiting, key }, left) => {
     ...base,
     // Validated 32-hex IDs only, and only in talk mode. The read-only look keeps `pictures` count alone.
     turns: base.turns.map((turn, i) => {
-      const ids = Array.isArray(snapshot.turns[i]?.images) ? snapshot.turns[i].images.filter(isImageId) : [];
-      return ids.length ? { ...turn, images: ids } : turn;
+      const source = snapshot.turns[i];
+      const ids = Array.isArray(source?.images) ? source.images.filter(isImageId) : [];
+      return {
+        ...turn,
+        ...(source?.note === true && { note: true }),
+        ...(source?.stop === true && { stop: true }),
+        ...(source?.gap === true && { gap: true }),
+        ...(ids.length && { images: ids }),
+      };
     }),
     key,
     draftKey: snapshot.draftKey ?? null,

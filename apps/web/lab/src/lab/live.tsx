@@ -6,6 +6,7 @@ import { faceUrl } from "./face";
 import { useVisibleHeight, wear } from "./lab";
 import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { TextSizeControls, useTextSizePreference, useWordsOnly } from "./preferences";
+import { AloudSettings, useReadAloud, type ReadAloudState } from "./talk/aloud";
 import { AlertSettings } from "./talk/quiet";
 import { Profile } from "./talk/profile";
 import { Places } from "./talk/roster/places";
@@ -57,12 +58,10 @@ function Lines({ address }: { address: string }) {
   );
 }
 
-function WordsOnly({ address }: { address: string }) {
-  const conversation = useConversationAt(address);
-  const [on, set] = useWordsOnly(conversation);
+function WordsOnly({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex min-h-[44px] shrink-0 items-center gap-3">
-      <input type="checkbox" className="size-6 shrink-0 accent-(--c-action)" checked={on} disabled={!conversation} onChange={(event) => set(event.target.checked)} />
+      <input type="checkbox" className="size-6 shrink-0 accent-(--c-action)" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       Names and words only in this conversation
     </label>
   );
@@ -91,13 +90,18 @@ const SettingsButton = ({ settings, setSettings, quiet }: Pick<Frame, "settings"
   </Button>
 );
 
-const Settings = ({ text, conversation, alerts }: Pick<Frame, "text"> & { conversation?: string; alerts?: boolean }) => (
-  <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3 *:shrink-0">
-    <TextSizeControls value={text.size} onChange={text.setSize} />
-    {conversation && <WordsOnly address={conversation} />}
-    {alerts && <AlertSettings />}
-  </section>
-);
+const Settings = ({ text, conversation, aloud, alerts, open }: Pick<Frame, "text"> & { conversation?: string; aloud?: ReadAloudState; alerts?: boolean; open: boolean }) => {
+  const session = useConversationAt(conversation);
+  const [wordsOnly, setWordsOnly] = useWordsOnly(session);
+  return (
+    <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3 *:shrink-0">
+      <TextSizeControls value={text.size} onChange={text.setSize} />
+      {conversation && <WordsOnly checked={wordsOnly} disabled={!session} onChange={setWordsOnly} />}
+      {aloud && <AloudSettings aloud={aloud} open={open} wordsOnly={Boolean(conversation && wordsOnly)} />}
+      {alerts && <AlertSettings />}
+    </section>
+  );
+};
 
 /** Real conversations to look at, with nothing loaded that can send. */
 export function Reading({ onLeave }: { onLeave: () => void }) {
@@ -113,7 +117,7 @@ export function Reading({ onLeave }: { onLeave: () => void }) {
         {open ? <Button variant="outline" className="h-auto min-h-[44px] px-[10px]" onClick={() => setOpen(null)}>All singers</Button>
           : <Button variant="outline" className="h-auto min-h-[44px]" onClick={onLeave}>Demo</Button>}
       </header>
-      {settings && !(keyboard && open) && <Settings text={text} />}
+      {settings && !(keyboard && open) && <Settings text={text} open={settings} />}
       <main className="flex min-h-0 flex-1 flex-col">
         {open ? <Lines key={open.address} address={open.address} /> : <Singers onOpen={setOpen} />}
       </main>
@@ -156,6 +160,11 @@ export function Talking() {
     else void navigate({ search: { talk: true }, replace: true });
   }
   const talking = !!agent && !profile, small = keyboard && talking;
+  const session = useConversationAt(talking ? agent : undefined);
+  const aloud = useReadAloud({ recipient: talking ? (session ?? agent) : null });
+  useEffect(() => {
+    if (settings) aloud.stop();
+  }, [settings, aloud.stop]);
   return (
     <div {...frame}>
       {/* With the keyboard up, the words and the box need the room. */}
@@ -170,11 +179,11 @@ export function Talking() {
         {talking && <span ref={setBar} className="contents" />}
         <SettingsButton quiet settings={settings} setSettings={setSettings} />
       </header>
-      {settings && !small && <Settings text={text} conversation={talking ? agent : undefined} alerts />}
+      {settings && !small && <Settings text={text} open={settings} conversation={talking ? agent : undefined} aloud={aloud} alerts />}
       <main className="flex min-h-0 flex-1 flex-col">
         {!agent ? <Roster singers={singers} error={error} place={place.current}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
           : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading} /></div>
-          : <Talk key={agent} address={agent} bar={bar} keyboard={keyboard} />}
+          : <Talk key={agent} address={agent} bar={bar} keyboard={keyboard} aloud={aloud} />}
       </main>
       {!agent && <Places />}
     </div>
