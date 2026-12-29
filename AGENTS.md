@@ -1,6 +1,6 @@
 # Chorale
 
-- **No custom shit.** Check TanStack, shared code and maintained libraries first. Explain exceptions.
+- **No custom shit.** Prefer well-maintained libraries and shared code. Official TanStack packages are preapproved. Explain bespoke choices.
 - **Live in the terminal.** Preserve native harness access. Theme through tokens.
 - **Protect attention.** Show what needs a decision. Keep side conversations out of the way.
 - **Respect context.** Share deliberately. Use fictional fixtures.
