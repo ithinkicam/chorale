@@ -235,8 +235,12 @@ export function deliveries(
     }
   }
 
+  /** What leaving this page would lose: a message without its answer yet, and photos, which are never stored. */
+  const unsent = () => ({ sending: [...states.values()].some(({ busy }) => busy), photos: photos.held() });
+
   return {
     state,
+    unsent,
     photos: photosAt,
     seen,
     write,

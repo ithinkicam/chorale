@@ -6,6 +6,13 @@ import { talkFrom, type Mac } from "./delivery";
 const at = (path: string) => new URL("api/talk/" + path, new URL(import.meta.env.BASE_URL, location.origin));
 const singer = (address: string) => at("agents/" + encodeURIComponent(address));
 
+/** One look at something under the sending page's own addresses. */
+export async function readTalk(path: string, signal: AbortSignal, wait = 10000) {
+  const response = await fetch(at(path), { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(wait)]) });
+  if (!response.ok) throw new Refused(response.status);
+  return response.json();
+}
+
 async function post(url: URL, body: unknown, wait: number) {
   const response = await fetch(url, {
     method: "POST",
@@ -18,11 +25,7 @@ async function post(url: URL, body: unknown, wait: number) {
 }
 
 export const mac: Mac = {
-  async read(address, signal) {
-    const response = await fetch(singer(address), { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) });
-    if (!response.ok) throw new Refused(response.status);
-    return talkFrom(await response.json());
-  },
+  read: async (address, signal) => talkFrom(await readTalk("agents/" + encodeURIComponent(address), signal)),
   // Taken once the Mac says so, even if the rest of its answer is lost.
   send: async (address, message) => (await post(singer(address), message, 30000)).json().catch(() => ({})),
   edit: async (id) => (await post(at("queue"), { edit: id }, 15000)).json(),

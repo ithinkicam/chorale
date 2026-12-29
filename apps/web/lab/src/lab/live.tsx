@@ -1,12 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SettingsIcon } from "lucide-react";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { faceUrl } from "./face";
 import { useVisibleHeight, wear } from "./lab";
-import { Refused, trouble, useLiveConversation, useSingers, type Listed } from "./live-adapter";
+import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { TextSizeControls, useTextSizePreference, useWordsOnly } from "./preferences";
-import { useConversationAt, Talk } from "./talk/talk";
+import { Profile } from "./talk/profile";
+import { Places } from "./talk/roster/places";
+import { Roster, type Place } from "./talk/roster/roster";
+import { useConversationAt, useNameAt, Talk } from "./talk/talk";
 import { Thread } from "./talk/thread";
+import { NotSent } from "./talk/unsent";
+import { Usage } from "./talk/usage";
+
+const route = getRouteApi("/");
+const iconButton = "h-auto min-h-[44px] min-w-[44px] px-[10px]";
 
 function Portrait({ face }: { face: string | null }) {
   const src = faceUrl(face);
@@ -58,11 +67,8 @@ function WordsOnly({ address }: { address: string }) {
   );
 }
 
-/** Real conversations. Only `talking` loads anything that can send, from addresses the read-only look never uses. */
-export function Live({ talking, onLeave }: { talking: boolean; onLeave: () => void }) {
-  const [open, setOpen] = useState<Listed | null>(null);
-  // Where an open conversation puts its stand button.
-  const [bar, setBar] = useState<HTMLElement | null>(null);
+/** The page's size, colors and settings, around whichever look is open. */
+function useFrame() {
   const [settings, setSettings] = useState(false);
   // Followed while the settings are closed too, and shared with the phone page.
   const text = useTextSizePreference();
@@ -73,27 +79,102 @@ export function Live({ talking, onLeave }: { talking: boolean; onLeave: () => vo
   useLayoutEffect(() => {
     if (!document.documentElement.style.getPropertyValue("--c-background")) wear("Midnight");
   }, []);
+  const className = `[container-type:size] fixed inset-x-0 top-0 mx-auto flex h-dvh max-w-3xl flex-col overflow-y-auto pt-[env(safe-area-inset-top)] ${keyboard ? "" : "pb-[env(safe-area-inset-bottom)]"}`;
+  return { settings, setSettings, text, keyboard, frame: { ref: root, className } };
+}
+type Frame = ReturnType<typeof useFrame>;
+
+const SettingsButton = ({ settings, setSettings, quiet }: Pick<Frame, "settings" | "setSettings"> & { quiet?: boolean }) => (
+  <Button variant={quiet ? "ghost" : "outline"} className={iconButton} aria-expanded={settings} aria-controls="live-settings" onClick={() => setSettings(!settings)}>
+    <SettingsIcon className={quiet ? "size-[22px]" : ""} /><span className="sr-only">Settings</span>
+  </Button>
+);
+
+const Settings = ({ text, conversation }: Pick<Frame, "text"> & { conversation?: string }) => (
+  <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3">
+    <TextSizeControls value={text.size} onChange={text.setSize} />
+    {conversation && <WordsOnly address={conversation} />}
+  </section>
+);
+
+/** Real conversations to look at, with nothing loaded that can send. */
+export function Reading({ onLeave }: { onLeave: () => void }) {
+  const [open, setOpen] = useState<Listed | null>(null);
+  const { settings, setSettings, text, keyboard, frame } = useFrame();
   return (
-    <div ref={root} className={`[container-type:size] fixed inset-x-0 top-0 mx-auto flex h-dvh max-w-3xl flex-col overflow-y-auto pt-[env(safe-area-inset-top)] ${keyboard ? "" : "pb-[env(safe-area-inset-bottom)]"}`}>
-      {/* With the keyboard up, the words and the box need the room. */}
+    <div {...frame}>
+      {/* With the keyboard up, the words need the room. */}
       <header className={`${keyboard && open ? "hidden" : "flex"} shrink-0 flex-wrap items-center gap-[8px] border-b border-border p-[8px]`}>
-        {/* The name gives way first where there's no room: it's on every message too. */}
-        <h1 className={`mr-auto min-w-0 text-lg font-semibold text-accent ${talking && open ? "flex-1 truncate @max-[18rem]:sr-only" : ""}`}>{!talking ? "Live, read only" : (open?.name ?? "Live")}</h1>
-        {talking && open && <span ref={setBar} className="contents" />}
-        <Button variant="outline" className="h-auto min-h-[44px] min-w-[44px] px-[10px]" aria-expanded={settings} aria-controls="live-settings" onClick={() => setSettings(!settings)}><SettingsIcon /><span className="sr-only">Settings</span></Button>
+        <h1 className="mr-auto min-w-0 text-lg font-semibold text-accent">Live, read only</h1>
+        <SettingsButton settings={settings} setSettings={setSettings} />
         {/* One way back at a time, so the words keep the room on a small screen. */}
-        {open ? <Button variant="outline" className="h-auto min-h-[44px] px-[10px]" onClick={() => setOpen(null)}><span className={talking ? "sr-only" : ""}>All </span>{talking ? "Singers" : "singers"}</Button>
+        {open ? <Button variant="outline" className="h-auto min-h-[44px] px-[10px]" onClick={() => setOpen(null)}>All singers</Button>
           : <Button variant="outline" className="h-auto min-h-[44px]" onClick={onLeave}>Demo</Button>}
       </header>
-      {settings && !(keyboard && open) && (
-        <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3">
-          <TextSizeControls value={text.size} onChange={text.setSize} />
-          {talking && open && <WordsOnly address={open.address} />}
-        </section>
-      )}
+      {settings && !(keyboard && open) && <Settings text={text} />}
       <main className="flex min-h-0 flex-1 flex-col">
-        {open ? (talking ? <Talk key={open.address} address={open.address} bar={bar} keyboard={keyboard} /> : <Lines key={open.address} address={open.address} />) : <Singers onOpen={setOpen} />}
+        {open ? <Lines key={open.address} address={open.address} /> : <Singers onOpen={setOpen} />}
       </main>
+    </div>
+  );
+}
+
+/**
+ * Chorale: everyone who is singing, and one conversation or profile at a time. Which one is in the address, so the
+ * browser's Back closes it. It uses only the addresses that can send, which the read-only look never does.
+ */
+export function Talking() {
+  const { agent, profile } = route.useSearch();
+  const navigate = route.useNavigate(), router = useRouter();
+  // Where an open conversation puts its stand button.
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const { settings, setSettings, text, keyboard, frame } = useFrame();
+  const { singers, unsent, error } = useTalkingSingers({ on: true, watching: !agent });
+  // The list isn't asked for while a conversation is open, so the conversation's own word for who is there comes first.
+  const nameThere = useNameAt(profile ? undefined : agent);
+  const name = nameThere ?? singers?.find(({ address }) => address === agent)?.name ?? "Conversation";
+  useEffect(() => {
+    const was = document.title;
+    document.title = "Chorale";
+    return () => void (document.title = was);
+  }, []);
+  const place = useRef<Place>({ top: 0, from: null });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const view = agent && (profile ? "profile " : "talk ") + agent, was = useRef(view);
+  // What was pressed has gone, so the keyboard starts from the top of what took its place. Coming back, the list has
+  // already given focus to the row that was left, if it is still there. A conversation takes focus itself once it's read.
+  useEffect(() => {
+    if (was.current === view) return;
+    was.current = view;
+    if (view?.startsWith("talk ")) return;
+    if (!document.activeElement || document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [view]);
+  function back() {
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ search: { talk: true }, replace: true });
+  }
+  const talking = !!agent && !profile, small = keyboard && talking;
+  return (
+    <div {...frame}>
+      {/* With the keyboard up, the words and the box need the room. */}
+      <header className={`${small ? "hidden" : "flex"} shrink-0 items-center gap-[8px] border-b border-border px-[8px] py-[4px]`}>
+        {agent && <Button variant="ghost" className={iconButton} onClick={back}><ChevronLeftIcon className="size-[22px]" /><span className="sr-only">All singers</span></Button>}
+        {/* The profile has the singer's name for its own heading. Anywhere else the name gives way first where there's no room. */}
+        {profile ? <span className="flex-1" /> : (
+          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${agent ? "@max-[14rem]:sr-only" : "pl-[4px]"}`}>
+            {agent ? name : "Chorale"}
+          </h1>
+        )}
+        {talking && <span ref={setBar} className="contents" />}
+        <SettingsButton quiet settings={settings} setSettings={setSettings} />
+      </header>
+      {settings && !small && <Settings text={text} conversation={talking ? agent : undefined} />}
+      <main className="flex min-h-0 flex-1 flex-col">
+        {!agent ? <Roster singers={singers} error={error} place={place.current}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
+          : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading} /></div>
+          : <Talk key={agent} address={agent} bar={bar} keyboard={keyboard} />}
+      </main>
+      {!agent && <Places />}
     </div>
   );
 }

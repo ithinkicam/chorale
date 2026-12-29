@@ -8,7 +8,7 @@ import { countWords } from "../../../../../../mobile/queue.js";
 import { createPortal } from "react-dom";
 import { StandButton, StandLedge, standLink, StandProvider } from "../../stand";
 import { faceUrl } from "../face";
-import { Refused, trouble } from "../live-adapter";
+import { Refused, trouble, useSteady } from "../live-adapter";
 import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
 import { useWordsOnly } from "../preferences";
 import { deliveries, unattended, unsendable, type Talk as Conversation, type Waiting } from "./delivery";
@@ -16,6 +16,7 @@ import { draftsIn } from "./drafts";
 import { mac, readTalkImage } from "./mac";
 import { MessageBody } from "./markdown";
 import { AttachButton, PhotoTray, TranscriptPhotos } from "./photos";
+import { FileReaderDialog } from "./file-reader";
 import { Thread } from "./thread";
 
 const drafts = draftsIn(
@@ -28,16 +29,21 @@ const drafts = draftsIn(
   })(),
 );
 const mail = deliveries(mac, drafts);
+export const { unsent } = mail;
 
 /** The session shown at this address, once the Mac has named it. */
 export function useConversationAt(address: string) {
   return useSyncExternalStore(mail.subscribe, () => mail.state(address).session);
 }
 
+/** The name the open conversation itself gives, read from what is already here. It never asks the Mac. */
+export const useNameAt = (address: string | undefined) =>
+  useQuery({ ...unattended, queryKey: ["talk", address], enabled: false, gcTime: 0, select: (talk: Conversation) => talk.name }).data;
+
 function useTalk(address: string) {
   const client = useQueryClient();
   const queryKey = ["talk", address];
-  const { data, error } = useQuery({
+  const { data, error } = useSteady(useQuery({
     ...unattended, queryKey, gcTime: 0, staleTime: 0, refetchInterval: 4000,
     queryFn: async ({ signal }) => {
       const talk = await mac.read(address, signal);
@@ -45,7 +51,7 @@ function useTalk(address: string) {
       mail.seen(address, talk);
       return talk;
     },
-  });
+  }));
   const { session, busy, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
   const photos = useSyncExternalStore(mail.subscribe, () => mail.photos(address));
   const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
@@ -159,8 +165,16 @@ const drawMessage = ({ by, text, note }: { by: string; text: string; note?: true
 function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
   const viewport = useRef<HTMLDivElement>(null), form = useRef<HTMLFormElement>(null), under = useRef<HTMLDivElement>(null);
   const portrait = useRef<HTMLImageElement>(null);
+  const [file, setFile] = useState<{path: string; session: string} | null>(null);
   const [wordsOnly] = useWordsOnly(now.session);
   const closed = talk.terminalOnly || talk.readOnly || !talk.transcript || !now.session;
+  // The same function from one look to the next, or every link and code block in the messages would be made again.
+  const openFile = useCallback((path: string) => now.session && setFile({ path, session: now.session }), [now.session]);
+  // A file closed by a change of singer stays closed, even if the first one comes back.
+  const fileOpen = !!file && file.session === now.session && !closed;
+  useEffect(() => {
+    if (!fileOpen) setFile(null);
+  }, [fileOpen]);
   // On the box when the line above it is empty of news, and above everything when there is more to read.
   const crowded =
     !!talk.queue.waiting.length ||
@@ -189,7 +203,11 @@ function OpenTalk({ talk, trouble: offline, address, bar, ...now }: Open) {
     // Only the session the Mac last named, so nothing is kept while it's unsure who is here.
     <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport} draw={drawMessage}>
     {bar && createPortal(<StandButton className="h-auto min-h-[44px] min-w-[44px] px-[10px]" />, bar)}
+    {fileOpen && (
+      <FileReaderDialog agent={address} path={file.path} onClose={() => setFile(null)} />
+    )}
     <Thread
+      onOpenFile={closed ? undefined : openFile}
       keep
       talk={talk}
       trouble={offline}

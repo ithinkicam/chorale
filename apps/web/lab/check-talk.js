@@ -32,7 +32,8 @@ const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
 const world = JSON.parse(readFileSync(${JSON.stringify(worldFile)}, "utf8"));
 const [verb, ...rest] = process.argv.slice(2);
 const seat = { address: "t9", state: "live", created_ms: 1000, turn: world.turn, status_ms: world.since };
-if (verb === "ls") console.log(JSON.stringify({ terminals: [{ ...seat, status: world.status, agent: "claude-code", name: "Invented Wren" }] }));
+if (world.gone) verb === "ls" ? console.log('{"terminals":[]}') : process.exit(3);
+else if (verb === "ls") console.log(JSON.stringify({ terminals: [{ ...seat, status: world.status, agent: "claude-code", name: "Invented Wren" }] }));
 else if (verb === "get") console.log(JSON.stringify({ ...seat, cwd: "/made-up", foreground: { pid: ${process.pid}, cwd: "/made-up", argv: ["claude"] }, status: { app: "claude-code", state: world.status } }));
 else if (verb === "send") setTimeout(() => {
   if (world.fail) process.exit(1);
@@ -43,9 +44,11 @@ else if (verb === "send") setTimeout(() => {
 else process.exit(1);
 `;
 
+// Plans already read, so the server never starts a real program to ask.
+const usage = join(temp, "usage");
 async function serve(send) {
   const home = { HOME: temp, PATH: "/usr/bin:/bin", CHORALE_PIN: join(temp, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1",
-    CHORALE_REACT_ENABLED: "1", CHORALE_REACT_SEND: send, CHORALE_REACT_ROOT: fileURLToPath(new URL("dist/client", import.meta.url)),
+    CHORALE_REACT_ENABLED: "1", CHORALE_REACT_SEND: send, CHORALE_USAGE: usage, CHORALE_REACT_ROOT: fileURLToPath(new URL("dist/client", import.meta.url)),
     ...Object.fromEntries(["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((name) => [`CHORALE_${name}`, join(temp, name + send)])) };
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../../scripts/phone-server.js", import.meta.url))], { env: home, stdio: ["ignore", "ignore", "inherit", "ipc"] });
   servers.push(child);
@@ -57,6 +60,9 @@ before(async () => {
   mkdirSync(join(temp, ".config", "herdr-app"), { recursive: true });
   writeFileSync(join(temp, ".config", "herdr-app", "shared.json"), JSON.stringify({ "chorale-dev.singers": { version: 1, seats: {
     t9: { name: "Invented Wren", app: "claude-code", face: { skin: 2, hair: 1, style: 0, glasses: false, beard: false, moustache: false } } } } }));
+  mkdirSync(usage);
+  for (const plan of ["codex", "antigravity"])
+    writeFileSync(join(usage, plan + ".json"), JSON.stringify({ limits: [{ name: "Week", used: 10, resetsAt: null, minutes: 10080, at: Date.now() }] }));
   for (const folder of [join(temp, ".local", "bin"), join(temp, ".claude", "sessions"), projects]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(temp, ".local", "bin", "herdr-core"), core, { mode: 0o755 });
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
@@ -101,6 +107,8 @@ async function picture(page, name) {
   await page.evaluate(() => (window.violations = []));
 }
 
+/** The way into a conversation: a button in the read-only look, and the row beside the portrait where it can be answered. */
+const singerIn = (page) => page.getByRole("button", { name: /^Invented Wren/ }).or(page.getByRole("link", { name: /^Invented Wren(?!’)/ }));
 async function open({ path = "?talk=true", width = 390, big = false } = {}) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 740 }, hasTouch: true });
   const page = await context.newPage(), errors = [];
@@ -112,9 +120,10 @@ async function open({ path = "?talk=true", width = 390, big = false } = {}) {
   });
   if (big) await page.addInitScript(() => localStorage.setItem("choraleSize", "30"));
   await page.goto(`${origin}/chorale/react/${path}`);
+  const shown = () => page.getByText("The invented lantern song.").waitFor();
   const enter = async () => {
-    await page.getByRole("button", { name: /Invented Wren/ }).tap();
-    await page.getByText("The invented lantern song.").waitFor();
+    await singerIn(page).tap();
+    await shown();
   };
   await enter();
   const box = page.getByRole("textbox", { name: "Message Invented Wren" });
@@ -124,7 +133,7 @@ async function open({ path = "?talk=true", width = 390, big = false } = {}) {
     assert.deepEqual([errors, await page.evaluate(() => window.violations)], [[], []]);
     await context.close();
   };
-  return { page, box, enter, says, saved, close, send: page.getByRole("button", { name: "Send to Invented Wren" }), queue: page.getByRole("button", { name: "Queue for Invented Wren’s next turn" }) };
+  return { page, box, enter, shown, says, saved, close, send: page.getByRole("button", { name: "Send to Invented Wren" }), queue: page.getByRole("button", { name: "Queue for Invented Wren’s next turn" }) };
 }
 
 test("a message goes once to the singer on the page, appears there, and leaves no draft", async () => {
@@ -141,10 +150,10 @@ test("a message goes once to the singer on the page, appears there, and leaves n
 });
 
 test("a draft is still there after a reload, and never moves to a new session", async () => {
-  const { page, box, enter, says, saved, close } = await open();
+  const { page, box, shown, says, saved, close } = await open();
   await box.fill("Half a thought");
   await page.reload();
-  await enter();
+  await shown();
   assert.equal(await box.inputValue(), "Half a thought");
   conversation(other);
   set({ path: words(other) });
@@ -292,7 +301,7 @@ test("the keyboard keeps its place", async () => {
   const { page, box, queue, says, close } = await open();
   const at = (what) => page.waitForFunction((what) => document.activeElement?.matches(what), what);
   await page.getByRole("button", { name: /^All singers$/i }).press("Enter");
-  await page.getByRole("button", { name: /Invented Wren/ }).press("Enter");
+  await singerIn(page).press("Enter");
   await at("[aria-label='Conversation with Invented Wren']");
   for (const text of ["First thought", "Second thought"]) {
     await box.fill(text);
@@ -407,11 +416,12 @@ test("with sending switched off on the Mac, Live says so and reading still works
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(`${origin}/chorale/react/?talk=true`);
-  await page.getByRole("button", { name: /Invented Wren/ }).click();
+  await page.getByText("Answering from here is switched off on the Mac.").waitFor();
+  await page.goto(`${origin}/chorale/react/?talk=true&agent=t9`);
   await page.getByText("sending from here is switched off").waitFor();
   assert.equal(await page.locator("textarea").count(), 0);
   await page.goto(`${origin}/chorale/react/?live=true`);
-  await page.getByRole("button", { name: /Invented Wren/ }).click();
+  await singerIn(page).click();
   await page.getByText("The invented lantern song.").waitFor();
   await context.close();
 });
@@ -458,7 +468,7 @@ for (const [width, big] of [[390, false], [320, false], [320, true]])
     await says("Send not confirmed.");
     assert.equal(await looks(), 1, "a send that failed is not news");
     await page.getByRole("button", { name: /^All singers$/i }).tap();
-    await page.getByRole("button", { name: /Invented Wren/ }).tap();
+    await singerIn(page).tap();
     await singer.waitFor();
     await page.waitForTimeout(300);
     assert.equal(await looks(), 1, "nor is one from before");
@@ -486,7 +496,7 @@ test("reading further up stays put when the singer sits down or leaves", async (
 
 for (const [width, big] of [[390, false], [320, true]])
   test(`a message can be bookmarked and found again beside a draft at ${width}${big ? " with 30 pixel text" : ""}`, async () => {
-    const { page, box, enter, says, close } = await open({ width, big });
+    const { page, box, shown, says, close } = await open({ width, big });
     await box.fill("Half a thought");
     await page.getByRole("button", { name: "Invented Wren. Bookmark this message" }).tap();
     const sheet = page.getByRole("dialog", { name: "Bookmark" });
@@ -494,7 +504,7 @@ for (const [width, big] of [[390, false], [320, true]])
     await sheet.getByRole("button", { name: "Just Invented Wren and me" }).tap();
     await says("Bookmarked.");
     await page.reload();
-    await enter();
+    await shown();
     assert.equal(await box.inputValue(), "Half a thought");
     const stand = page.getByRole("button", { name: "Invented Wren’s stand, 1 bookmark" });
     await stand.waitFor();
@@ -541,7 +551,7 @@ test("at the largest text on a short screen, Settings don't overlap, and its but
 });
 
 test("text size and words only are kept, and are the phone page's own settings", async () => {
-  const { page, enter, close } = await open();
+  const { page, shown, close } = await open();
   const size = () => page.getByText("The invented lantern song.").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   await page.waitForFunction(() => document.documentElement.style.fontSize === "20px");
   await page.getByRole("button", { name: "Settings" }).tap();
@@ -553,7 +563,7 @@ test("text size and words only are kept, and are the phone page's own settings",
   assert.equal(await page.locator("[data-slot=portrait]").count(), 0);
   await page.getByRole("button", { name: "Settings" }).tap();
   await page.reload();
-  await enter();
+  await shown();
   await page.waitForFunction(() => document.documentElement.style.fontSize === "26px");
   assert.deepEqual([await size(), await page.locator("[data-slot=nook], [data-slot=portrait]").count()], [26, 0]);
   const phone = await page.context().newPage();
@@ -595,3 +605,61 @@ for (const [width, big] of [[390, false], [320, true]])
     await says("Removed.");
     await close();
   });
+
+test("the real list leads to a profile and says what is left of each plan", async () => {
+  const { page, close } = await open();
+  await page.getByRole("button", { name: "All singers" }).tap();
+  await page.locator("summary").filter({ hasText: "Usage" }).tap();
+  await page.getByRole("heading", { name: "Codex" }).waitFor();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(violations.map(({ id }) => id), []);
+  await picture(page, "dist/list-real-390.png");
+  await page.getByRole("link", { name: "Invented Wren’s profile" }).tap();
+  await page.getByRole("heading", { level: 1, name: "Invented Wren" }).waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /\bt9\b/);
+  await picture(page, "dist/profile-real-390.png");
+  await page.goBack();
+  await singerIn(page).waitFor();
+  await close();
+});
+
+test("a message left for a singer who has gone can be found under the list and removed, and never goes", async () => {
+  set({ status: "working" });
+  const { page, box, close } = await open();
+  await box.fill("Bring the invented lantern.");
+  await page.getByRole("button", { name: /^Queue/ }).tap();
+  await page.getByText("1 message waiting").waitFor();
+  set({ gone: true });
+  await page.getByRole("button", { name: "All singers" }).tap();
+  const entry = page.locator("details").filter({ hasText: "1 message not sent" });
+  await entry.locator("summary").tap();
+  await entry.getByRole("heading", { name: "Not sent to Invented Wren" }).waitFor();
+  await entry.getByText("Terminal closed").waitFor();
+  await page.waitForTimeout(750);
+  await entry.getByRole("button", { name: "Remove: Bring the invented lantern." }).tap();
+  await entry.waitFor({ state: "detached" });
+  assert.deepEqual(sent(), []);
+  await close();
+});
+
+test("project files open on demand without taking the draft", async () => {
+  writeFileSync(words(session), line("assistant", "The invented lantern song.") + line("assistant", "See docs/score.md"));
+  const { page, box, close } = await open({ width: 320, big: true });
+  const file = page.locator(".open-file").first();
+  await box.fill("Keep my place");
+  const reply = page.waitForResponse(r => r.url().includes("/api/reader?agent="));
+  await file.click();
+  assert.equal((await reply).status(), 404);
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("alert").waitFor();
+  await sheet.getByText("Close").click();
+  await page.route("**/api/reader?*", route => route.fulfill({ json: route.request().url().includes("agent=")
+    ? { id: "score", key: "abcde12345678900" }
+    : { name: "Score", text: "A **quiet** entrance." } }));
+  await file.click();
+  await sheet.getByText("quiet", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({state:"hidden"});
+  assert.equal(await box.inputValue(), "Keep my place");
+  await close();
+});

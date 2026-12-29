@@ -23,6 +23,7 @@ import { bookmarksApi } from "./phone/answers/bookmarks.js";
 import { marginsApi } from "./phone/answers/margins.js";
 import { readerApi } from "./phone/answers/reader.js";
 import { usageApi } from "./phone/answers/usage.js";
+import { usageReader } from "../shared/choir/room/usage/reader.js";
 import { showings } from "./phone/alerts/showing.js";
 const exec = promisify(execFile);
 async function run(file, args, { timeout = 6000 } = {}) {
@@ -185,10 +186,12 @@ const lyra = lyraApi({
 const shelf = ownApi({ granted: checkGrant });
 const margins = marginsApi({ ...identity, granted: checkGrant, store: marginStore() });
 const reader = readerApi({ ...identity, granted: checkGrant, folderOf: api?.folderOf });
-const plans = usageApi({ ...identity, granted: checkGrant });
+// One reader for both pages, so each program is still asked at most every five minutes.
+const readUsage = usageReader();
+const plans = usageApi({ ...identity, granted: checkGrant, read: readUsage });
 const diagram = diagramApi(identity);
 // Always behind the grant, whether or not the rest of the server is yet.
-const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, bookmarks: api.bookmarks } });
+const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks }, usage: readUsage });
 const dir = new URL("../artifacts/phone/", import.meta.url);
 const files = {
   "": ["index.html", "text/html; charset=utf-8"],

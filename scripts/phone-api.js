@@ -407,6 +407,7 @@ export function liveApis({
     // For the React page, which has a route of its own and the same guards.
     talk: {
       look: handle.look,
+      waiting: (agents) => queue?.list(agents),
       send: (req, res, singer) => handle(req, res, singer, true, undefined, true),
       sendBack: sendBackApi({ host, queue }),
       image: (req, res, singer, id, small) => sendImage(req, res, singer, [null, id, small ? "/small" : undefined]),

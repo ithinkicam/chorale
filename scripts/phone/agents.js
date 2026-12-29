@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { agentSource, identify } from "../phone-source.js";
-import { singer, faced } from "./seats.js";
+import { chosen, faced, singer } from "./seats.js";
 import { stopped } from "../../shared/choir/stops.js";
 import { answerable } from "./requests.js";
 
@@ -82,7 +82,7 @@ export function agentDirectory({
   const june = async () =>
     typeof pinned === "function" ? await pinned() : pinned;
 
-  async function listing(here) {
+  async function listing(here, words = false) {
     const result = await run(core, ["ls", "--json"]);
     if (result.code !== 0) throw Error("Cannot list agents");
     const terminals = JSON.parse(result.stdout).terminals;
@@ -115,6 +115,7 @@ export function agentDirectory({
           where: typeof t.where === "string" ? t.where.slice(0, 60) : "",
           pinned: isJune,
           remote: t.address.includes("/"),
+          ...(words && { chosen: chosen(saved, { address: t.address, app: t.agent, status: t.status }) }),
         };
       });
   }
@@ -159,21 +160,26 @@ export function agentDirectory({
     return Promise.race([work, late]).finally(() => clearTimeout(timer));
   };
 
-  async function list() {
-    const agents = await listing(await june());
+  async function withStop({ turn, ...agent }) {
+    if (agent.remote || !["error", "done", "idle"].includes(agent.status))
+      return agent;
+    const stop = await soon(lastStop({ ...agent, turn }));
+    return stop && stopped([stop], now()) ? { ...agent, stopped: true } : agent;
+  }
+
+  /** Everyone running. Their own words come only when asked for, and the phone's list never asks. */
+  async function list({ words = false } = {}) {
+    const agents = await listing(await june(), words);
     const present = new Set(agents.map((agent) => agent.address));
     for (const address of stops.keys())
       if (!present.has(address)) stops.delete(address);
-    return Promise.all(
-      agents.map(async ({ turn, ...agent }) => {
-        if (agent.remote || !["error", "done", "idle"].includes(agent.status))
-          return agent;
-        const stop = await soon(lastStop({ ...agent, turn }));
-        return stop && stopped([stop], now())
-          ? { ...agent, stopped: true }
-          : agent;
-      }),
-    );
+    return Promise.all(agents.map(withStop));
+  }
+
+  /** One agent as the list has it, with the words they chose, or null when nobody is there. */
+  async function about(address) {
+    const agent = (await listing(await june(), true)).find((a) => a.address === address);
+    return agent ? withStop(agent) : null;
   }
 
   async function open(address) {
@@ -213,5 +219,5 @@ export function agentDirectory({
     return answering(faced(source, seats));
   }
 
-  return { list, open };
+  return { list, about, open };
 }

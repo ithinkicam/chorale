@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { queryClient } from "./query-client";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  // "always": the fixtures are local, so being offline must not pause them.
-  const client = new QueryClient({ defaultOptions: { queries: { networkMode: "always" }, mutations: { networkMode: "always" } } });
+  const client = queryClient();
   return createRouter({
     routeTree,
     basepath: import.meta.env.BASE_URL,

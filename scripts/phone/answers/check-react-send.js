@@ -32,7 +32,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   await writeFile(join(release, "assets", "index-AbCd1234.js"), "export {}");
   const world = { status: "idle", draftKey: "aaaa1111aaaa1111", allowed: true, turn: 3, sent: [], typed: [], warned: [], images: new Map(), otherImages: new Map() };
   const otherSource = {
-    identity: () => ({ address: "mini/t10", name: "Invented Lark", app: "claude-code", created: 1, pid: 3, path: "/other.jsonl", draftKey: "cccc3333cccc3333", allowed: true }),
+    identity: () => ({ address: "mini/t10", name: world.otherName ?? "Invented Lark", app: "claude-code", created: 1, pid: 3, path: "/other.jsonl", draftKey: "cccc3333cccc3333", allowed: true }),
     read: async () => ({ name: "Invented Lark", address: "mini/t10", status: "idle", draftKey: "cccc3333cccc3333", transcript: true, canSend: true, turns: [] }),
     image: async (id, size) => world.otherImages.get(id)?.(size) ?? null,
     send: async () => ({ turn: 1, landed: "started" }),
@@ -56,7 +56,11 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
       return { turn: ++world.turn, landed: "started" };
     },
   };
-  const directory = { list: async () => [], open: async (address) => (address === "mini/t9" ? source : address === "mini/t10" ? otherSource : null) };
+  const directory = {
+    list: async ({ words = false } = {}) => (world.agents ?? []).map(({ chosen, ...agent }) => ({ ...agent, ...(words && { chosen }) })),
+    about: async (address) => world.agents?.find((agent) => agent.address === address) ?? null,
+    open: async (address) => (address === "mini/t9" ? source : address === "mini/t10" ? otherSource : null),
+  };
   const queue = phoneQueue({ folder: join(temp, "queue"), hc: async () => assert.fail("nothing is delivered here"), resolve: async () => source, photos: async (text) => text });
   const phone = liveApis({ host, login: "owner", granted: () => true, source, directory, queue });
   const kept = [];
@@ -68,7 +72,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   const bookmarks = bookmarksApi({ host, login: "owner", granted: () => true, store, open: async () => source, isPrivate: async () => !!world.private });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks }, warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -288,4 +292,95 @@ test("guarded transcript images stay in talk mode, enforce grant and recipient i
   off.world.images.set(wrenId, () => jpeg);
   assert.equal((await off.ask(`${talk}/images/${wrenId}`)).status, 404);
   assert.equal((await off.ask(`${talk}/images/${wrenId}`, { method: "POST" })).status, 405);
+});
+
+const invented = [
+  { address: "mini/t9", name: "Invented Wren", face: null, app: "codex", status: "done", stopped: true, where: "secret folder", pinned: false, remote: false,
+    chosen: { terms: { gender: "Neutral", pronouns: "ze/zir" }, story: { about: "Hums the alto line." } } },
+  { address: "far/t2", name: "Invented Far", face: null, app: "codex", status: "idle", where: "secret folder", pinned: false, remote: true, chosen: null },
+];
+const about = "/chorale/react/api/talk/agents/mini%2Ft9/profile";
+const everyone = "/chorale/react/api/talk/agents";
+const left = "/chorale/react/api/talk/usage";
+
+test("the list for sending has pronouns and what waits, in one answer, and the read-only list never does", async (t) => {
+  const { world, ask, post, message } = await stage(t);
+  world.agents = invented;
+  world.status = "working";
+  assert.equal((await post(await message({ queue: true }))).status, 200);
+  assert.deepEqual((await ask(everyone)).json(), {
+    agents: [
+      { address: "mini/t9", name: "Invented Wren", face: null, status: "done", pronouns: "ze/zir", stopped: true, queued: { waiting: 1, aside: 0 } },
+      { address: "far/t2", name: "Invented Far", face: null, status: "idle", pronouns: null, remote: true },
+    ],
+  });
+  assert.deepEqual((await ask("/chorale/react/api/agents")).json().agents.map(Object.keys), Array(2).fill(["address", "name", "face", "status"]));
+});
+
+test("a profile has the singer's own words and no session, folder or command", async (t) => {
+  const { world, ask } = await stage(t);
+  world.agents = invented;
+  assert.deepEqual((await ask(about)).json(), {
+    address: "mini/t9", name: "Invented Wren", face: null, status: "done", app: "codex", stopped: true,
+    gender: "Neutral", pronouns: "ze/zir", story: { about: "Hums the alto line.", keepsake: null, memories: [] },
+  });
+  assert.deepEqual((await ask(about.replace("mini%2Ft9", "far%2Ft2"))).json(), {
+    address: "far/t2", name: "Invented Far", face: null, status: "idle", app: "codex", remote: true, gender: null, pronouns: null, story: null,
+  });
+  assert.equal((await ask(about.replace("t9", "t8"))).status, 404);
+  assert.equal((await ask(about.replace("mini%2Ft9", "%zz"))).status, 503);
+});
+
+test("usage passes on each plan's limits and nothing else a program reported", async (t) => {
+  const { world, ask } = await stage(t);
+  const limit = { name: "5 hours", used: 40, resetsAt: 9, minutes: 300, at: 5 };
+  world.usage = () => [{ app: "codex", name: "Codex", email: "secret", limits: [{ ...limit, account: "secret" }] }];
+  assert.deepEqual((await ask(left)).json(), { plans: [{ name: "Codex", limits: [limit] }] });
+  world.usage = () => { throw Error("asleep"); };
+  assert.equal((await ask(left)).status, 503);
+});
+
+test("the list, profiles and usage need the switch and the grant, and only read", async (t) => {
+  const on = await stage(t), off = await stage(t, { CHORALE_REACT_SEND: "0" });
+  on.world.agents = off.world.agents = invented;
+  on.world.usage = off.world.usage = () => [];
+  for (const path of [everyone, about, left]) {
+    assert.equal((await on.ask(path)).status, 200, path);
+    assert.equal((await off.ask(path)).status, 404, path);
+    assert.equal((await on.post({}, path)).status, 405, path);
+    for (const wrong of [{ "tailscale-user-login": "someone" }, { "tailscale-app-capabilities": undefined }, { host: "other.example" }])
+      assert.equal((await on.ask(path, { headers: { ...own, ...wrong } })).status, 403, path);
+  }
+});
+
+test("messages for singers who have gone come with the list for sending, apart by recipient, and go only one at a time", async (t) => {
+  const { world, ask, post, message } = await stage(t);
+  const lark = talk.replace("t9", "t10");
+  Object.assign(world, { status: "working", otherName: "Invented Wren", agents: invented });
+  assert.equal((await post(await message({ queue: true }))).status, 200);
+  const other = (await ask(lark)).json();
+  assert.equal((await post({ key: other.key, draftKey: other.draftKey, id: randomUUID(), text: "The lantern one.", queue: true }, lark)).status, 200);
+  // One of the two is still here, and the other left with the same name and the same words.
+  const here = (await ask(everyone)).json();
+  assert.deepEqual(here.agents[0].queued, { waiting: 1, aside: 0 });
+  assert.equal(here.unsent.length, 1);
+  world.agents = [];
+  const { agents, unsent } = (await ask(everyone)).json();
+  assert.deepEqual(agents, []);
+  assert.deepEqual(unsent.map(({ name, items }) => [name, items.map(({ id, ...item }) => item)]), Array(2).fill(["Invented Wren", [{ text: "The lantern one.", photos: 0 }]]));
+  const [one, two] = unsent.map(({ items }) => items[0].id);
+  assert.notEqual(one, two);
+  for (const path of ["/chorale/react/api/agents", "/chorale/react/api/agents/mini%2Ft9"])
+    assert.doesNotMatch((await ask(path)).text, /lantern one|unsent/, "the read-only look never has them");
+  assert.equal((await ask(everyone, { headers: { ...own, "tailscale-app-capabilities": undefined } })).text, "");
+  assert.equal((await post({ remove: one }, list, { ...write, "x-chorale": undefined })).status, 403);
+  assert.equal((await post({ remove: one }, list, { ...write, "tailscale-user-login": "someone" })).status, 403);
+  assert.equal((await post({ remove: one }, list)).status, 200);
+  assert.deepEqual((await ask(everyone)).json().unsent.map(({ items }) => items.map(({ id }) => id)), [[two]]);
+  // Said twice, it takes nothing else.
+  await post({ remove: one }, list);
+  assert.equal((await ask(everyone)).json().unsent.length, 1);
+  assert.equal((await post({ remove: two }, list)).status, 200);
+  assert.equal("unsent" in (await ask(everyone)).json(), false);
+  assert.deepEqual(world.sent, []);
 });

@@ -93,6 +93,8 @@ export function photoDrafts(convert = encodePhoto) {
       commit(entry);
     },
 
+    held: () => [...entries.values()].reduce((sum, { images, pending }) => sum + images.length + pending, 0),
+
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

@@ -61,6 +61,13 @@ function profileOf(saved, { address, app }, live, named) {
   };
 }
 
+/** The words a singer chose for themself, or null for an agent whose name isn't a singer's. */
+export function chosen(saved, agent) {
+  if (!singer(saved, agent)) return null;
+  const held = seatOf(saved, agent.address);
+  return { terms: termsOf(held), story: storyOf(held) };
+}
+
 export const faced = (source, singers) => ({
   ...source,
   async read() {

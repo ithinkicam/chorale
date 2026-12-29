@@ -103,6 +103,63 @@ const talking = ({ snapshot, waiting, key }, left) => {
   };
 };
 
+const plain = (value) => (typeof value === "string" && value.trim() ? value : null);
+const flags = ({ stopped, remote }) => ({ ...(stopped === true && { stopped: true }), ...(remote === true && { remote: true }) });
+
+// Two who have gone can share a name, so each keeps a list of their own and a message is known only by its ID.
+const leftOver = ({ name, items }) => ({
+  name,
+  items: items.map(({ id, text, photos, sending, why }) => ({ id, text, photos, ...(sending && { sending }), ...(why && { why }) })),
+});
+
+/**
+ * Everyone, for the page that can send: one answer, with pronouns, how much waits for each, and any messages
+ * whose singer has gone.
+ */
+async function roster(singers, waiting) {
+  const agents = await singers.list({ words: true });
+  // The list still opens when the queue can't be read. A conversation says what is wrong with it.
+  let counts = {}, unsent = [];
+  try {
+    ({ counts, unsent } = waiting?.(agents) ?? { counts, unsent });
+  } catch {}
+  return {
+    ...(unsent.length && { unsent: unsent.map(leftOver) }),
+    agents: agents.map((agent) => {
+      const held = counts[agent.address];
+      return {
+        ...listed(agent),
+        pronouns: plain(agent.chosen?.terms?.pronouns),
+        ...flags(agent),
+        ...(held && { queued: { waiting: held.waiting, aside: held.aside } }),
+      };
+    }),
+  };
+}
+
+/** Someone's profile. The session, folder and resume command stay on the phone's own page. */
+async function profile(singers, address) {
+  const agent = await singers.about(address);
+  if (!agent) return null;
+  const { terms, story } = agent.chosen ?? {};
+  return {
+    ...listed(agent),
+    app: agent.app,
+    ...flags(agent),
+    gender: plain(terms?.gender),
+    pronouns: plain(terms?.pronouns),
+    story: story ? { about: story.about ?? null, keepsake: story.keepsake ?? null, memories: story.memories ?? [] } : null,
+  };
+}
+
+/** What is left of each plan, and no other part of what a program reported. */
+const plans = async (usage) => ({
+  plans: (await usage()).map(({ name, limits }) => ({
+    name,
+    limits: limits.map(({ name, used, resetsAt, minutes, at }) => ({ name, used, resetsAt, minutes, at })),
+  })),
+});
+
 async function conversation(talk, singer) {
   const found = await talk.look(singer);
   return talking(found, await found.source.left?.().catch(() => null));
@@ -117,7 +174,7 @@ async function look(singers, address) {
 }
 
 /** True when the request was for this route and has been answered. */
-export function reactRoute({ env, host, granted, singers, talk, warn = console.error }) {
+export function reactRoute({ env, host, granted, singers, talk, usage, warn = console.error }) {
   const root = reactRoot(env, warn);
   const { CHORALE_REACT_SEND: send } = env;
   const sending = !!root && !!talk && send === "1";
@@ -151,6 +208,18 @@ export function reactRoute({ env, host, granted, singers, talk, warn = console.e
       })().catch(() => answer(503));
       return true;
     }
+    // More to read beside a conversation that can be answered. The read-only look has none of it.
+    const about = sending && /^api\/talk\/(?:(agents)(?:\/([^/]+)\/profile)?|usage)$/.exec(path);
+    if (about) {
+      const [, agents, address] = about;
+      if (req.method !== "GET") return answer(405, { Allow: "GET" });
+      (async () => {
+        if (!agents && !usage) return answer(404);
+        const found = !agents ? await plans(usage) : address === undefined ? await roster(singers, talk.waiting) : await profile(singers, decodeURIComponent(address));
+        return found ? answer(200, { "Content-Type": "application/json" }, JSON.stringify(found)) : answer(404);
+      })().catch(() => answer(503));
+      return true;
+    }
     // Sending, at addresses of its own and behind its own switch. The phone's own rules decide what goes.
     const line = sending && /^api\/talk\/(?:agents\/([^/]+)|(queue))$/.exec(path);
     if (line) {
@@ -164,6 +233,12 @@ export function reactRoute({ env, host, granted, singers, talk, warn = console.e
           if (req.method === "POST") return talk.send(req, res, singer);
           return answer(200, { "Content-Type": "application/json" }, JSON.stringify(await conversation(talk, singer)));
         })().catch(() => answer(503));
+      return true;
+    }
+    if (sending && talk.reader && path === "api/reader") {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      res.setHeader("Cache-Control", "no-store");
+      talk.reader(req, res);
       return true;
     }
     // Bookmarks change something, so they come with sending. The phone's route answers under its own address.

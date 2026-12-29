@@ -19,6 +19,7 @@ type Props<Turn extends Read["turns"][number]> = {
   clear?: CSSProperties;
   /** Lets messages be bookmarked. Needs a `StandProvider` around it. */
   keep?: boolean;
+  onOpenFile?: (path: string) => void;
   /** Optional talk-only renderer for turn pictures. */
   renderPictures?: (turn: Turn) => ReactNode;
   children: ReactNode;
@@ -30,6 +31,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
   viewport: given,
   clear,
   keep = false,
+  onOpenFile,
   renderPictures,
   children,
 }: Props<Turn>) {
@@ -65,8 +67,8 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
                         <MessageHeader className="px-0 text-sm">{keep ? <Speaker turn={turn.id}>{turn.by}</Speaker> : turn.by}</MessageHeader>
                         <Bubble variant={mine ? "secondary" : "muted"} align={mine ? "end" : "start"} className="max-w-[92%]">
                           {keep
-                            ? <Words turn={turn.id} className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} /></Words>
-                            : <BubbleContent className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} /></BubbleContent>}
+                            ? <Words turn={turn.id} className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} onOpenFile={onOpenFile} /></Words>
+                            : <BubbleContent className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} onOpenFile={onOpenFile} /></BubbleContent>}
                           {renderPictures
                             ? renderPictures(turn)
                             : !!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>}

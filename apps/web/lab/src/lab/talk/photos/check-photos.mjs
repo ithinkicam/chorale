@@ -154,8 +154,13 @@ before(async () => {
   origin = `https://${host}`;
   writeFileSync(join(temp, "pin.json"), JSON.stringify({ host, login: "owner", agents: { sendEnabled: true } }));
 
+  // Plans already read, so the server never starts a real program to ask.
+  mkdirSync(join(temp, "usage"));
+  for (const plan of ["codex", "antigravity"])
+    writeFileSync(join(temp, "usage", plan + ".json"), JSON.stringify({ limits: [{ name: "Week", used: 10, resetsAt: null, minutes: 10080, at: Date.now() }] }));
   const env = {
     HOME: temp,
+    CHORALE_USAGE: join(temp, "usage"),
     PATH: "/usr/bin:/bin",
     CHORALE_PIN: join(temp, "pin.json"),
     CHORALE_PORT: "0",
@@ -209,7 +214,9 @@ async function picture(page, name) {
   await page.evaluate(() => (window.violations = []));
 }
 
-async function open(width, path = "?talk=true", singer = /Invented Wren/, waitForText = "The invented lantern song.") {
+/** The way into a conversation: a button in the read-only look, and the row beside the portrait where it can be answered. */
+const singerIn = (page, name = "Invented Wren") => page.getByRole("button", { name: new RegExp("^" + name) }).or(page.getByRole("link", { name: new RegExp("^" + name + "(?!’)") }));
+async function open(width, path = "?talk=true", singer = "Invented Wren", waitForText = "The invented lantern song.") {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 740 }, hasTouch: true });
   const page = await context.newPage();
   const errors = [];
@@ -220,7 +227,7 @@ async function open(width, path = "?talk=true", singer = /Invented Wren/, waitFo
     document.addEventListener("securitypolicyviolation", (event) => violations.push(`${event.violatedDirective} ${event.blockedURI}`));
   });
   await page.goto(`${origin}/chorale/react/${path}`);
-  await page.getByRole("button", { name: singer }).tap();
+  await singerIn(page, singer).tap();
   await page.getByText(waitForText).waitFor();
   return {
     page,
@@ -263,7 +270,7 @@ test(`[${browserName}] a photo as large as a camera's opens, recovers from a dro
   });
   // The small one comes back by itself.
   await page.getByRole("button", { name: /^All singers$/i }).click();
-  await page.getByRole("button", { name: /Invented Wren/ }).click();
+  await singerIn(page).click();
   await transcriptPhotos.getByText("Opening image…").waitFor();
   await transcriptPhotos.locator("img").waitFor();
   assert.equal(small, 2);
@@ -354,7 +361,7 @@ test(`[${browserName}] closing the viewer drops the large picture, and trying a 
   let down = true;
   await page.route("**/images/*/small", (route) => (down ? route.fulfill({ status: 503 }) : route.continue()));
   await page.getByRole("button", { name: /^All singers$/i }).click();
-  await page.getByRole("button", { name: /Invented Wren/ }).click();
+  await singerIn(page).click();
   const again = transcriptPhotos.getByRole("button", { name: /Try again/ });
   await again.waitFor();
   down = false;

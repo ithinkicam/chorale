@@ -331,6 +331,27 @@ test("The list never carries a singer's words", async () => {
   assert.doesNotMatch(body, /ze\/zir|Neutral/);
 });
 
+test("Words come with the list or one profile only when asked for, in one look, and only alongside a name", async () => {
+  const worded = structuredClone(record);
+  Object.assign(worded.people.p1, { gender: "Neutral", pronouns: "ze/zir", story: { about: "Hums" } });
+  let looks = 0;
+  const counted = (command, args) => {
+    if (args[0] === "ls") looks++;
+    return run(command, args);
+  };
+  const directory = agentDirectory({ run: counted, singers: () => worded });
+  const all = await directory.list({ words: true });
+  assert.equal(looks, 1);
+  assert.deepEqual(all.find((agent) => agent.address === "t2").chosen, { terms: { gender: "Neutral", pronouns: "ze/zir" }, story: { about: "Hums" } });
+  assert.equal(all.find((agent) => agent.address === "mini/t5").chosen, null);
+  assert.ok((await directory.list()).every((agent) => !("chosen" in agent)));
+  assert.equal((await directory.about("t2")).chosen.terms.pronouns, "ze/zir");
+  assert.equal(await directory.about("t9"), null);
+  // Somebody else's program at her address isn't her.
+  worded.people.p1.app = "codex";
+  assert.equal((await directory.about("t2")).chosen?.terms?.pronouns ?? null, null);
+});
+
 test("A singer's story reaches only the opened conversation, and only alongside their name", async () => {
   const told = structuredClone(record);
   told.people.p1.story = { about: "<b>I count rests</b>", keepsake: "a\u202eb", memories: ["One"] };

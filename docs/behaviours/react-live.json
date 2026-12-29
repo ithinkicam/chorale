@@ -11,6 +11,13 @@
     {"name": "A message for a busy singer waits, goes once, and can be taken back or removed", "verify": "screen", "status": "built"},
     {"name": "Leaving while a message is on its way can’t send it again", "verify": "screen", "status": "built"},
     {"name": "Losing the grant takes the words off the page and keeps the draft", "verify": "screen", "status": "built"},
-    {"name": "It fits at 320 pixels with 30 pixel text", "verify": "screen", "status": "built"}
+    {"name": "It fits at 320 pixels with 30 pixel text", "verify": "screen", "status": "built"},
+    {"name": "The list shows each singer’s name, pronouns and activity, with no terminal ID", "verify": "screen", "status": "built"},
+    {"name": "Rows keep their places while the page is open", "verify": "screen", "status": "built"},
+    {"name": "The portrait opens the profile and the rest of the row the conversation", "verify": "screen", "status": "built"},
+    {"name": "Back returns to the same row and the same place in the list", "verify": "screen", "status": "built"},
+    {"name": "Leaving for another page asks first when unsent photos would be lost", "verify": "screen", "status": "built"},
+    {"name": "Typing or a dropped connection leaves the messages, and an open file, as they were", "verify": "screen", "status": "built"},
+    {"name": "The heading names whoever the conversation says is there", "verify": "screen", "status": "built"}
   ]
 }

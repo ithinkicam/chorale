@@ -17,5 +17,7 @@ export type PhotoDrafts = {
   removeAt: (session: string, index: number) => void;
   restore: (session: string, images: string[]) => void;
   clear: (session: string) => void;
+  /** How many photos are held here, for every session, counting any still being prepared. */
+  held: () => number;
   subscribe: (listener: () => void) => () => void;
 };
