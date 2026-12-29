@@ -1,5 +1,8 @@
-# Chorale release practice
+# Chorale
 
-Commit working steps locally. After deploying a feature, publish the reviewed release source to ithinkicam/chorale on main and verify the remote commit. Include the release revision in the commit message. Keep unpublished experiments, personal notes, real conversations, device addresses, credentials and machine configuration out of public history. Use fictional test data.
-
-Prefer TanStack and existing shared components. Check the available libraries before adding custom code. Verify keyboard access, large text and narrow screens for UI changes.
+- **No custom shit.** Check TanStack, shared code and maintained libraries first. Explain exceptions.
+- **Live in the terminal.** Preserve native harness access. Theme through tokens.
+- **Protect attention.** Show what needs a decision. Keep side conversations out of the way.
+- **Respect context.** Share deliberately. Use fictional fixtures.
+- **Prove it.** Automate checks. Test UI with Playwright and axe, keyboard, large text and narrow screens.
+- **Finish the work.** Commit working steps. After release, push the public snapshot and verify GitHub main.
