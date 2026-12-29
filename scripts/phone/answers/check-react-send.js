@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { liveApis } from "../../phone-api.js";
+import { liveApis, pushApi } from "../../phone-api.js";
 import { grantGate } from "../grant.js";
 import { phoneQueue } from "../queue.js";
 import { bookmarksApi } from "./bookmarks.js";
@@ -23,6 +23,7 @@ const write = { ...own, origin: `https://${host}`, "x-chorale": "1", "content-ty
 const talk = "/chorale/react/api/talk/agents/mini%2Ft9";
 const list = "/chorale/react/api/talk/queue";
 const marks = "/chorale/react/api/bookmarks";
+const pushPath = "/chorale/react/api/push";
 
 async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   const temp = await mkdtemp(join(tmpdir(), "react-send-"));
@@ -70,9 +71,24 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
     remove: async () => void kept.splice(0),
   };
   const bookmarks = bookmarksApi({ host, login: "owner", granted: () => true, store, open: async () => source, isPrivate: async () => !!world.private });
+  const pushSubs = new Map();
+  const push = settings.withPush === false ? null : pushApi({
+    host,
+    login: "owner",
+    store: {
+      publicKey: "BTestPublicKey",
+      add: async (sub) => { if (!pushSubs.has(sub.endpoint)) pushSubs.set(sub.endpoint, null); },
+      choose: async (endpoint, choices) => {
+        if (!choices || typeof choices !== "object") throw 400;
+        pushSubs.set(endpoint, choices);
+      },
+      chosen: (endpoint) => pushSubs.get(endpoint) ?? null,
+      forget: async (endpoint) => void pushSubs.delete(endpoint),
+    },
+  });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, push }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -383,4 +399,38 @@ test("messages for singers who have gone come with the list for sending, apart b
   assert.equal((await post({ remove: two }, list)).status, 200);
   assert.equal("unsent" in (await ask(everyone)).json(), false);
   assert.deepEqual(world.sent, []);
+});
+
+test("push alerts go through the sending switch, grant gate, and write guards", async (t) => {
+  const { ask, post } = await stage(t);
+  const sub = { endpoint: "https://push.example/device-1", keys: { p256dh: "k", auth: "a" } };
+  const choices = { needs: true, finishes: true, quiet: { from: "22:00", to: "07:00", zone: "America/New_York" } };
+
+  // Denied without grant, wrong login, wrong host, or cross-site fetch.
+  for (const bad of [
+    { "tailscale-app-capabilities": "{}" },
+    { "tailscale-user-login": "someone" },
+    { host: "elsewhere.example" },
+    { "sec-fetch-site": "cross-site" },
+  ]) {
+    assert.equal((await ask(pushPath, { headers: { ...own, ...bad } })).status, 403);
+    assert.equal((await post({ ...sub, choices }, pushPath, { ...write, ...bad })).status, 403);
+  }
+  for (const bad of [{ origin: undefined }, { origin: "https://elsewhere.example" }, { "x-chorale": undefined }, { "content-type": "text/plain" }]) {
+    assert.equal((await post({ ...sub, choices }, pushPath, { ...write, ...bad })).status, 403);
+  }
+
+  // Valid GET returns public key; POST saves choices and supports off: true.
+  assert.deepEqual((await ask(pushPath)).json(), { publicKey: "BTestPublicKey" });
+  const saved = await post({ ...sub, choices }, pushPath);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.json().choices, choices);
+  assert.equal((await post({ endpoint: sub.endpoint, off: true }, pushPath)).status, 200);
+
+  // Off when CHORALE_REACT_SEND is off or push is not configured.
+  const sendOff = await stage(t, { CHORALE_REACT_SEND: "0" });
+  assert.equal((await sendOff.ask(pushPath)).status, 404);
+  assert.equal((await sendOff.post(sub, pushPath)).status, 405);
+  const noPush = await stage(t, { CHORALE_REACT_SEND: "1", withPush: false });
+  assert.equal((await noPush.ask(pushPath)).status, 404);
 });

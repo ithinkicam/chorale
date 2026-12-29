@@ -241,6 +241,13 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       talk.reader(req, res);
       return true;
     }
+    // Alerts change subscriptions and choices, so they sit behind sending and the grant gate.
+    if (sending && talk.push && path === "api/push") {
+      req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");
+      res.setHeader("Cache-Control", "no-store");
+      talk.push(req, res);
+      return true;
+    }
     // Bookmarks change something, so they come with sending. The phone's route answers under its own address.
     if (sending && talk.bookmarks && /^api\/bookmarks(\/source)?$/.test(path)) {
       req.url = req.url.replace(/^(?:\/chorale)?\/react/, "");

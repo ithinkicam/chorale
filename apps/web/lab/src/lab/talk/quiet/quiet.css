@@ -1,0 +1,95 @@
+/* Scoped styles for conversation alert quieting controls. */
+
+.chorale-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--c-text, var(--color-foreground));
+  font-size: 1rem;
+  min-width: 0;
+}
+
+.chorale-quiet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chorale-quiet-heading {
+  margin: 0 0 2px;
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.chorale-quiet-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+
+.chorale-quiet-option[data-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chorale-quiet-times {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 28px;
+}
+
+.chorale-quiet-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chorale-quiet-time-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.chorale-quiet-time-input {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--c-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--c-panel, var(--color-card));
+  color: var(--c-text, var(--color-foreground));
+  font: inherit;
+}
+
+.chorale-quiet-hint {
+  margin: 0;
+  color: var(--c-muted, var(--color-muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.chorale-quiet-status {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--c-muted, var(--color-muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.chorale-quiet-action {
+  align-self: flex-start;
+  height: auto;
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding-block: 8px;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: left;
+}

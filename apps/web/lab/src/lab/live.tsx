@@ -6,6 +6,7 @@ import { faceUrl } from "./face";
 import { useVisibleHeight, wear } from "./lab";
 import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { TextSizeControls, useTextSizePreference, useWordsOnly } from "./preferences";
+import { AlertSettings } from "./talk/quiet";
 import { Profile } from "./talk/profile";
 import { Places } from "./talk/roster/places";
 import { Roster, type Place } from "./talk/roster/roster";
@@ -90,10 +91,11 @@ const SettingsButton = ({ settings, setSettings, quiet }: Pick<Frame, "settings"
   </Button>
 );
 
-const Settings = ({ text, conversation }: Pick<Frame, "text"> & { conversation?: string }) => (
-  <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3">
+const Settings = ({ text, conversation, alerts }: Pick<Frame, "text"> & { conversation?: string; alerts?: boolean }) => (
+  <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3 *:shrink-0">
     <TextSizeControls value={text.size} onChange={text.setSize} />
     {conversation && <WordsOnly address={conversation} />}
+    {alerts && <AlertSettings />}
   </section>
 );
 
@@ -168,7 +170,7 @@ export function Talking() {
         {talking && <span ref={setBar} className="contents" />}
         <SettingsButton quiet settings={settings} setSettings={setSettings} />
       </header>
-      {settings && !small && <Settings text={text} conversation={talking ? agent : undefined} />}
+      {settings && !small && <Settings text={text} conversation={talking ? agent : undefined} alerts />}
       <main className="flex min-h-0 flex-1 flex-col">
         {!agent ? <Roster singers={singers} error={error} place={place.current}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused) && <Usage />}</Roster>
           : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading} /></div>
