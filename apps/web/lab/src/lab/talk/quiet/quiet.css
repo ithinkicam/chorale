@@ -40,25 +40,32 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-left: 28px;
+  min-width: 0;
+  padding-left: min(28px, 1rem);
 }
 
 .chorale-quiet-time-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  min-width: 0;
 }
 
 .chorale-quiet-time-field {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .chorale-quiet-time-input {
   min-height: 44px;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 6px 10px;
   border: 1px solid var(--c-line, var(--color-border));
   border-radius: 8px;

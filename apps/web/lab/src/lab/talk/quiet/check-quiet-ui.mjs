@@ -161,6 +161,30 @@ for (const [width, big] of [[320, false], [320, true], [390, true]]) {
     const until = page.getByLabel("Until");
     assert.equal(await from.inputValue(), "22:00");
     assert.equal(await until.inputValue(), "07:00");
+    const timeLayout = await page.evaluate(() =>
+      [...document.querySelectorAll(".chorale-quiet-time-field")].map((field) => {
+        const label = field.querySelector("span");
+        const input = field.querySelector("input[type='time']");
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const labelRects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        const labelBox = label.getBoundingClientRect();
+        const inputBox = input.getBoundingClientRect();
+        const fieldBox = field.getBoundingClientRect();
+        return {
+          text: label.textContent,
+          lines: labelRects.length,
+          stacked: inputBox.top >= labelBox.bottom - 1,
+          fitsField: inputBox.right <= fieldBox.right + 1 && input.scrollWidth <= input.clientWidth + 1,
+          inputWidth: Math.round(inputBox.width),
+        };
+      }),
+    );
+    for (const item of timeLayout) {
+      assert.equal(item.lines, 1, `label "${item.text}" should stay on one line`);
+      assert.equal(item.stacked, true, `label "${item.text}" should stack above its time control`);
+      assert.equal(item.fitsField, true, `time control for "${item.text}" should fit without clipping`);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no horizontal overflow");
 
     const axe = await new AxeBuilder({ page }).analyze();
