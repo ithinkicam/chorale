@@ -16,6 +16,7 @@ import { linksApi } from "../../../../../../../scripts/phone/answers/links/api.j
 import { reactRoute } from "../../../../../../../scripts/phone/answers/react.js";
 import { grantGate } from "../../../../../../../scripts/phone/grant.js";
 import { inPrivateFolder } from "../../../../../../../shared/choir/room/left.js";
+import { noteAt } from "../../../../../../../shared/choir/room/records/links/proof.js";
 import { linkStore } from "../../../../../../../shared/choir/room/records/links/store.js";
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url)), client = file("../../../../dist/client"), icon = file("../../../../../../../docs/design/references/choir.png");
@@ -149,6 +150,23 @@ test("Notes and pictures open over the list, and nothing else pretends to", asyn
     assert.match(await list.getByRole("listitem").filter({ hasText: name }).textContent(), new RegExp(words));
   }
   assert.equal(await page.evaluate(() => window.ran), undefined);
+  await close();
+});
+
+test("A note its singer wrote opens as words, and says so once it has changed", async () => {
+  const path = join(work, "scratch.md");
+  writeFileSync(path, "# Scratch\n\n<script>window.ran = true</script>\n\nTwigs, then **moss**, then a little more moss.\n");
+  await store.prove("b", path, await noteAt(path, async () => false));
+  const { page, until, list, sheet, button, close } = await open();
+  await until(7);
+  await list.getByRole("button", { name: /^Scratch notes/ }).tap();
+  await sheet.getByText("a little more moss").waitFor();
+  assert.equal(await page.evaluate(() => window.ran), undefined);
+  await button("Close").tap();
+  writeFileSync(path, "Something else is here now.");
+  await list.getByRole("button", { name: /^Scratch notes/ }).tap();
+  await sheet.getByRole("alert").getByText("This note has changed since its singer wrote it, so it opens on the Mac only.").waitFor();
+  assert.deepEqual([await button("Try again").count(), await sheet.getByText("Something else").count()], [0, 0]);
   await close();
 });
 

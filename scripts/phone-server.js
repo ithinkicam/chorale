@@ -92,7 +92,7 @@ async function live(config) {
     return (await Promise.all(folders.map(inPrivateFolder))).includes(true);
   }
   const links = linkStore({ closed: async (hash, path) => (await hashMarkedPrivate(process.env, hash)) || inPrivateFolder(path) });
-  const collect = linkCollector({ resting: directory.resting, open, store: links, isPrivate, ours: [host] });
+  const collect = linkCollector({ resting: directory.resting, open, store: links, isPrivate, isClosed: inPrivateFolder, ours: [host] });
   setInterval(() => collect().catch(() => console.error("Links couldn’t be collected.")), 30000);
   return {
     links: linksApi({ host, login, granted, store: links, read: readApart, draw: (path, signal) => pictureAt(path, run, "large", signal), isPrivate: inPrivateFolder }),

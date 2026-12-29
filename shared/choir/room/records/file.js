@@ -44,6 +44,7 @@ const steps = [
   ) STRICT;
   CREATE TABLE IF NOT EXISTS forgotten_links (owner TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY (owner, target)) STRICT;
   CREATE TABLE IF NOT EXISTS settings (owner TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (owner, name)) STRICT`,
+  `CREATE TABLE IF NOT EXISTS link_proofs (owner TEXT NOT NULL, id TEXT NOT NULL, real TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (owner, id)) STRICT`,
 ];
 
 // SQLite's own number for it, SQLITE_READONLY_ROLLBACK.

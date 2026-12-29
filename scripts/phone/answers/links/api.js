@@ -1,6 +1,8 @@
 import { lstat, realpath } from "node:fs/promises";
-import { extname, isAbsolute } from "node:path";
+import { basename, extname, isAbsolute } from "node:path";
 import { readJson, trusted, trustedWrite } from "../../../phone-api.js";
+import { readable } from "../../../../return/reader/note.js";
+import { noteAt } from "../../../../shared/choir/room/records/links/proof.js";
 import { ID } from "../../../../shared/choir/room/records/links/store.js";
 
 const route = /^(?:\/chorale)?\/api\/links(?:\/(text|picture))?(?:\?|$)/;
@@ -15,8 +17,8 @@ const opens = (target) => (isAbsolute(target) ? (opening[extname(target).toLower
 
 /**
  * The links Cami can find again. Reads never change anything, and every answer is checked for privacy afresh. `read`
- * asks the project reader, which decides whether a note may be read. `draw` makes a picture small enough for a phone.
- * `isPrivate` is asked once more, of where a picture really is.
+ * asks the project reader for a note. One that it doesn't offer opens only if it is proven to be its singer's own work. `draw` makes a picture small enough for a phone.
+ * `isPrivate` is asked once more, of where a note or picture really is.
  */
 export function linksApi({ host, login, granted, store, read, draw, isPrivate }) {
   function queryOf(url, ...names) {
@@ -43,11 +45,30 @@ export function linksApi({ host, login, granted, store, read, draw, isPrivate })
     await wanted(id, way);
     return answer;
   }
-  async function text({ target, folder }) {
+  /** A note its singer wrote, only while it is where it was and exactly what they wrote. */
+  async function ownWork({ target, proof }) {
+    const note = proof && (await noteAt(target, isPrivate));
+    if (!note) throw 404;
+    if (note.real !== proof.real || note.hash !== proof.hash) throw 409;
+    const name = basename(target);
+    try {
+      return { name, place: name, text: readable(note.text), same: true };
+    } catch {
+      throw 404;
+    }
+  }
+  async function offered({ target, folder }) {
     const found = JSON.parse(await read(["--meant", target, folder]));
     const note = found && JSON.parse(await read([found.id, found.key]));
-    if (!note) throw 404;
-    return { name: note.name, place: note.place, text: note.text, same: found.same };
+    return note && { name: note.name, place: note.place, text: note.text, same: found.same };
+  }
+  async function text(one) {
+    let trouble;
+    const note = await offered(one).catch((error) => void (trouble = error));
+    if (note) return note;
+    // A singer's own work doesn't need the project reader, so trouble there only matters if this isn't any.
+    if (trouble && !one.proof) throw trouble;
+    return ownWork(one);
   }
   async function picture({ target }, signal) {
     const path = await realpath(target).catch(() => {

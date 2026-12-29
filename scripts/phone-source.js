@@ -1,6 +1,7 @@
 import { imageId, pathsOf, picture, withPhotos } from "./phone-images.js";
 import { sent } from "../native/composer/attachments.js";
 import { landedOf } from "../native/composer/delivery.js";
+import { writesOf } from "../shared/choir/room/records/links/writes.js";
 import { around } from "../shared/choir/room/bookmarks/earlier.js";
 import { homedir } from "node:os";
 import { readFile } from "node:fs/promises";
@@ -271,6 +272,8 @@ export function agentSource({
       const events = conversationEvents({ harness: app, session, truncated });
       return [...events.push(text), ...events.end()].filter(({ kind, by, at }) => kind === "message" && by === "agent" && at !== null).map(({ text, at }) => ({ text, at }));
     },
+    /** The files with these names that this singer wrote whole lately. */
+    writes: (names) => writesOf({ path, app }, names),
     /** Who said one message and what, however long ago, or null. */
     async message(id) {
       for (const text of await around(path, app, id)) {

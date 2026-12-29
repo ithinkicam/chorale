@@ -42,6 +42,14 @@ function bytesOf(root, path) {
   }
 }
 
+/** The words as they may be shown. Throws if they aren't plain text, or hold a key. */
+export function readable(text) {
+  if (text.includes("\0")) throw Error("is not plain text");
+  const shown = text.replace(/\r\n?/g, "\n").replace(unseen, "");
+  if (keys.some((key) => key.test(shown))) throw Error("seems to hold a key or a password");
+  return shown;
+}
+
 /** The note's name, kind, day and words. With `committed`, it must be just as it was last committed. */
 export function note(root, path, committed) {
   if (!plainPath(path)) throw Error("is not a plain path to a Markdown or text file");
@@ -53,9 +61,7 @@ export function note(root, path, committed) {
   } catch {
     throw Error("is not plain text");
   }
-  if (text.includes("\0")) throw Error("is not plain text");
-  text = text.replace(/\r\n?/g, "\n").replace(unseen, "");
-  if (keys.some((key) => key.test(text))) throw Error("seems to hold a key or a password");
+  text = readable(text);
   const kind = kinds[extname(path)];
   // Swedish dates are ISO dates, in local time.
   return { name: (kind === "markdown" && passage(text).title) || basename(path), kind, updated: at.toLocaleDateString("sv-SE"), text };

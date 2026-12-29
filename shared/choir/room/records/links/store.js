@@ -1,5 +1,6 @@
 // Links that singers wrote to Cami, kept so she can find them again. docs/architecture/links.md says what is kept.
 import { createHash } from "node:crypto";
+import { realpath } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { records } from "../file.js";
 
@@ -8,6 +9,9 @@ const hash = (words) => createHash("sha256").update(words).digest("hex");
 const plain = (words) => words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 /** The same for each way of writing one address: a heading in it, a last slash, and in a file name, its capitals. */
 const spelled = (target) => hash(isAbsolute(target) ? target.replace(/^\/private(?=\/)/, "").toLowerCase() : target.replace(/#(?!!?\/).*$/, "").replace(/\/$/, ""));
+const idOf = (session, target) => hash(JSON.stringify([session, target]));
+/** The same for each way to one file, such as through a linked folder. A file that has gone is only where it says. */
+const placed = async (target) => spelled(isAbsolute(target) ? await realpath(target).catch(() => target) : target);
 const isText = (value) => typeof value === "string" && value !== "";
 
 /**
@@ -45,13 +49,14 @@ export function linkStore({ root, owner = "cami", closed }) {
     const here = hash(session);
     const wanted = await allowed(links.map((one) => ({ ...one, session: here, folder })));
     if (!wanted.length) return;
+    const places = await Promise.all(wanted.map(({ target }) => placed(target)));
     await kept.write((db) => {
       if (!collects(db)) return;
       const gone = db.prepare("SELECT 1 FROM forgotten_links WHERE owner = ? AND target = ?");
       const save = db.prepare(`INSERT INTO links VALUES (?, ?, ?, ?, ?, ?, 'reference', ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET
         first_at = min(first_at, excluded.first_at), last_at = max(last_at, excluded.last_at), words = CASE words WHEN '' THEN excluded.words ELSE words END`);
-      for (const { target, words, made } of wanted)
-        if (!gone.get(owner, spelled(target))) save.run(owner, hash(JSON.stringify([here, target])), here, folder, singer, project, made ? 1 : 0, target, words, at, at);
+      for (const [i, { target, words, made }] of wanted.entries())
+        if (!gone.get(owner, spelled(target)) && !gone.get(owner, places[i])) save.run(owner, idOf(here, target), here, folder, singer, project, made ? 1 : 0, target, words, at, at);
     });
   }
 
@@ -70,28 +75,55 @@ export function linkStore({ root, owner = "cami", closed }) {
       })
       .map(shown);
   }
-  /** One link, if she may see it now, with the folder its singer was in, which no page is told. */
+  const dropProofs = (db) => db.prepare("DELETE FROM link_proofs WHERE owner = ? AND id NOT IN (SELECT id FROM links WHERE owner = ?)").run(owner, owner);
+  /** Remembers that a linked note is its singer's own work: where it really is, and a hash of its bytes. */
+  async function prove(session, target, { real, hash: bytes }) {
+    const id = idOf(hash(session), target);
+    await kept.write((db) => {
+      dropProofs(db);
+      if (!collects(db) || db.prepare("SELECT 1 FROM forgotten_links WHERE owner = ? AND target = ?").get(owner, spelled(real))) return;
+      if (db.prepare("SELECT 1 FROM links WHERE owner = ? AND id = ? AND made = 1").get(owner, id))
+        db.prepare("INSERT INTO link_proofs VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET real = excluded.real, hash = excluded.hash").run(owner, id, real, bytes);
+    });
+  }
+  /** One link, if she may see it now. The folder its singer was in and any proof that it is their work go to no page. */
   async function get(id) {
     const one = (await open()).find((other) => other.id === id);
-    return one ? { ...shown(one), folder: one.folder } : null;
+    if (!one) return null;
+    const proof = await kept.read((db) => db.prepare("SELECT real, hash FROM link_proofs WHERE owner = ? AND id = ?").get(owner, id), undefined, 3);
+    return { ...shown(one), folder: one.folder, proof: proof ? { ...proof } : null };
   }
 
-  /** Takes a link off the list for good, wherever it was written, even if it has just become private. What it points to is never touched. */
-  const forget = (id) =>
-    kept.erase((db) => {
+  /** Where each link leads now, by its target. Read before anything is forgotten, as a file can't be asked about halfway. */
+  async function placesNow() {
+    const targets = (await read((db) => db.prepare("SELECT DISTINCT target FROM links WHERE owner = ?").all(owner), [])).map(({ target }) => target);
+    return new Map(await Promise.all(targets.map(async (target) => [target, await placed(target)])));
+  }
+  /** Takes a link off the list for good, wherever it was written and by whatever path, even if it has just become private. What it points to is never touched. */
+  async function forget(id) {
+    const places = await placesNow();
+    await kept.erase((db) => {
       const one = db.prepare("SELECT target FROM links WHERE owner = ? AND id = ?").get(owner, id);
       if (!one) return;
-      const same = spelled(one.target), drop = db.prepare("DELETE FROM links WHERE owner = ? AND id = ?");
-      db.prepare("INSERT OR IGNORE INTO forgotten_links VALUES (?, ?)").run(owner, same);
-      for (const { id, target } of db.prepare("SELECT id, target FROM links WHERE owner = ?").all(owner)) if (spelled(target) === same) drop.run(owner, id);
+      const proof = db.prepare("SELECT real FROM link_proofs WHERE owner = ? AND id = ?").get(owner, id);
+      const same = new Set([spelled(one.target), places.get(one.target), proof && spelled(proof.real)].filter(Boolean));
+      const gone = db.prepare("INSERT OR IGNORE INTO forgotten_links VALUES (?, ?)"), drop = db.prepare("DELETE FROM links WHERE owner = ? AND id = ?");
+      for (const target of same) gone.run(owner, target);
+      for (const { id, target } of db.prepare("SELECT id, target FROM links WHERE owner = ?").all(owner)) if (same.has(spelled(target)) || same.has(places.get(target))) drop.run(owner, id);
+      dropProofs(db);
     });
+  }
   /** Everything collected so far, hidden links included. */
-  const forgetAll = () =>
-    kept.erase((db) => {
+  async function forgetAll() {
+    const places = await placesNow();
+    await kept.erase((db) => {
       const gone = db.prepare("INSERT OR IGNORE INTO forgotten_links VALUES (?, ?)");
-      for (const { target } of db.prepare("SELECT DISTINCT target FROM links WHERE owner = ?").all(owner)) gone.run(owner, spelled(target));
+      for (const { target } of db.prepare("SELECT DISTINCT target FROM links WHERE owner = ?").all(owner)) for (const one of new Set([spelled(target), places.get(target) ?? spelled(target)])) gone.run(owner, one);
+      for (const { real } of db.prepare("SELECT real FROM link_proofs WHERE owner = ?").all(owner)) gone.run(owner, spelled(real));
       db.prepare("DELETE FROM links WHERE owner = ?").run(owner);
+      dropProofs(db);
     });
+  }
 
-  return { collecting, collect, add, find, get, forget, forgetAll };
+  return { collecting, collect, add, prove, find, get, forget, forgetAll };
 }

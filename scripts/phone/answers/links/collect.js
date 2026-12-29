@@ -1,15 +1,18 @@
 // Collects the links singers write, each time one of them stops. docs/architecture/links.md has the rules.
+import { basename } from "node:path";
 import { linksIn } from "../../../../shared/choir/room/records/links/find.js";
+import { isOwnWork, noteAt } from "../../../../shared/choir/room/records/links/proof.js";
 
+const isNote = ({ target }) => /^\/.*\.(?:md|txt)$/i.test(target);
 const stopped = ["idle", "done", "error", "blocked"];
 // The last words can reach the transcript just after the singer stops. A new conversation can take longer to be found.
 const looks = { found: 2, nothing: 10 };
 
 /**
  * `resting` lists the singers on this Mac with their turn, and `open` gives one's conversation. `isPrivate` takes a
- * session and its folders. `ours` are the hosts whose pages are made here. `patience` is how long one singer may take.
+ * session and its folders, and `isClosed` one path. `ours` are the hosts whose pages are made here. `patience` is how long one singer may take.
  */
-export function linkCollector({ resting, open, store, isPrivate, ours, warn = console.error, patience = 20000 }) {
+export function linkCollector({ resting, open, store, isPrivate, isClosed, ours, warn = console.error, patience = 20000 }) {
   const read = new Map(), waiting = new Set();
   let looking = false;
 
@@ -21,10 +24,25 @@ export function linkCollector({ resting, open, store, isPrivate, ours, warn = co
     if (!source?.wrote || !session || !folders.length) return false;
     if (await isPrivate(session, folders)) return true;
     const [folder] = folders;
-    for (const { text, at } of await source.wrote()) await store.add({ session, folder, singer: name, at }, linksIn(text, { folder, ours }));
+    const notes = new Set();
+    for (const { text, at } of await source.wrote()) {
+      const links = linksIn(text, { folder, ours });
+      await store.add({ session, folder, singer: name, at }, links);
+      for (const link of links) if (isNote(link)) notes.add(link.target);
+    }
+    if (notes.size) await prove(source, session, [...notes]);
     return true;
   }
-  /** The same, given up on after a while. `done` still hears when it ends. That singer isn't asked again until the first look has ended. */
+  /** Remembers which of these notes the singer wrote itself, as they are now. */
+  async function prove(source, session, notes) {
+    const writes = await source.writes(notes.map((path) => basename(path)));
+    if (!writes.length) return;
+    for (const target of notes) {
+      const note = await noteAt(target, isClosed);
+      if (note && (await isOwnWork(note, target, writes))) await store.prove(session, target, note);
+    }
+  }
+  /** `look`, given up on after a while. `done` still hears when it ends. That singer isn't asked again until the first look has ended. */
   async function inTime(singer, done) {
     waiting.add(singer.address);
     const work = look(singer).then(done).finally(() => waiting.delete(singer.address));

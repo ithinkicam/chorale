@@ -27,7 +27,7 @@ function choir(said, store = newStore()) {
       world.opened.push(address);
       if (said[address] === "never") return new Promise(() => {});
       if (said[address] === "broken") throw Error("/private/words");
-      return said[address] && { keeping: () => ({ session: address + "-session", folders: world.nowhere === address ? [] : ["/work"] }), wrote: async () => [{ text: said[address], at: 5 }] };
+      return said[address] && { keeping: () => ({ session: address + "-session", folders: world.nowhere === address ? [] : ["/work"] }), wrote: async () => [{ text: said[address], at: 5 }], writes: async () => [] };
     },
     store, ours: [host], isPrivate: async (session) => world.private.includes(session), warn: (words) => world.warned.push(words), patience: 50,
   });

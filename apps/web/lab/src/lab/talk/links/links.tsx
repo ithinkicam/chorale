@@ -19,11 +19,12 @@ const nameOf = ({ words, target }: Found) => words || (isFile(target) ? fileName
 
 const why = (error: Error, { opens }: Found) =>
   statusOf(error) === 404 ? (opens === "picture" ? "This picture isn’t there any more, or can’t be shown." : "This note isn’t one the phone can open.")
+  : statusOf(error) === 409 ? "This note has changed since its singer wrote it, so it opens on the Mac only."
   : statusOf(error) === 413 ? "This picture is too large to show here."
   : [415, 422].includes(statusOf(error)) ? "This picture can’t be shown here."
   : statusOf(error) === 403 ? trouble(error)
   : "This couldn’t be opened just now.";
-const mayWork = (error: Error) => ![403, 404, 413, 415, 422].includes(statusOf(error));
+const mayWork = (error: Error) => ![403, 404, 409, 413, 415, 422].includes(statusOf(error));
 
 /** A note or picture over the list, which stays where it was. */
 function Opened({ link, onClose }: { link: Found; onClose: () => void }) {
