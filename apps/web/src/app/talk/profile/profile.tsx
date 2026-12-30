@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import { faceUrl } from "../../face";
 import { Refused, trouble } from "../../live-adapter";
+import { Resume } from "./resume";
 import { statusWord } from "./status";
 import { useProfile, type SingerProfile } from "./use-profile";
 
@@ -16,7 +17,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Their own words, shown as written. A part they left blank isn't mentioned. */
-function Story({ story }: { story: NonNullable<SingerProfile["story"]> }) {
+export function Story({ story }: { story: Pick<NonNullable<SingerProfile["story"]>, "about" | "keepsake" | "memories"> }) {
   const { about, keepsake, memories } = story;
   return (
     <>
@@ -33,11 +34,12 @@ function Story({ story }: { story: NonNullable<SingerProfile["story"]> }) {
   );
 }
 
-function Details({ singer }: { singer: SingerProfile }) {
+function Details({ singer, lost }: { singer: SingerProfile; lost: boolean }) {
   const facts = [
     ["Grammatical gender", singer.gender],
     ["Program", programs[singer.app] ?? singer.app],
     ["Status", statusWord(singer)],
+    ["Runs in", lost ? null : singer.where],
     ["Conversation", singer.remote && "Terminal only"],
   ];
   return (
@@ -70,7 +72,8 @@ export function Profile({ address, heading, children }: { address: string; headi
       </header>
       {!singer && !error && <p>Asking the Mac…</p>}
       {singer?.story && <Story story={singer.story} />}
-      {singer && <Details singer={singer} />}
+      {singer && <Details singer={singer} lost={!!error} />}
+      {singer && <Resume singer={singer} lost={!!error} Part={Part} />}
       {singer && children?.(singer)}
     </article>
   );

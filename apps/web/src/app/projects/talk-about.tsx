@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { projectWords } from "../../../../../return/page/start.js";
 import { Copy } from "../copy";
-import { Leaving, phonePage } from "../page/leaving";
 import { find } from "../talk/away/find";
 import { WayBack } from "../talk/away/way-back";
 import { unattended } from "../talk/delivery";
@@ -45,7 +44,7 @@ export function TalkAbout({ project, lead }: { project: Project; lead?: string }
       <WayBack key={look.submittedAt} call={away?.call} command={away?.command} again={`Talk to ${look.variables}`}>
         {look.isPending ? `Looking for ${look.variables}…` : ready ? `${ready} is here. Press “Talk to ${ready}” again when you’re ready.` : away?.why}
       </WayBack>
-      {away?.choir && <Leaving to="the phone page" href={phonePage + "?view=agents"} className="inline-flex min-h-[44px] items-center self-start text-accent underline">Open the phone page’s choir</Leaving>}
+      {away?.roster && <Link to="/" className="inline-flex min-h-[44px] items-center self-start text-accent underline">See all singers</Link>}
       <details>
         <summary className="min-h-[48px] cursor-pointer py-2 text-accent">See the start</summary>
         <div className="flex flex-col gap-3">

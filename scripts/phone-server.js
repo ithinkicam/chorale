@@ -100,6 +100,7 @@ async function live(config) {
     links: linksApi({ host, login, granted, store: links, read: readApart, draw: (path, signal) => pictureAt(path, run, "large", signal), isPrivate: inPrivateFolder }),
     ...liveApis({ host, login, granted, source: june.source, directory, queue, screens }),
     directory,
+    isPrivate,
     bookmarks: bookmarksApi({
       host,
       login,
@@ -204,7 +205,7 @@ const readUsage = usageReader();
 const plans = usageApi({ ...identity, granted: checkGrant, read: readUsage });
 const diagram = diagramApi(identity);
 // Always behind the grant, whether or not the rest of the server is yet.
-const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, away: api.away, push, projects, shelf, margins, room: api.room, roomReact: api.roomReact }, usage: readUsage });
+const react = reactRoute({ env: process.env, host: identity.host, granted: checkGrant, singers: api?.directory, talk: api && { ...api.talk, reader, bookmarks: api.bookmarks, links: api.links, away: api.away, isPrivate: api.isPrivate, push, projects, shelf, margins, room: api.room, roomReact: api.roomReact, cami }, usage: readUsage });
 const dir = new URL("../artifacts/phone/", import.meta.url);
 const files = {
   "": ["index.html", "text/html; charset=utf-8"],

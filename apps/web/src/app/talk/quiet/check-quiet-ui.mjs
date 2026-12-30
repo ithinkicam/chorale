@@ -279,9 +279,9 @@ test(`[${browserName}] AlertSettings handles missing worker, 404, 403 denied acc
     ]);
   };
 
-  // No /chorale/ worker registration -> guides user to phone page without trying to register.
+  // No /chorale/ worker registration -> offers to turn alerts on here.
   const noReg = await open(390, "?mode=settings", (p) => stubPush(p, { hasRegistration: false }));
-  await noReg.page.getByRole("status").filter({ hasText: "Turn on alerts on the phone page first." }).waitFor();
+  await noReg.page.getByRole("button", { name: "Turn on alerts for this phone" }).waitFor();
   await noReg.close();
 
   // 404 when server push isn't configured.
@@ -330,7 +330,7 @@ test(`[${browserName}] overlapping save failure, focus restore, and dismissed pe
           },
         };
         Object.defineProperty(navigator, "serviceWorker", {
-          value: { getRegistration: async () => reg },
+          value: { getRegistration: async () => reg, register: async () => reg, ready: Promise.resolve(reg) },
           configurable: true,
         });
       }, { permission, subscribed, ask });

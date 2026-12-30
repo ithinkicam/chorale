@@ -2,13 +2,15 @@ import { MutationCache, QueryCache, QueryClient, type Query } from "@tanstack/re
 import { Refused } from "./app/live-adapter";
 
 const refused = (error: unknown) => error instanceof Refused && error.status === 403;
+/** These are put away with the refusal and not asked for again here: Gone home waits for a press, and a profile looks again by itself. */
+const putAway = ({ queryKey }: Query<any, any, any, any>) => queryKey[0] === "away" || queryKey[0] === "talk-profile";
 const drop = (query: Query<any, any, any, any>) => query.setState({ data: undefined, dataUpdatedAt: 0 });
 
-/** What is read in private and held between looks: the projects, their margins, the Green Room, who has gone home, the singers, usage and open conversations. */
-const kept = ["projects", "margin", "room", "away", "talk-singers", "talk-usage", "talk"];
+/** What is read in private and held between looks: the projects, their margins, the Green Room, who has gone home, the singers, usage, open conversations and an open profile. */
+const kept = ["projects", "margin", "room", "away", "talk-singers", "talk-usage", "talk", "talk-profile", "me"];
 
-/** The one client for the page, and for the checks that draw a part of it. */
-export function queryClient() {
+/** The one client for the page, and for the checks that draw a part of it. `onRefusal` hears of every refusal that covers everything. */
+export function queryClient(onRefusal?: () => void) {
   // Margins taken away by a refusal, to be asked for once the projects may be read again.
   const owed = new Set<Query<any, any, any, any>>();
   // Confirmation re-asks started by forget(), so their own 403s don't restart the wave.
@@ -23,21 +25,20 @@ export function queryClient() {
    * way. One already refused or re-asked for this refusal is left alone, or refusals would cascade across them.
    */
   function forget(from?: Query<any, any, any, any>, error?: Error) {
+    onRefusal?.();
     if (from) owed.delete(from);
     const others = kept.flatMap((name) => client.getQueryCache().findAll({ queryKey: [name] })).filter((query) => query !== from);
-    // Gone home asks only when opened or asked again, so it is put away rather than fetched again.
-    const again = new Set(others.filter(({ queryKey, state }) => queryKey[0] !== "away" && (state.data !== undefined || state.fetchStatus !== "idle")));
+    const again = new Set(others.filter((query) => !putAway(query) && (query.state.data !== undefined || query.state.fetchStatus !== "idle")));
     for (const query of others) {
-      const away = query.queryKey[0] === "away";
       const had = query.state.data !== undefined || query.state.fetchStatus !== "idle";
       if (query.queryKey[0] === "margin" && again.has(query)) owed.add(query);
       // An answer from before the refusal must not land after it. Once the data is gone, asking again would only join it.
       void query.cancel({ silent: true });
       drop(query);
       // A silent cancel leaves it looking as if it were still being read, and a margin or away list may never be asked for again.
-      query.setState(away && had && error !== undefined ? { fetchStatus: "idle", status: "error", error } : { fetchStatus: "idle" });
+      query.setState(putAway(query) && had && error !== undefined ? { fetchStatus: "idle", status: "error", error } : { fetchStatus: "idle" });
     }
-    const immediate = ["room", "talk-singers", "talk-usage", "talk"];
+    const immediate = ["room", "talk-singers", "talk-usage", "talk", "me"];
     checkAgain(immediate, again);
     for (const name of immediate)
       void client.invalidateQueries({ queryKey: [name], predicate: (query) => again.has(query) });

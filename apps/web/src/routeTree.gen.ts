@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MeRouteImport } from './routes/me'
 import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as RoomRouteImport } from './routes/room'
@@ -17,6 +18,11 @@ import { Route as RoomRouteImport } from './routes/room'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeRoute = MeRouteImport.update({
+  id: '/me',
+  path: '/me',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PreviewRoute = PreviewRouteImport.update({
@@ -37,12 +43,14 @@ const RoomRoute = RoomRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/me': typeof MeRoute
   '/preview': typeof PreviewRoute
   '/projects': typeof ProjectsRoute
   '/room': typeof RoomRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/me': typeof MeRoute
   '/preview': typeof PreviewRoute
   '/projects': typeof ProjectsRoute
   '/room': typeof RoomRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/me': typeof MeRoute
   '/preview': typeof PreviewRoute
   '/projects': typeof ProjectsRoute
   '/room': typeof RoomRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/preview' | '/projects' | '/room'
+  fullPaths: '/' | '/me' | '/preview' | '/projects' | '/room'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/preview' | '/projects' | '/room'
-  id: '__root__' | '/' | '/preview' | '/projects' | '/room'
+  to: '/' | '/me' | '/preview' | '/projects' | '/room'
+  id: '__root__' | '/' | '/me' | '/preview' | '/projects' | '/room'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  MeRoute: typeof MeRoute
   PreviewRoute: typeof PreviewRoute
   ProjectsRoute: typeof ProjectsRoute
   RoomRoute: typeof RoomRoute
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me': {
+      id: '/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof MeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/preview': {
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  MeRoute: MeRoute,
   PreviewRoute: PreviewRoute,
   ProjectsRoute: ProjectsRoute,
   RoomRoute: RoomRoute,

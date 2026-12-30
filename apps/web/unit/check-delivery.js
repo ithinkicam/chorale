@@ -1,8 +1,8 @@
 // When a draft is let go and when a message may go, with a made-up Mac and made-up storage.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveries, talkFrom, unsendable } from "./src/app/talk/delivery.ts";
-import { draftsIn } from "./src/app/talk/drafts.ts";
+import { deliveries, talkFrom, unsendable } from "../src/app/talk/delivery/index.ts";
+import { draftsIn } from "../src/app/talk/delivery/drafts.ts";
 
 function box(broken = false) {
   const map = new Map();
@@ -237,4 +237,12 @@ test("a project's start never replaces what is there, and never goes to somebody
   gone.mail.forgetStart(at);
   gone.mail.seen(at, seen());
   assert.equal(gone.drafts.get("one"), "", "leaving first takes it along");
+});
+
+test("reload can detect an unsaved draft even in another conversation", () => {
+  const { mail, drafts } = stage(box(true));
+  drafts.set("two", "do not lose");
+  assert.equal(mail.unsent().memoryOnly, true);
+  drafts.set("two", "");
+  assert.equal(mail.unsent().memoryOnly, false);
 });

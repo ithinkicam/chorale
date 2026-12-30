@@ -53,6 +53,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
     read: async () => ({
       name: "Invented Wren", address: "mini/t9", status: world.status, draftKey: world.draftKey, transcript: true, canSend: world.status === "idle",
       profile: { command: "secret" }, request: { id: "secret" }, turns: world.turns ?? [{ id: "1", by: "Cami", text: "Which song?" }],
+      ...world.more,
     }),
     left: async () => ({ line: "Left at the bridge", at: 5 }),
     keeping: () => ({ session: "session-one", draftKey: world.draftKey, folders: ["/made-up"] }),
@@ -70,6 +71,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   const directory = {
     list: async ({ words = false } = {}) => (world.agents ?? []).map(({ chosen, ...agent }) => ({ ...agent, ...(words && { chosen }) })),
     about: async (address) => world.agents?.find((agent) => agent.address === address) ?? null,
+    conversation: async (address) => world.conversation?.(address) ?? null,
     open: async (address) => (address === "mini/t9" ? source : address === "mini/t10" ? otherSource : null),
   };
   const queue = phoneQueue({ folder: join(temp, "queue"), hc: async () => assert.fail("nothing is delivered here"), resolve: async () => source, photos: async (text) => text });
@@ -112,7 +114,7 @@ async function stage(t, settings = { CHORALE_REACT_SEND: "1" }) {
   });
   const route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, ...settings }, host,
-    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push, away, ...shelves, room, roomReact: roomReaction }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
+    granted: grantGate("1", { host, login: "owner" }), singers: directory, talk: { ...phone.talk, bookmarks, links, push, away, isPrivate: async () => !!world.private, ...shelves, room, roomReact: roomReaction }, usage: async () => world.usage(), warn: (text) => world.warned.push(text),
   });
   const server = createServer((req, res) => route(req, res) || phone.agents(req, res));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -213,7 +215,9 @@ test("validated photos are accepted, while bad photos, answers, commands and sen
   assert.equal((await look()).photos, true);
   for (const extra of [
     { images: ["data:image/jpeg;base64,/9j/AA=="] }, { images: ["data:image/png;base64,AAAA"] },
-    { anyway: true }, { answer: { request: "a".repeat(32), choice: 0 } }, { extra: 1 },
+    { anyway: false }, { anyway: "yes" }, { anyway: true, queue: true },
+    { answer: { request: "bad", choice: 0 } }, { answer: { request: "a".repeat(32), choice: 0 }, text: "mixed" },
+    { answer: { request: "a".repeat(32), choice: -1 } }, { extra: 1 },
     { text: "/clear" }, { text: " !ls" }, { text: "  " }, { text: "a\u001b" }, { text: 7 }, { text: "a".repeat(16001) }, { id: "short" },
   ])
     assert.equal((await post(await message(extra))).status, 400, JSON.stringify(extra).slice(0, 80));
@@ -227,6 +231,44 @@ test("validated photos are accepted, while bad photos, answers, commands and sen
   assert.equal(world.sent.length, 1);
   assert.deepEqual(world.typed, []);
   assert.equal((await post(await message({ text: "é".repeat(16000) }))).status, 200, "a long message still fits");
+});
+
+test("requests and usage stops pass through safely only when talk mode allows them", async (t) => {
+  const { world, ask, look, post, message } = await stage(t);
+  const reqId = "a".repeat(32);
+  world.status = "blocked";
+  world.more = {
+    request: { id: reqId, heading: "Run check", text: "Run the test?", cut: false, choices: ["Yes", "No"], secret: "nope" },
+  };
+  let seen = await look();
+  assert.deepEqual(seen.request, { id: reqId, heading: "Run check", text: "Run the test?", cut: false, choices: ["Yes", "No"] });
+  assert.doesNotMatch(JSON.stringify(seen), /secret|nope/);
+  assert.doesNotMatch((await ask("/chorale/react/api/agents/mini%2Ft9")).text, /Run check|nope/, "read-only look omits request");
+
+  // Answer goes through shared guard with key, id and answer only.
+  const key = seen.key;
+  const answerBody = { key, id: randomUUID(), answer: { request: reqId, choice: 0 } };
+  const answered = await post(answerBody);
+  assert.equal(answered.status, 200);
+  assert.deepEqual(world.typed, ["answer"]);
+  assert.equal((await post(answerBody)).status, 409, "same answer UUID refused");
+
+  // Read-only or terminalOnly never exposes clickable request or canSendAnyway.
+  world.more = { readOnly: true, request: { id: reqId, heading: "Hidden", text: "No", cut: false, choices: ["Yes"] } };
+  assert.equal((await look()).request, undefined);
+
+  // Usage stop forwards stop.until and canSendAnyway only when open and stopped.
+  world.status = "error";
+  world.more = { stop: { until: Date.now() + 60000 }, canSendAnyway: true };
+  seen = await look();
+  assert.equal(seen.stopped, true);
+  assert.equal(seen.canSendAnyway, true);
+  assert.equal(typeof seen.stop.until, "number");
+  assert.doesNotMatch((await ask("/chorale/react/api/agents/mini%2Ft9")).text, /canSendAnyway|until/, "read-only look omits stop");
+
+  const anyway = await post(await message({ anyway: true }));
+  assert.equal(anyway.status, 200);
+  assert.deepEqual(world.sent, ["The lantern one."]);
 });
 
 test("a message for a busy singer waits, survives a lost answer, and can be taken back or removed", async (t) => {
@@ -381,16 +423,28 @@ test("the list for sending has pronouns and what waits, in one answer, and the r
   assert.deepEqual((await ask("/chorale/react/api/agents")).json().agents.map(Object.keys), Array(2).fill(["address", "name", "face", "status"]));
 });
 
-test("a profile has the singer's own words and no session, folder or command", async (t) => {
+test("a profile has the singer's own words, and says where the details are when it can't give them", async (t) => {
   const { world, ask } = await stage(t);
   world.agents = invented;
   assert.deepEqual((await ask(about)).json(), {
     address: "mini/t9", name: "Invented Wren", face: null, status: "done", app: "codex", stopped: true,
-    gender: "Neutral", pronouns: "ze/zir", story: { about: "Hums the alto line.", keepsake: null, memories: [] },
+    gender: "Neutral", pronouns: "ze/zir", story: { about: "Hums the alto line.", keepsake: null, memories: [] }, kept: "unsure",
   });
   assert.deepEqual((await ask(about.replace("mini%2Ft9", "far%2Ft2"))).json(), {
-    address: "far/t2", name: "Invented Far", face: null, status: "idle", app: "codex", remote: true, gender: null, pronouns: null, story: null,
+    address: "far/t2", name: "Invented Far", face: null, status: "idle", app: "codex", remote: true, gender: null, pronouns: null, story: null, kept: "elsewhere",
   });
+  const known = { command: "codex resume made-up", session: "made-up", earlier: ["older"], folders: ["/made-up/SECRET"] };
+  world.conversation = async (address) => (address === "mini/t9" ? known : null);
+  const { folders, ...resume } = known;
+  const said = (await ask(about)).json();
+  assert.deepEqual([said.where, said.resume, "kept" in said], ["secret folder", resume, false]);
+  world.private = true;
+  const closed = await ask(about);
+  assert.equal(closed.json().kept, "private");
+  assert.doesNotMatch(closed.text, /made-up|older|secret folder/i);
+  // The list, the conversation and the read-only look still have none of it.
+  world.private = false;
+  for (const path of [everyone, talk, "/chorale/react/api/agents"]) assert.doesNotMatch((await ask(path)).text, /codex resume|secret folder/, path);
   assert.equal((await ask(about.replace("t9", "t8"))).status, 404);
   assert.equal((await ask(about.replace("mini%2Ft9", "%zz"))).status, 503);
 });

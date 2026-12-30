@@ -1,4 +1,4 @@
-// A real conversation that can be answered. The rules for what goes, and when a draft is let go, are in delivery.ts.
+// A real conversation that can be answered. The rules for what goes, and when a draft is let go, are in the delivery module.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useMemo, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpIcon } from "lucide-react";
@@ -13,8 +13,9 @@ import { Refused, trouble, useSteady } from "../live-adapter";
 import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
 import { useWordsOnly } from "../preferences";
 import { ALOUD_SAMPLE_ID, ReadAloudButton, type ReadAloudState } from "./aloud";
+import { ApprovalCard } from "./approvals";
 import { deliveries, unattended, unsendable, type Line, type Talk as Conversation, type Waiting } from "./delivery";
-import { draftsIn } from "./drafts";
+import { draftsIn } from "./delivery/drafts";
 import { mac, readTalkImage } from "./mac";
 import { MessageBody } from "./markdown";
 import { AttachButton, PhotoTray, TranscriptPhotos } from "./photos";
@@ -53,7 +54,7 @@ function useTalk(address: string) {
       return talk;
     },
   }));
-  const { session, busy, queueing, notice, delivered } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
+  const { session, busy, queueing, notice, delivered, settling } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
   const photos = useSyncExternalStore(mail.subscribe, () => mail.photos(address));
   const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
   useEffect(() => {
@@ -68,13 +69,16 @@ function useTalk(address: string) {
     };
   }, []);
   useEffect(() => () => mail.forgetStart(address), [address]);
-  // No scope: a second tap must be refused by delivery.ts, where a scope would line it up to go next.
+  // No scope: a second tap must be refused by the delivery module, where a scope would line it up to go next.
   const { mutateAsync: act } = useMutation({
     ...unattended,
     mutationKey: queryKey,
-    mutationFn: ({ item, edit = false }: { item?: Waiting; edit?: boolean }) => (item ? mail.takeBack(address, item, edit) : mail.send(address, data!)),
+    mutationFn: ({ item, edit = false, anyway = false, answer }: { item?: Waiting; edit?: boolean; anyway?: boolean; answer?: { requestId: string; choice: number } }) =>
+      item ? mail.takeBack(address, item, edit)
+        : answer ? mail.answer(address, data!, answer.requestId, answer.choice)
+          : mail.send(address, data!, anyway),
     async onSuccess(done, { item }) {
-      // A look asked for before Cami acted would put the old list back, so it is dropped.
+      // A look asked for before Cami acted would put the old list or request back, so it is dropped.
       await client.cancelQueries({ queryKey });
       const without = (list: Waiting[]) => list.filter(({ id }) => id !== item?.id);
       if (done && item)
@@ -83,12 +87,13 @@ function useTalk(address: string) {
     },
   });
   return {
-    talk: data, error, busy, queueing, notice, draft, photos, session, delivered,
+    talk: data, error, busy, queueing, notice, draft, photos, session, delivered, settling,
     write: (text: string) => mail.write(address, text),
     attach: (files: File[]) => mail.attach(address, files),
     removePhoto: (index: number) => mail.removePhoto(address, index),
     kept: !session || drafts.kept(session),
-    send: () => act({}),
+    send: (anyway = false) => act({ anyway }),
+    answer: (requestId: string, choice: number) => act({ answer: { requestId, choice } }),
     takeBack: (item: Waiting, edit: boolean) => act({ item, edit }),
     onDenied: () => void client.invalidateQueries({ queryKey }),
   };
@@ -158,17 +163,28 @@ function WaitingList({
   );
 }
 
-/** Why the box is closed. This matters more than what became of the last message. */
-function closedBecause(talk: Conversation) {
+/** Why the box is hard-closed and cannot accept words at all. */
+function hardClosed(talk: Conversation) {
   if (!talk.terminalOnly && !talk.transcript) return `Can’t find ${talk.name}’s conversation. Use the terminal instead.`;
   if (talk.terminalOnly) return `${talk.name} can only be answered in the terminal.`;
   if (talk.readOnly) return `You can read ${talk.name} here, but not send.`;
-  if (talk.status === "blocked") return `${talk.name} is waiting for an answer. Give it on the phone page.`;
-  if (talk.stopped) return `${talk.name} can’t take a message just now. The phone page says why.`;
   return "";
 }
 
-function doing(talk: Conversation) {
+/** Why the singer is paused right now (yields to fresh action notices from answering or sending). */
+function pausedBecause(talk: Conversation, settling: string | null) {
+  if (talk.stopped) return talk.canSendAnyway ? `${talk.name} is out of usage just now. You can send anyway.` : `${talk.name} is out of usage just now.`;
+  if (talk.status === "blocked") {
+    const active = talk.request && talk.request.id !== settling ? talk.request : null;
+    if (active?.answered) return `${talk.name} is waiting.`;
+    return `${talk.name} is waiting for an answer.`;
+  }
+  return "";
+}
+
+function doing(talk: Conversation, settling: string | null) {
+  if (talk.status === "blocked" && !talk.stopped && talk.request && talk.request.id !== settling && talk.request.choices.length && !talk.request.answered)
+    return `${talk.name}: Asking.`;
   if (!talk.canSend && !talk.canQueue) return `${talk.name} can’t take a message just now.`;
   return `${talk.name}: ${talk.status}.`;
 }
@@ -261,7 +277,8 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
     !!talk.queue.aside.length ||
     !!now.notice ||
     !!unsendable(now.draft) ||
-    !!closedBecause(talk) ||
+    !!hardClosed(talk) ||
+    !!pausedBecause(talk, now.settling) ||
     !!now.photos.images.length ||
     now.photos.loading ||
     !!now.photos.error;
@@ -304,7 +321,7 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
             onDenied={now.onDenied}
           />
         ) : turn.pictures ? (
-          <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>
+          <p className="px-3 text-muted-foreground">This picture is unavailable.</p>
         ) : null
       }
       renderActions={renderActions}
@@ -345,8 +362,10 @@ type Composing = Omit<Open, "trouble" | "address" | "bar"> & {
 };
 
 function Composer({ talk, offline, closed, nook, portrait, under, form, box, aloud, latestReply, waitingPrefix, wordsOnly, onBeforeSpeak, keyboard, ...now }: Composing) {
-  const { draft, photos, busy, queueing, notice, session } = now;
+  const { draft, photos, busy, queueing, notice, session, settling } = now;
   const { scrollToEnd } = useMessageScroller();
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  const focusStatus = useRef(false);
   const [boxFocused, setBoxFocused] = useState(false);
   const [waitingOpen, setWaitingOpen] = useState(false);
   const [heldBoxHeight, setHeldBoxHeight] = useState<number | null>(null);
@@ -392,13 +411,18 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   useKeptPlace(under);
   // The words belong to the session in the box, so nothing goes until the page shows that one too.
   const open = !offline && talk.draftKey === session && (talk.canSend || talk.canQueue);
-  const ready = open && !busy && !photos.loading && (!!draft.trim() || !!photos.images.length) && !unsendable(draft) && (!photos.images.length || talk.photos === true);
+  const canSubmitDraft = !busy && !photos.loading && (!!draft.trim() || !!photos.images.length) && !unsendable(draft) && (!photos.images.length || talk.photos === true);
+  const ready = open && canSubmitDraft;
+  const showAnyway = !closed && !offline && talk.draftKey === session && talk.canSendAnyway === true;
+  const anywayReady = showAnyway && canSubmitDraft;
+  const request = offline || closed || talk.stopped || talk.status !== "blocked" || (talk.request && talk.request.id === settling) ? null : (talk.request ?? null);
   const said =
-    closedBecause(talk) ||
+    hardClosed(talk) ||
     unsendable(draft) ||
     (photos.loading && "Preparing photo…") ||
     aloud.trouble ||
     notice ||
+    pausedBecause(talk, settling) ||
     photos.error ||
     talk.queue.problem ||
     (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
@@ -410,8 +434,25 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     event?.preventDefault();
     if (!ready) return;
     aloud.stop();
-    if ((await now.send()) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
+    if ((await now.send(false)) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
   }
+  async function sendAnyway() {
+    if (!anywayReady) return;
+    aloud.stop();
+    if (await now.send(true)) scrollToEnd({ behavior: "auto" });
+  }
+  async function choose(requestId: string, choice: number) {
+    aloud.stop();
+    focusStatus.current = true;
+    await now.answer(requestId, choice);
+  }
+  useEffect(() => {
+    if (!focusStatus.current || busy) return;
+    focusStatus.current = false;
+    const active = document.activeElement;
+    if (active !== box.current && (!active || active === document.body || !active.isConnected || under.current?.contains(active)))
+      statusLine.current?.focus({ preventScroll: true });
+  }, [busy, notice, settling, box, under]);
   async function takeBack(item: Waiting, edit: boolean) {
     if (edit && (draft.trim() || photos.images.length || photos.loading)) {
       await now.takeBack(item, edit);
@@ -425,6 +466,17 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
       {above && <NookFigure nook={nook} />}
       {/* The box needs the room the keyboard takes. */}
       <div className={keyboard ? "hidden" : "contents"}>
+      <ApprovalCard
+        request={request}
+        blocked={talk.status === "blocked" && !settling}
+        stopped={talk.stopped}
+        closed={closed}
+        offline={offline}
+        name={talk.name}
+        busy={busy}
+        onBeforeAnswer={aloud.stop}
+        onChoose={(choice) => request && void choose(request.id, choice)}
+      />
       <WaitingList talk={talk} session={session} busy={busy || offline} queueing={queueing} takeBack={takeBack} onSummaryPress={holdDraftHeight} onOpenChange={setWaitingOpen} />
       </div>
       <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
@@ -432,8 +484,8 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
         {!hideStatus && portrait}
         <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          <p role="status" tabIndex={-1} className={hideStatus ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
-            {said || doing(talk)}
+          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+            {said || doing(talk, settling)}
           </p>
           {latestReply && (
             <ReadAloudButton
@@ -450,6 +502,18 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
           )}
         </div>
         </div>
+        {showAnyway && (
+          <Button
+            type="button"
+            variant="outline"
+            focusableWhenDisabled
+            disabled={!anywayReady}
+            className="h-auto min-h-[44px] w-full border-accent text-accent aria-disabled:opacity-50"
+            onClick={() => void sendAnyway()}
+          >
+            Send anyway
+          </Button>
+        )}
         {!closed && (
           <>
             <PhotoTray images={photos.images} disabled={busy} onRemove={now.removePhoto} />

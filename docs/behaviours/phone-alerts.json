@@ -318,7 +318,12 @@
       "status": "built"
     },
     {
-      "name": "An older page that doesn't answer is loaded again, and gets there",
+      "name": "A page that doesn't answer is never loaded again, so nothing unsent is lost",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "Two taps close together end on the later one, though the page was too busy to hear either",
       "verify": "screen",
       "status": "built"
     },

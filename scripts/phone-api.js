@@ -74,7 +74,17 @@ const validAnswer = ({ id, answer }) =>
   Number.isInteger(answer.choice) &&
   answer.choice >= 0;
 
-const plainly = ["key", "draftKey", "id", "text", "queue", "images"];
+const plainSend = ["key", "draftKey", "id", "text", "queue", "images"];
+const plainAnyway = ["key", "draftKey", "id", "text", "images", "anyway"];
+const plainAnswer = ["key", "id", "answer"];
+
+function plainAllowed(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return false;
+  const keys = Object.keys(input);
+  if (input.answer !== undefined) return keys.every((name) => plainAnswer.includes(name));
+  if (input.anyway !== undefined) return input.anyway === true && keys.every((name) => plainAnyway.includes(name));
+  return keys.every((name) => plainSend.includes(name));
+}
 
 function chat({ host, login, queue, screens }) {
   const key = randomUUID();
@@ -86,7 +96,7 @@ function chat({ host, login, queue, screens }) {
     const snapshot = await source.read();
     return { source, snapshot, waiting: await queue?.view(source, snapshot), key };
   }
-  // A plain request may carry words and validated photos, to send now or to wait. Answers and sending anyway are refused.
+  // A plain request may carry words and validated photos (to send, queue, or send anyway), or one explicit request answer.
   const handle = async (req, res, asked, identified = false, when = screens?.asked(), plain = false) => {
     const fail = (code) => res.writeHead(code).end();
     const h = req.headers;
@@ -110,7 +120,7 @@ function chat({ host, login, queue, screens }) {
       } catch (code) {
         return fail(code);
       }
-      if (plain && !(input && Object.keys(input).every((name) => plainly.includes(name)))) return fail(400);
+      if (plain && !plainAllowed(input)) return fail(400);
       // The queue knows its own repeats, and confirms them.
       const later = input?.queue === true;
       if (input?.key !== key || (!later && (busy || used.has(input.id))))

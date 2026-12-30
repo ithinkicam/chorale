@@ -1,9 +1,11 @@
 // The React app's own route, /chorale/react/. The built files are read once, as the server starts, so a
 // request can only ever name one of them and never reaches the disk. Off unless CHORALE_REACT_ENABLED is "1".
+import { webEntry } from "./entry.js";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isImageId } from "../../../mobile/photos/rules.js";
+import { resumeDetails } from "./resume.js";
 
 // From the start of the path, so /chorale/api/room/react is never ours. Serve may drop /chorale.
 const route = /^(?:\/chorale)?\/react(?=[/?]|$)/;
@@ -20,7 +22,9 @@ export function policy(host, shell) {
     ["script-src", own, ...hashes].join(" "),
     `style-src ${own}`,
     "style-src-attr 'unsafe-inline'",
-    "img-src data:",
+    `img-src data: https://${host}/chorale/icon-48.png https://${host}/chorale/icon-180.png https://${host}/chorale/icon-192.png https://${host}/chorale/icon-512.png`,
+    `manifest-src https://${host}/chorale/manifest.webmanifest`,
+    `worker-src https://${host}/chorale/sw.js`,
     // Not the phone's own API: CSP can't tell a read from a send, so this page has a route of its own.
     `connect-src https://${host}/chorale/check-access https://${host}/chorale/react/api/`,
     "base-uri 'none'",
@@ -61,7 +65,8 @@ export function load(root, host) {
   if (!named.length) throw Error("The page wasn't built for /chorale/react/");
   const missing = named.find((name) => !assets.has(name));
   if (missing) throw Error("The page names a missing file: " + missing);
-  return { shell, assets, policy: policy(host, shell.toString()) };
+  const version = /<meta name="chorale-version" content="([a-f0-9]{16})"/.exec(shell.toString())?.[1] ?? null;
+  return { shell, assets, version, policy: policy(host, shell.toString()) };
 }
 
 // What the live look may see. A conversation also has a key for sending, a queue and a private note
@@ -75,14 +80,37 @@ const shown = ({ name, status, transcript, face, turns }) => ({
   turns: turns.map(({ id, by, text, images }) => ({ id, by, text, ...(images?.length && { pictures: images.length }) })),
 });
 
-// What a page that can send also needs: which session it is, the server's key, what is waiting, and the
-// singer's note about where they left off, which the read-only look never has.
+const stopOf = (value) => {
+  if (!value || typeof value !== "object") return null;
+  const { until } = value;
+  return until === null || (typeof until === "number" && Number.isFinite(until)) ? { until } : null;
+};
+
+const requestOf = (value) => {
+  const { id, heading, text, cut, choices, answered } = value ?? {};
+  if (
+    typeof id !== "string" ||
+    !/^[a-f0-9]{32}$/.test(id) ||
+    typeof heading !== "string" ||
+    typeof text !== "string" ||
+    !Array.isArray(choices) ||
+    !choices.every((label) => typeof label === "string" && label)
+  )
+    return null;
+  return { id, heading, text, cut: cut !== false, choices, ...(answered === true && { answered: true }) };
+};
+
+// What a page that can send also needs: which session it is, the server's key, what is waiting, any active
+// usage stop or permission request, and the singer's note about where they left off, which the read-only look never has.
 const talking = ({ snapshot, waiting, key }, left) => {
   const base = shown({
     ...snapshot,
     // A line about a stop or a gap isn't a message, so without an ID nobody can bookmark it.
     turns: snapshot.turns.map((turn) => (turn.stop || turn.gap ? { ...turn, id: undefined } : turn)),
   });
+  const open = snapshot.transcript === true && snapshot.readOnly !== true && snapshot.terminalOnly !== true;
+  const stop = stopOf(snapshot.stop);
+  const request = open && !stop && snapshot.status === "blocked" ? requestOf(snapshot.request) : null;
   return {
     ...base,
     // Validated 32-hex IDs only, and only in talk mode. The read-only look keeps `pictures` count alone.
@@ -101,9 +129,12 @@ const talking = ({ snapshot, waiting, key }, left) => {
     draftKey: snapshot.draftKey ?? null,
     canSend: snapshot.canSend === true,
     canQueue: waiting?.canQueue === true,
+    ...(open && stop && snapshot.canSendAnyway === true && { canSendAnyway: true }),
     readOnly: snapshot.readOnly === true,
     terminalOnly: snapshot.terminalOnly === true,
     stopped: !!snapshot.stop,
+    ...(stop && { stop }),
+    ...(request && { request }),
     photos: true,
     queue: waiting?.queue ?? null,
     left: left ?? null,
@@ -146,8 +177,8 @@ async function roster(singers, waiting) {
   };
 }
 
-/** A running singer's profile. The session, folder and resume command stay on the phone's own page. */
-async function profile(singers, address) {
+/** A running singer's profile, with how to pick up their conversation unless there is a reason not to say. */
+async function profile(singers, address, isPrivate) {
   const agent = await singers.about(address);
   if (!agent) return null;
   const { terms, story } = agent.chosen ?? {};
@@ -158,6 +189,7 @@ async function profile(singers, address) {
     gender: plain(terms?.gender),
     pronouns: plain(terms?.pronouns),
     story: story ? { about: story.about ?? null, keepsake: story.keepsake ?? null, memories: story.memories ?? [] } : null,
+    ...(await resumeDetails(singers, agent, isPrivate)),
   };
 }
 
@@ -196,6 +228,14 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       warn("React route has nothing to serve: " + error.message);
     }
   return (req, res) => {
+    if (build && sending && env.CHORALE_WEB_PRIMARY === "1" && req.method === "GET") {
+      const location = webEntry(req.url);
+      if (location) {
+        if (!granted(req.headers, true)) res.writeHead(403).end();
+        else res.writeHead(302, { Location: location, "Cache-Control": "no-store" }).end();
+        return true;
+      }
+    }
     const found = root && route.exec(req.url);
     if (!found) return false;
     const path = req.url.slice(found[0].length).split("?")[0].replace(/^\//, "");
@@ -224,7 +264,7 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       if (req.method !== "GET") return answer(405, { Allow: "GET" });
       (async () => {
         if (!agents && !usage) return answer(404);
-        const found = !agents ? await plans(usage) : address === undefined ? await roster(singers, talk.waiting) : await profile(singers, decodeURIComponent(address));
+        const found = !agents ? await plans(usage) : address === undefined ? await roster(singers, talk.waiting) : await profile(singers, decodeURIComponent(address), talk.isPrivate);
         return found ? answer(200, { "Content-Type": "application/json" }, JSON.stringify(found)) : answer(404);
       })().catch(() => answer(503));
       return true;
@@ -286,6 +326,12 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       talk[shelf](req, res);
       return true;
     }
+    // Cami's own profile, by the phone's own handler, which checks the grant and the version again.
+    if (sending && talk.cami && path === "api/cami") {
+      res.setHeader("Cache-Control", "no-store");
+      talk.cami(req, res);
+      return true;
+    }
     // Who has gone home, the way back to them, and calling one of them back. Sending anyone home stays on the phone's page.
     if (sending && talk.away && path === "api/away") {
       res.setHeader("Cache-Control", "no-store");
@@ -305,6 +351,7 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
     }
     if (!reading) return answer(405, { Allow: "GET, HEAD" });
     if (!build) return answer(503);
+    if (path === "api/version") return answer(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }, JSON.stringify(build.version));
     if (page) {
       res.setHeader("Content-Security-Policy", build.policy);
       return answer(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": build.shell.length }, build.shell);

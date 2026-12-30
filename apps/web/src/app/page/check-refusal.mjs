@@ -177,3 +177,22 @@ test("gone home is put away with an error on another refusal, never re-asked or 
   off();
   stop();
 });
+
+test("an open profile goes with a refusal met elsewhere, says so, and adds no asking of its own", async () => {
+  const { client, held, stop } = reading(async (name) => (await soon(5), name));
+  let looks = 0;
+  const profile = new QueryObserver(client, { queryKey: ["talk-profile", "t9"], retry: false, gcTime: 0, queryFn: async () => (looks++, await soon(looks > 1 ? 100 : 5), "command " + looks) });
+  const leave = profile.subscribe(() => {});
+  await soon();
+  assert.equal(profile.getCurrentResult().data, "command 1");
+  void profile.refetch();
+  await new MutationObserver(client, { mutationFn: async () => { throw new Refused(403); } }).mutate().catch(() => {});
+  assert.deepEqual([profile.getCurrentResult().data, profile.getCurrentResult().error?.status], [undefined, 403]);
+  await soon(200);
+  assert.deepEqual([profile.getCurrentResult().data, looks], [undefined, 2], "the answer on its way never lands");
+  assert.deepEqual(held(), ["room", "projects chorale", "projects elsewhere", "margin pretend-kettle"]);
+  await profile.refetch();
+  assert.equal(profile.getCurrentResult().data, "command 3");
+  leave();
+  stop();
+});

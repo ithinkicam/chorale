@@ -333,6 +333,25 @@ for (const [width, size] of [[320, 30], [390, 20]])
     await close();
   });
 
+test("a new build offers a reload and leaves a Green Room draft alone", async () => {
+  const { page, box, close } = await open("room", { width: 320, size: 30 });
+  await box.fill("An unfinished thought");
+  await box.blur();
+  assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/chorale/manifest.webmanifest");
+  await page.route("**/api/version", (request) => request.fulfill({ json: "0000000000000000" }));
+
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
+  const reload = page.getByRole("button", { name: "New version · Reload" });
+  await reload.waitFor();
+  assert.equal(await box.inputValue(), "An unfinished thought");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await Promise.all([page.waitForEvent("load"), reload.click()]);
+  await box.waitFor();
+  assert.equal(await box.inputValue(), "An unfinished thought");
+  await close();
+});
+
 const stubPush = (page, { status = 403, holdPost } = {}) => {
   const keyBase64 = btoa(String.fromCharCode(4, 1, 2, 3));
   return Promise.all([
@@ -350,7 +369,7 @@ const stubPush = (page, { status = 403, holdPost } = {}) => {
         unsubscribe: async () => true,
       };
       Object.defineProperty(navigator, "serviceWorker", {
-        value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub, subscribe: async () => sub } }) },
+        value: { getRegistration: async () => ({ update: async () => {}, pushManager: { getSubscription: async () => sub, subscribe: async () => sub } }), addEventListener() {} },
         configurable: true,
       });
     }),
@@ -441,5 +460,94 @@ test("a 403 from api/push after closing Settings clears an open conversation eve
   await page.getByRole("alert").filter({ hasText: "Can’t reach the Mac. Trying again." }).waitFor();
   await page.waitForTimeout(500);
   assert.equal(/invented song/.test(await page.locator("main").innerText()), false);
+  await close();
+});
+
+test("Reload waits for a memory-only passing thought after navigation, until it is cleared", async () => {
+  const { page, kettle, to, close } = await open("projects", {
+    setup: (p) =>
+      Promise.all([
+        p.addInitScript(() => {
+          const orig = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (this === window.localStorage) throw new DOMException("blocked", "SecurityError");
+            return orig.call(this, key, value);
+          };
+        }),
+        p.route("**/api/version", (request) => request.fulfill({ json: "0000000000000000" })),
+      ]),
+  });
+  await kettle.waitFor();
+  const box = page.getByRole("textbox", { name: "Your thought" });
+  await box.fill("A memory thought");
+  await page.getByRole("status").filter({ hasText: "This browser won’t save it, so it goes when you reload or close the page." }).waitFor();
+  await to("Singers");
+  let loads = 0;
+  page.on("load", () => loads++);
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
+  const reload = page.getByRole("button", { name: "New version · Reload" });
+  await reload.waitFor();
+  await reload.click();
+  await page.getByRole("status").filter({ hasText: "A draft or thought couldn’t be saved. Copy it and clear it before reloading." }).waitFor();
+  assert.equal(loads, 0);
+  await settings.click();
+  await to("Projects");
+  await page.getByRole("button", { name: "Keep this thought" }).click();
+  await to("Green Room");
+  await settings.click();
+  await reload.click();
+  await page.getByRole("status").filter({ hasText: "A draft or thought couldn’t be saved. Copy it and clear it before reloading." }).waitFor();
+  assert.equal(loads, 0);
+  await settings.click();
+  await to("Projects");
+  await page.getByRole("button", { name: "Remove: A memory thought" }).click();
+  await to("Singers");
+  await settings.click();
+  await Promise.all([page.waitForEvent("load"), reload.click()]);
+  await close();
+});
+
+test("a margin draft warns when storage is blocked and guards Reload after navigation, until cleared", async () => {
+  const { page, kettle, to, close } = await open("projects", {
+    setup: (p) =>
+      Promise.all([
+        p.addInitScript(() => {
+          const orig = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (this === window.sessionStorage) throw new DOMException("blocked", "SecurityError");
+            return orig.call(this, key, value);
+          };
+        }),
+        p.route("**/api/version", (request) => request.fulfill({ json: "0000000000000000" })),
+      ]),
+  });
+  await kettle.waitFor();
+  await kettle.click();
+  await page.getByText("In the margin").click();
+  const box = page.getByRole("textbox", { name: "Leave a note for the next singer" });
+  await box.fill("A margin draft");
+  const warning = "This browser won’t save your draft, so it goes when you reload or close the page.";
+  await page.getByRole("status").filter({ hasText: warning }).waitFor();
+  await to("Singers");
+  let loads = 0;
+  page.on("load", () => loads++);
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
+  const reload = page.getByRole("button", { name: "New version · Reload" });
+  await reload.waitFor();
+  await reload.click();
+  await page.getByRole("status").filter({ hasText: "A draft or thought couldn’t be saved. Copy it and clear it before reloading." }).waitFor();
+  assert.equal(loads, 0);
+  await settings.click();
+  await to("Projects");
+  await kettle.click();
+  await page.getByText("In the margin").click();
+  assert.equal(await box.inputValue(), "A margin draft");
+  await page.getByRole("status").filter({ hasText: warning }).waitFor();
+  await box.fill("");
+  assert.equal((await page.getByRole("status").filter({ hasText: warning }).count()), 0);
+  await settings.click();
+  await Promise.all([page.waitForEvent("load"), reload.click()]);
   await close();
 });

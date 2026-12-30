@@ -552,7 +552,7 @@ for (const width of [320, 390]) {
 test(`[${browserName}] read-only view never renders transcript images, recipient isolation holds, and revoked grant clears words and images`, async () => {
   // Read-only view keeps plain placeholder and no images array.
   const ro = await open(390, "?live=true");
-  await ro.page.getByText("Pictures are on the phone page.").waitFor();
+  await ro.page.getByText("Pictures are hidden in read-only mode.").waitFor();
   assert.equal(await ro.transcriptPhotos.count(), 0);
   await ro.close();
 

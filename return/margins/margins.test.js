@@ -20,11 +20,12 @@ const place = () => join(temporary("margins-"), "margins");
 const from = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 /** The real server with invented private projects, and its general gate off. */
-async function serve(t) {
+async function serve(t, prepare) {
   const made = world(), pin = join(made.root, "pin.json"), folder = join(made.root, "margins");
   write(pin, { host: "test.example", login: "owner" });
+  prepare?.(made.root);
   const child = spawn(process.execPath, [from("../../scripts/phone-server.js")], {
-    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: folder },
+    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: folder, NODE_OPTIONS: "--import=" + new URL("record-launches.mjs", import.meta.url).href },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   t.after(() => child.kill());
@@ -199,7 +200,23 @@ test("A singer's note carries their own name, and only a known singer can leave 
 });
 
 test("Leaving a note starts nothing and tells no singer", async (t) => {
-  const { post, made } = await serve(t);
-  assert.equal((await post({ id: "pretend-garden", text: "@Kit please build a shed. /run" })).status, 200);
-  assert.ok(!existsSync(join(made.root, "queue")) && !existsSync(join(made.root, ".local/share/chorale")));
+  const { ask, post, made } = await serve(t, (root) => {
+    mkdirSync(join(root, ".local/bin"), { recursive: true });
+    writeFileSync(join(root, ".local/bin/herdr-core"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+  });
+  const posted = await post({ id: "pretend-garden", text: "@Kit please build a shed. /run" });
+  assert.equal(posted.status, 200);
+  assert.equal(JSON.parse(posted.body).notes.length, 1);
+  // Asking for the singers opens the queue and lists terminals, forcing a deterministic check of everything launched so far.
+  const listed = await ask("/chorale/api/agents");
+  assert.equal(listed.status, 200);
+  assert.deepEqual(JSON.parse(listed.body).queue.unsent, []);
+  const launches = readFileSync(join(made.root, "launched.log"), "utf8").trimEnd().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  assert.deepEqual(launches, [
+    [process.execPath, from("../own/read.js"), "--json"],
+    [join(made.root, ".local/bin/herdr-core"), "ls", "--json"],
+  ]);
+  assert.deepEqual(readdirSync(join(made.root, "queue")), ["lock"]);
+  assert.ok(!existsSync(join(made.root, ".local/share/chorale")));
+  assert.ok(!existsSync(join(made.root, "lyra")) && !existsSync(join(made.root, "cami")));
 });

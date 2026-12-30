@@ -62,9 +62,15 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
               {talk.turns.map((turn, i) => {
                 const id = turn.id ?? String(i);
                 const mine = turn.by === "Cami";
+                const stop = "stop" in turn && turn.stop === true;
                 return (
                   // Always drawn: Safari guesses the height of a row that isn't, and the words jump as the guess is put right.
                   <MessageScrollerItem key={id} messageId={id} className="[content-visibility:visible]">
+                    {stop ? (
+                      <div role="status" className="rounded-xl border border-(--c-waiting) bg-card px-3 py-2 text-base break-words text-(--c-waiting)">
+                        {turn.text}
+                      </div>
+                    ) : (
                     <Message align={mine ? "end" : "start"} className="text-base">
                       <MessageContent className="gap-0">
                         <MessageHeader className="px-0 text-sm">{keep ? <Speaker turn={turn.id}>{turn.by}</Speaker> : turn.by}</MessageHeader>
@@ -74,11 +80,12 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
                             : <BubbleContent className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} onOpenFile={onOpenFile} /></BubbleContent>}
                           {renderPictures
                             ? renderPictures(turn)
-                            : !!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are on the phone page.</p>}
+                            : !!turn.pictures && <p className="px-3 text-muted-foreground">Pictures are hidden in read-only mode.</p>}
                         </Bubble>
                         {renderActions?.(turn, id)}
                       </MessageContent>
                     </Message>
+                    )}
                   </MessageScrollerItem>
                 );
               })}

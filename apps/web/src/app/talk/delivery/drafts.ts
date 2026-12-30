@@ -1,6 +1,6 @@
 // Unsent words, kept on this device by the phone page's own code and under its names, one for each session. The same
 // singer's draft is there on both pages, and a message sent to wait keeps its name if it is tried again from the other.
-import { savedDrafts } from "../../../../../mobile/drafts.js";
+import { savedDrafts } from "../../../../../../mobile/drafts.js";
 
 export type Unsure = { id: string; text: string; photos?: number };
 
@@ -19,6 +19,7 @@ export function draftsIn(storage: Storage | undefined) {
       tell();
     },
     /** False when a draft would be lost with the page. */
+    memoryOnly: () => [...spare.values()].some(Boolean),
     kept: (key: string) => !spare.has(key),
     unsure: (key: string): Unsure | null => saved.unsure(key),
     setUnsure: (key: string, record: Unsure | null) => saved.setUnsure(key, record),

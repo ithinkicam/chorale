@@ -982,10 +982,11 @@ test("combined Settings with both AloudSettings and AlertSettings passes axe and
       unsubscribe: async () => true,
     };
     const fakeReg = {
+      update: async () => {},
       pushManager: { getSubscription: async () => fakeSub, subscribe: async () => fakeSub },
     };
     Object.defineProperty(navigator, "serviceWorker", {
-      value: { getRegistration: async () => fakeReg },
+      value: { getRegistration: async () => fakeReg, addEventListener() {} },
       configurable: true,
     });
   }, [...keyBytes]);

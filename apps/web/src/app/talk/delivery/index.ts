@@ -1,32 +1,37 @@
 // What happens to a message and its draft, by the phone page's rules in mobile/phone.js. A draft is let go only once
 // the Mac has said it has the words. It holds one record for each singer, outside React, so leaving
 // a conversation while a message is on its way and coming back can't send it a second time.
-import { handedOver, queueFrom, sentNotice } from "../../../../../mobile/queue.js";
-import { nameToRepeat, settle } from "../../../../../mobile/photos/unsure.js";
-import type { Left } from "../../stand";
+import { handedOver, queueFrom, sentNotice } from "../../../../../../mobile/queue.js";
+import { nameToRepeat, settle } from "../../../../../../mobile/photos/unsure.js";
+import type { Left } from "../../../stand";
+import { answerErrorNotice, outcomeNotice, requestFrom, stopFrom } from "../approvals/model.js";
+import type { ApprovalRequest, UsageStop } from "../approvals/types";
 import type { Drafts } from "./drafts";
-import { isImageId, isValidJpegDataUrl, MAX_PHOTOS, sameImages } from "./photos/encode.js";
-import { EMPTY_PHOTO_DRAFT, photoDrafts } from "./photos/store.js";
-import type { PhotoDrafts } from "./photos/types";
+import { isImageId, isValidJpegDataUrl, MAX_PHOTOS, sameImages } from "../photos/encode.js";
+import { EMPTY_PHOTO_DRAFT, photoDrafts } from "../photos/store.js";
+import type { PhotoDrafts } from "../photos/types";
 
 export type Waiting = { id: string; text: string; photos: number; sending: boolean; why: string };
 export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
 export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[]; note?: true; stop?: true; gap?: true };
 export type Talk = {
   name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
-  key: string; draftKey: string | null; canSend: boolean; canQueue: boolean;
-  readOnly: boolean; terminalOnly: boolean; stopped: boolean; photos?: boolean; queue: Queue; left?: Left | null;
+  key: string; draftKey: string | null; canSend: boolean; canQueue: boolean; canSendAnyway?: boolean;
+  readOnly: boolean; terminalOnly: boolean; stopped: boolean; stop?: UsageStop | null; request?: ApprovalRequest | null;
+  photos?: boolean; queue: Queue; left?: Left | null;
 };
-export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true };
+export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true; anyway?: true };
+export type OutgoingAnswer = { key: string; id: string; answer: { request: string; choice: number } };
 /** Each of these throws the status the Mac refused with, or something else when no answer came. */
 export type Mac = {
   read: (address: string, signal: AbortSignal) => Promise<Talk>;
   send: (address: string, message: Outgoing) => Promise<{ landed?: string }>;
+  answer?: (address: string, message: OutgoingAnswer) => Promise<{ outcome?: string }>;
   edit: (id: string) => Promise<{ text: string; images: string[] }>;
   remove: (id: string) => Promise<unknown>;
 };
-/** `delivered` counts the messages known to have reached the singer while the page was open. `queueing` stays true while a queued send is in flight so a poll cannot show the item before the draft clears. */
-export type State = { session: string | null; busy: boolean; queueing: boolean; notice: string; delivered: number };
+/** `delivered` counts the messages known to have reached the singer while the page was open. `queueing` stays true while a queued send is in flight so a poll cannot show the item before the draft clears. `settling` holds a request ID just answered until a fresh poll replaces it. */
+export type State = { session: string | null; busy: boolean; queueing: boolean; notice: string; delivered: number; settling: string | null };
 
 /**
  * For every live query and mutation. Left alone, TanStack Query holds a send while the phone is offline and sends it
@@ -37,7 +42,7 @@ export const unattended = { networkMode: "always", retry: false } as const;
 /** Words to begin a message with, and the singer they are for. */
 export type Start = { name: string; text: string };
 
-const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0 };
+const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0, settling: null };
 export const statusOf = (error: unknown) => (error as { status?: number } | null)?.status ?? 0;
 
 /** Checked before the page trusts it with a draft. */
@@ -50,6 +55,9 @@ export function talkFrom(value: unknown): Talk {
   )
     throw Error("Not a conversation");
   const open = read.transcript === true && read.readOnly !== true && read.terminalOnly !== true && !!read.draftKey;
+  const stop = stopFrom(read.stop);
+  const stopped = !!stop || read.stopped === true;
+  const request = open && !stopped && read.status === "blocked" ? requestFrom(read.request) : null;
   return {
     ...read,
     turns: read.turns.map((turn) => {
@@ -57,8 +65,12 @@ export function talkFrom(value: unknown): Talk {
       const ids = turn.images.filter(isImageId);
       return ids.length ? { ...turn, images: ids } : { ...turn, images: undefined };
     }),
+    stopped,
+    stop,
+    request,
     canSend: open && read.canSend === true && read.status !== "blocked",
     canQueue: open && read.canQueue === true,
+    canSendAnyway: open && stopped && read.canSendAnyway === true && read.status !== "blocked",
     photos: read.photos === true,
     queue: queueFrom(read.queue) as Queue,
   };
@@ -88,6 +100,8 @@ export function deliveries(
   photos: PhotoDrafts = photoDrafts(),
 ) {
   const states = new Map<string, State>();
+  const lastSeen = new Map<string, { status: string; stopped: boolean }>();
+  const keepOverPause = new Set<string>();
   const held = new Map<string, { at: number; items: Map<string, unknown> }>();
   const unsurePhotos = new Map<string, { id: string; text: string; images: string[] }>();
   let start: ({ address: string } & Start) | null = null;
@@ -125,16 +139,28 @@ export function deliveries(
 
   /** A fresh look at the conversation. Only a session the Mac has just named may take over the box. */
   function seen(address: string, talk: Talk) {
-    const { session, notice, busy } = state(address);
+    const { session, notice, busy, settling } = state(address);
+    const was = lastSeen.get(address);
+    lastSeen.set(address, { status: talk.status, stopped: talk.stopped });
     const now = talk.draftKey;
+    const newlyPaused =
+      !busy &&
+      !!was &&
+      ((talk.status === "blocked" && was.status !== "blocked") || (talk.stopped && !was.stopped));
     if (now && session && now !== session) {
       held.delete(address);
       const hadDraft = drafts.get(session) || photos.get(session).images.length || photos.get(session).loading;
+      if (hadDraft) keepOverPause.add(address);
+      else keepOverPause.delete(address);
       change(address, {
         session: now,
+        settling: null,
         notice: hadDraft ? `${talk.name}’s session changed. Your earlier draft was not carried over.` : "",
       });
     } else if (now && !session) change(address, { session: now });
+    else if (settling && (talk.status !== "blocked" || talk.request?.id !== settling || talk.request?.answered === true))
+      change(address, { settling: null });
+    else if (newlyPaused && notice && !keepOverPause.has(address)) change(address, { notice: "" });
     // No key means the session isn't known for now, so the last real one stays.
     if (!now) return;
     drafts.remember(now, address);
@@ -159,6 +185,7 @@ export function deliveries(
     const { session, busy, notice } = state(address);
     if (!session) return;
     drafts.set(session, text);
+    keepOverPause.delete(address);
     if (!busy && notice) change(address, { notice: "" });
   }
 
@@ -177,16 +204,16 @@ export function deliveries(
     photos.removeAt(session, index);
   }
 
-  /** Sends this session's draft, or leaves it to wait. True once the Mac has taken it. */
-  async function send(address: string, talk: Talk) {
+  /** Sends this session's draft, queues it, or sends through a usage stop when `anyway` is true. True once the Mac has taken it. */
+  async function send(address: string, talk: Talk, anyway = false) {
     const { draftKey, key, name } = talk;
     const { busy, session } = state(address);
+    const later = !anyway && talk.canQueue;
     // The session on the page must be the one whose draft is in the box.
-    if (busy || !draftKey || draftKey !== session || !(talk.canSend || talk.canQueue)) return false;
+    if (busy || !draftKey || draftKey !== session || !(anyway ? talk.canSendAnyway : later || talk.canSend)) return false;
     const text = drafts.get(draftKey);
     const { images, loading } = photos.get(draftKey);
     if (loading || (!text.trim() && !images.length) || unsendable(text) || (images.length && talk.photos !== true)) return false;
-    const later = talk.canQueue;
     // The same message tried again keeps its name, so the Mac takes it once.
     const id = (later && nameToRepeat(unanswered(draftKey), inBox(draftKey))) || newId();
     if (later) {
@@ -194,6 +221,7 @@ export function deliveries(
       if (images.length) unsurePhotos.set(draftKey, { id, text, images });
       else unsurePhotos.delete(draftKey);
     }
+    keepOverPause.delete(address);
     change(address, { busy: true, queueing: later, notice: later ? "Queueing…" : "Sending…" });
     const moved = () => state(address).session !== draftKey;
     try {
@@ -204,6 +232,7 @@ export function deliveries(
         text,
         ...(images.length && { images }),
         ...(later && { queue: true as const }),
+        ...(anyway && { anyway: true as const }),
       };
       const reply = await mac.send(address, message);
       if (later) {
@@ -220,7 +249,48 @@ export function deliveries(
       });
       return true;
     } catch (error) {
+      keepOverPause.add(address);
       change(address, { busy: false, queueing: false, notice: (moved() ? "Earlier session: " : "") + refusal(error, later) });
+      return false;
+    }
+  }
+
+  /** Answers the exact permission request on screen once. Shares `busy` with sending so neither can race the other. */
+  async function answer(address: string, talk: Talk, requestId: string, choice: number) {
+    const { busy, session, settling } = state(address);
+    const { draftKey, key, name, request } = talk;
+    const label = request?.choices[choice];
+    if (
+      !mac.answer ||
+      busy ||
+      !draftKey ||
+      draftKey !== session ||
+      talk.readOnly ||
+      talk.terminalOnly ||
+      !talk.transcript ||
+      talk.stopped ||
+      talk.status !== "blocked" ||
+      !request ||
+      request.answered ||
+      request.id !== requestId ||
+      request.id === settling ||
+      !label
+    )
+      return false;
+    keepOverPause.add(address);
+    change(address, { busy: true, queueing: false, notice: "Answering…" });
+    const moved = () => state(address).session !== draftKey;
+    try {
+      const reply = await mac.answer(address, { key, id: newId(), answer: { request: request.id, choice } });
+      const settled = reply?.outcome !== "waiting";
+      change(address, {
+        busy: false,
+        notice: (moved() ? "Earlier session: " : "") + outcomeNotice(reply?.outcome, label, name),
+        ...(settled && !moved() && { settling: request.id }),
+      });
+      return settled;
+    } catch (error) {
+      change(address, { busy: false, notice: (moved() ? "Earlier session: " : "") + answerErrorNotice(error) });
       return false;
     }
   }
@@ -234,6 +304,7 @@ export function deliveries(
       change(address, { notice: "Send or clear this draft first." });
       return false;
     }
+    keepOverPause.delete(address);
     change(address, { busy: true, notice: "" });
     const over = (notice: string, off: boolean) => {
       change(address, { busy: false, notice });
@@ -259,7 +330,7 @@ export function deliveries(
   }
 
   /** What leaving this page would lose: a message without its answer yet, and photos, which are never stored. */
-  const unsent = () => ({ sending: [...states.values()].some(({ busy }) => busy), photos: photos.held() });
+  const unsent = () => ({ sending: [...states.values()].some(({ busy }) => busy), photos: photos.held(), memoryOnly: drafts.memoryOnly() });
 
   return {
     state,
@@ -274,6 +345,7 @@ export function deliveries(
     attach,
     removePhoto,
     send,
+    answer,
     takeBack,
     subscribe(listener: () => void) {
       listeners.add(listener);

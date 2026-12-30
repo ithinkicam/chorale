@@ -68,8 +68,23 @@ export function chosen(saved, agent) {
   return { terms: termsOf(held), story: storyOf(held) };
 }
 
+/** The seat's own person has another seat that nobody can vouch for, so an older conversation may be open there. */
+const elsewhereInDoubt = ({ seats }, address) =>
+  Object.entries(seats).some(([at, { person, unsure }]) => at !== address && unsure && person === seats[address]?.person);
+
 export const faced = (source, singers) => ({
   ...source,
+  /** The conversation found in this terminal, or null if the roster or the terminal leaves any doubt whose it is. */
+  conversation() {
+    const saved = singers(), live = source.resume?.(), at = source.identity?.();
+    if (!live?.session || !at || !saved?.people || !saved.seats || saved.seats[at.address]?.unsure) return null;
+    const held = seatOf(saved, at.address);
+    // A new conversation can start here before the roster knows, and it isn't the old singer's.
+    if (held && !held.sessions?.includes(live.session)) return null;
+    const { command, session, earlier } = profileOf(saved, at, live, false);
+    const open = new Set(Object.values(saved.seats).map((seat) => seat?.session));
+    return { command, session, earlier: elsewhereInDoubt(saved, at.address) ? [] : earlier.filter((one) => !open.has(one)), folders: source.keeping?.().folders ?? [] };
+  },
   async read() {
     const snapshot = await source.read();
     const saved = singers();

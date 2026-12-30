@@ -8,8 +8,16 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" },
       { title: "Chorale" },
+      { name: "theme-color", content: "#100e24" },
     ],
-    links: [{ rel: "stylesheet", href: style }],
+    links: [
+      { rel: "stylesheet", href: style },
+      ...(import.meta.env.BASE_URL.startsWith("/chorale/") ? [
+        { rel: "manifest", href: "/chorale/manifest.webmanifest" },
+        { rel: "icon", href: "/chorale/icon-48.png" },
+        { rel: "apple-touch-icon", href: "/chorale/icon-180.png" },
+      ] : []),
+    ],
   }),
   component: Outlet,
   shellComponent: Shell,

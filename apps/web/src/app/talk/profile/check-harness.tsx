@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "../../../style.css";
 import { themes } from "../../../../../../shared/choir/themes.js";
 import { queryClient } from "../../../query-client";
+import { Refused } from "../../live-adapter";
 import { Usage } from "../usage";
 import { Profile } from "./index";
 
@@ -20,8 +21,12 @@ function Opened() {
   return <Profile address="t9" heading={heading} />;
 }
 
+const client = queryClient();
+// Something else on the page meets the refusal first.
+Object.assign(window, { refuseElsewhere: () => void client.fetchQuery({ queryKey: ["elsewhere"], retry: false, queryFn: () => Promise.reject(new Refused(403)) }).catch(() => {}) });
+
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={queryClient()}>
+  <QueryClientProvider client={client}>
     <main>{asked.get("part") === "profile" ? <Opened /> : <><h1>Chorale</h1><Usage /></>}</main>
   </QueryClientProvider>,
 );

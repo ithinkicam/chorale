@@ -3,7 +3,9 @@ import { useMutation } from "@tanstack/react-query";
 import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useVisibleHeight, wear } from "../frame";
+import { Reload, useUpdate } from "./update";
 import { Refused } from "../live-adapter";
+import { YourProfile } from "./me/entry";
 import { Places, type PlaceId } from "./places";
 import { TextSizeControls, useTextSizePreference } from "../preferences";
 import { AlertSettings } from "../talk/quiet";
@@ -15,6 +17,7 @@ export function usePage() {
   const [settings, setSettings] = useState(false);
   // Followed while the settings are closed too, and shared with the phone page.
   const text = useTextSizePreference();
+  const update = useUpdate(settings);
   const root = useRef<HTMLDivElement>(null);
   const keyboard = useVisibleHeight(root);
   // Opened from a link, nothing has colored the page yet. A theme chosen in the preview stays.
@@ -22,18 +25,19 @@ export function usePage() {
     if (!document.documentElement.style.getPropertyValue("--c-background")) wear("Midnight");
   }, []);
   const className = `[container-type:size] fixed inset-x-0 top-0 mx-auto flex h-dvh max-w-3xl flex-col overflow-y-auto pt-[env(safe-area-inset-top)] ${keyboard ? "" : "pb-[env(safe-area-inset-bottom)]"}`;
-  return { settings, setSettings, text, keyboard, frame: { ref: root, className } };
+  return { settings, setSettings, update, text, keyboard, frame: { ref: root, className } };
 }
 export type PageState = ReturnType<typeof usePage>;
 
-export const SettingsButton = ({ page: { settings, setSettings }, quiet }: { page: PageState; quiet?: boolean }) => (
-  <Button variant={quiet ? "ghost" : "outline"} className={iconButton} aria-expanded={settings} aria-controls="live-settings" onClick={() => setSettings(!settings)}>
-    <SettingsIcon className={quiet ? "size-[22px]" : ""} /><span className="sr-only">Settings</span>
+export const SettingsButton = ({ page: { settings, setSettings, update }, quiet }: { page: PageState; quiet?: boolean }) => (
+  <Button variant={quiet ? "ghost" : "outline"} className={iconButton} aria-description={update ? "New version available" : undefined} aria-expanded={settings} aria-controls="live-settings" onClick={() => setSettings(!settings)}>
+    {update && <span aria-hidden="true" className="text-accent">↑</span>}<SettingsIcon className={quiet ? "size-[22px]" : ""} /><span className="sr-only">Settings</span>
   </Button>
 );
 
-export const Settings = ({ page: { text }, children }: { page: PageState; children?: ReactNode }) => (
+export const Settings = ({ page: { text, update }, children }: { page: PageState; children?: ReactNode }) => (
   <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3 *:shrink-0">
+    {update && <Reload />}
     <TextSizeControls value={text.size} onChange={text.setSize} />
     {children}
   </section>
@@ -102,7 +106,7 @@ export function Page({ page, title, heading, back, tools, settings, writing, at,
         {tools}
         <SettingsButton quiet page={page} />
       </header>
-      {page.settings && !small && <Settings page={page}>{settings}<AlertSettings onDenied={() => reportDenied.mutate()} /></Settings>}
+      {page.settings && !small && <Settings page={page}><YourProfile />{settings}<AlertSettings onDenied={() => reportDenied.mutate()} /></Settings>}
       <main className="flex min-h-0 flex-1 flex-col">{children}</main>
       {at && !small && <Places at={at} />}
     </div>

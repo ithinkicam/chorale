@@ -9,7 +9,7 @@ type Away = { singers: Gone[]; june: { running: boolean; command?: string } | nu
 /** Where a name leads now: a running singer, or why nobody was opened and what can be done about it. */
 export type Found =
   | { singer: Singer }
-  | { why: string; call?: Gone; command?: string; choir?: true };
+  | { why: string; call?: Gone; command?: string; roster?: true };
 
 const text = (value: unknown) => typeof value === "string" && !!value;
 function awayFrom(value: unknown): Away {
@@ -68,11 +68,11 @@ export async function find(name: string): Promise<Found> {
   }
   const isJune = name === "June";
   const found = singers.filter((singer) => singer.name === name && (!isJune || singer.june));
-  if (found.length > 1) return { why: `More than one singer is called ${name} right now, so nobody was opened.`, choir: true };
+  if (found.length > 1) return { why: `More than one singer is called ${name} right now, so nobody was opened.`, roster: true };
   const [singer] = found;
   if (!singer) return gone(name);
   if (singer.remote) return { why: `${name} runs on another Mac, so use Herdr’s Terminal there.` };
   // A terminal can be given any name. Only a singer the Mac knows has a face.
-  if (!isJune && !singer.face) return { why: `A terminal is called ${name}, but the Mac can’t say it’s the same singer. Nobody was opened.`, choir: true };
+  if (!isJune && !singer.face) return { why: `A terminal is called ${name}, but the Mac can’t say it’s the same singer. Nobody was opened.`, roster: true };
   return { singer };
 }

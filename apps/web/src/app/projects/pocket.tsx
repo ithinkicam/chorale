@@ -1,9 +1,11 @@
 import { useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { pocket } from "../../../../../return/page/pocket.js";
+import { trackPassingThoughts } from "../../pending-note";
 
 const unsaved = "This browser won’t save it, so it goes when you reload or close the page.";
 const pockets = new Map<string | undefined, ReturnType<typeof pocket>>();
+trackPassingThoughts(() => [...pockets.values()].some((kept) => !kept.lasts() && (Boolean(kept.half()) || kept.look().thoughts.length > 0)));
 type Dropped = { thought: string; at: number }[];
 
 /** Passing thoughts, by the phone page's rules and under its names. They stay in this browser. */

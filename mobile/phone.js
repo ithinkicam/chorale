@@ -1350,14 +1350,18 @@ function go(url) {
 // An alert was tapped with the page open. Loading the page again would lose
 // photos, so it moves as its own links do. The worker does load it if this
 // doesn't answer.
+const heard = new Set();
 navigator.serviceWorker?.addEventListener("message", ({ data, ports }) => {
   if (typeof data?.open !== "string") return;
   const url = new URL(data.open, location.href);
   if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+  ports[0]?.postMessage(true);
+  // A page that was busy can hear an earlier tap again after a later one.
+  if (heard.has(data.tap)) return;
+  if (data.tap) heard.add(data.tap);
   for (const box of document.querySelectorAll("dialog[open]")) box.close();
   if (url.href !== location.href) go(url.href);
   else if ([...chats.values()].includes(current)) poll(current);
-  ports[0]?.postMessage(true);
 });
 // An iPhone can drop a page out of sight without another word.
 document.addEventListener("visibilitychange", () => {

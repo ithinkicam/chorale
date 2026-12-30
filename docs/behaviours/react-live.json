@@ -38,6 +38,18 @@
     {"name": "A conversation opened from the Green Room leads back to it by name, at the same place", "verify": "screen", "status": "built"},
     {"name": "An unsent note and a thought both last while she moves between the places", "verify": "screen", "status": "built"},
     {"name": "Gone home under the roster asks the Mac only when opened, and gives each singer their way back", "verify": "screen", "status": "built"},
-    {"name": "One call sent several times at once, as a browser may repeat it, starts one conversation", "verify": "test", "status": "built"}
+    {"name": "One call sent several times at once, as a browser may repeat it, starts one conversation", "verify": "test", "status": "built"},
+    {"name": "Open permission prompts render explicit terminal choices in an approval card, settle for 1000 ms before enabling, mark lasting choices, and answer once through the shared phone guard without retries", "verify": "screen", "status": "built"},
+    {"name": "Stale, refused, lost, unreadable, answered, offline, remote and stopped states keep drafts safe and never show clickable approval buttons", "verify": "screen", "status": "built"},
+    {"name": "Usage stops render as status notices, and Send anyway sends through an active stop with draft safety only when allowed", "verify": "screen", "status": "built"},
+    {"name": "Alerts are turned on here for the first time, with the phone page’s own worker, scope and subscription", "verify": "screen", "status": "built"},
+    {"name": "Refusing permission registers nothing", "verify": "screen", "status": "built"},
+    {"name": "An alert opens a singer, June or the list, with no page open", "verify": "screen", "status": "built"},
+    {"name": "An alert moves the open app without loading it, and unsent words and photos are kept", "verify": "screen", "status": "built"},
+    {"name": "An alert for what is already showing closes the settings and looks again", "verify": "screen", "status": "built"},
+    {"name": "A paused page moves when it wakes, and one that never answers is not loaded again", "verify": "screen", "status": "built"},
+    {"name": "With the phone page open too, the page used last is the one that moves", "verify": "screen", "status": "built"},
+    {"name": "Opening the app replaces an older worker in place, so a tap can’t load over an unsent photo", "verify": "screen", "status": "built"},
+    {"name": "Access refused while alerts are being turned on says so and takes the singers away", "verify": "screen", "status": "built"}
   ]
 }

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { answers, isCamiAuthor, since } from "../../../../../mobile/room/note.js";
-import { camiPicture } from "../../../../../shared/choir/portraits.js";
-import { portraitSvg } from "../../../../../shared/choir/svg.js";
 import { Button } from "@/components/ui/button";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
 import { faceUrl } from "../face";
+import { useEdits } from "../page/me/edits";
+import { pictureUrl } from "../page/me/profile";
 import { useLooks } from "../preferences/looks";
 import { trimURL, webURL } from "../talk/markdown/links";
 import { Portrait } from "../talk/roster/roster";
@@ -30,17 +30,11 @@ function Text({ text }: { text: string }) {
   return <p data-slot="words">{parts}{text.slice(done)}</p>;
 }
 
-/** The picture she chose for herself on the phone page. */
-function camiFace() {
-  let chosen: string | null = null;
-  try {
-    chosen = localStorage.getItem("choraleCamiPicture");
-  } catch {}
-  return `data:image/svg+xml,${encodeURIComponent(portraitSvg(camiPicture(chosen)))}`;
-}
+/** The picture she chose for herself. */
+const CamiFace = () => <img alt="" className="pixel" src={pictureUrl(useEdits().picture)} width={48} height={48} />;
 
 function Face({ author }: { author: Author }) {
-  if (isCamiAuthor(author)) return <img alt="" className="pixel" src={camiFace()} width={48} height={48} />;
+  if (isCamiAuthor(author)) return <CamiFace />;
   return <Portrait name={author.name} face={author.face ?? null} />;
 }
 

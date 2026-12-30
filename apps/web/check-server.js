@@ -60,7 +60,7 @@ before(async () => {
   child = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/phone-server.js", import.meta.url))], {
     env: {
       // Its own home, so the server can find no real Herdr, settings or conversations.
-      HOME: temp, CHORALE_PIN: join(temp, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1",
+      HOME: temp, CHORALE_PIN: join(temp, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1", CHORALE_REACT_SEND: "1", CHORALE_WEB_PRIMARY: "1",
       CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: fileURLToPath(new URL("dist/client", import.meta.url)),
       ...Object.fromEntries(["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"]
         .map((name) => [`CHORALE_${name}`, join(temp, name)])),
@@ -188,4 +188,21 @@ test("when the grant goes, live shows the refusal and drops the words", async ()
   assert.equal(await page.getByText("The invented lantern song.").count(), 0);
   allow = true;
   await context.close();
+});
+
+test("a Home Screen launch stays in scope and the old rehearsal link survives", async () => {
+  const { page, context, response } = await visit("/chorale/");
+  try {
+    assert.equal(response.url(), origin + "/chorale/react/");
+    await page.locator('link[rel="manifest"]').waitFor({ state: "attached" });
+    const manifest = await context.request.get(origin + "/chorale/manifest.webmanifest");
+    assert.equal(manifest.status(), 200);
+    const { scope, start_url } = await manifest.json();
+    assert.equal(new URL(scope, manifest.url()).href, origin + "/chorale/");
+    assert.equal(new URL(start_url, manifest.url()).href, origin + "/chorale/");
+    await page.goto(origin + "/chorale/#lyra");
+    await page.waitForURL(origin + "/chorale/?classic=1#lyra", { timeout: 4500 });
+  } finally {
+    await context.close();
+  }
 });

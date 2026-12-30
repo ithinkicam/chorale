@@ -3,7 +3,7 @@ import { useSteady } from "../../live-adapter";
 import { unattended } from "../delivery";
 import { readTalk } from "../mac";
 
-/** `about` in scripts/phone/answers/react.js. The session, folder and resume command never come here. */
+/** `profile` in scripts/phone/answers/react.js. It has `where` and `resume` together, or `kept` to say why not. */
 export type SingerProfile = {
   address: string;
   name: string;
@@ -15,6 +15,9 @@ export type SingerProfile = {
   gender: string | null;
   pronouns: string | null;
   story: { about: string | null; keepsake: string | null; memories: string[] } | null;
+  where?: string;
+  resume?: { command: string | null; session: string; earlier: string[] };
+  kept?: "unsure" | "private" | "elsewhere";
 };
 
 /** Followed while it is open, and forgotten on leaving. */

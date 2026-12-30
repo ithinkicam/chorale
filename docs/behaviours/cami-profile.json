@@ -35,6 +35,13 @@
     {"name": "A picture chosen on another device is asked about like the words", "verify": "screen", "status": "built"},
     {"name": "Edits kept from before there were pictures are still there, and keep her picture", "verify": "screen", "status": "built"},
     {"name": "Stories fit 320 pixels with the largest text, read, edited and in conflict", "verify": "screen", "status": "built"},
+    {"name": "Cami's page in the web app keeps the phone page's rules, drafts and picture", "verify": "screen", "status": "built"},
+    {"name": "Settings in the web app opens Cami's page, and the read-only look has no way to it", "verify": "screen", "status": "built"},
+    {"name": "A refusal takes Cami's words off the page and keeps her edits on the device", "verify": "screen", "status": "built"},
+    {"name": "What came of a save she didn't wait for is said when she comes back", "verify": "screen", "status": "built"},
+    {"name": "After any refusal Cami's words stay hidden until her profile has been read again", "verify": "screen", "status": "built"},
+    {"name": "A press that lands as the buttons change never replaces a newer copy or drops her edits", "verify": "screen", "status": "built"},
+    {"name": "Edits the device can't keep stay on the page and say so", "verify": "screen", "status": "built"},
     {"name": "Cami's own page works on her phone against the live Mac", "verify": "screen", "status": "planned"}
   ]
 }

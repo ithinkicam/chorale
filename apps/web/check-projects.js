@@ -651,7 +651,17 @@ test("June is only the one the Mac says, and any doubt about a name opens nobody
     world.singers = here;
     await page.getByRole("button", { name: "Talk to " + name }).tap();
     await notice(page, said);
+    // The list here shows them all. Nothing on this page leads to the phone page's choir.
+    assert.equal(await page.getByRole("link", { name: "See all singers" }).count(), /More than one|A terminal is/.test(said) ? 1 : 0, said);
+    assert.equal(await page.locator('a[href*="view=agents"]').count(), 0);
   }
+  world.singers = [singers()[0], { ...singers()[0], address: "t5" }];
+  await page.getByRole("button", { name: "Talk to Wren" }).tap();
+  await page.getByRole("link", { name: "See all singers" }).tap();
+  await page.getByRole("link", { name: "Wren’s profile" }).first().waitFor();
+  assert.equal(new URL(page.url()).search, "");
+  await page.goBack();
+  await title("The pretend kettle").waitFor();
   world.fail = { "/api/talk/agents": 0 };
   await page.getByRole("button", { name: "Talk to June" }).tap();
   await notice(page, "Can’t reach the Mac. Nobody was opened. You can try again.");

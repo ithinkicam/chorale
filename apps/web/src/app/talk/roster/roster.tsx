@@ -54,7 +54,7 @@ function Row({ singer }: { singer: Singer }) {
 
 /** The list has an address only while answering is switched on, so here "not found" has another meaning. */
 const off = (error: Error | null) => error instanceof Refused && error.status === 404;
-const said = (error: Error) => (off(error) ? "Answering from here is switched off on the Mac. The phone page still works." : trouble(error));
+const said = (error: Error) => (off(error) ? "Answering from here is switched off on the Mac. Open the read-only view below." : trouble(error));
 
 /** Everyone who is singing. The portrait opens a profile and the rest of the row the conversation. */
 export function Roster({ singers, error, place, children }: { singers?: Singer[]; error: Error | null; place: Place; children?: ReactNode }) {

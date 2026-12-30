@@ -6,6 +6,7 @@ import { faceUrl } from "./face";
 import { Refused, trouble, useLiveConversation, useSingers, useTalkingSingers, type Listed } from "./live-adapter";
 import { iconButton, Page, Settings, SettingsButton, Switch, usePage } from "./page/page";
 import { useWordsOnly } from "./preferences";
+import { ToJune } from "./page/alerts/to-june";
 import { GoneHome } from "./talk/away/gone-home";
 import { Links } from "./talk/links";
 import { AloudSettings, useReadAloud } from "./talk/aloud";
@@ -51,7 +52,7 @@ function Lines({ address }: { address: string }) {
   return (
     <Thread talk={data} trouble={error && trouble(error)}>
       <p role="status" className="min-h-7 border-t border-border px-3 py-1 text-sm text-muted-foreground">
-        {data.name}: {data.status}. To answer, use the phone page.
+        {data.name}: {data.status}. This conversation is read only.
       </p>
     </Thread>
   );
@@ -91,7 +92,7 @@ const place: Place = { top: 0, from: null };
  * browser's Back closes it. It uses only the addresses that can send, which the read-only look never does.
  */
 export function Talking() {
-  const { agent, profile, links } = route.useSearch();
+  const { agent, profile, links, june } = route.useSearch();
   const finding = links !== undefined, away = !!agent || finding;
   const navigate = route.useNavigate(), router = useRouter();
   const from = useRouterState({ select: ({ location }) => location.state.from }) ?? "All singers";
@@ -123,6 +124,7 @@ export function Talking() {
   useEffect(() => {
     if (settings) aloud.stop();
   }, [settings, aloud.stop]);
+  const roster = <Roster singers={singers} error={error} place={place}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused && [403, 404].includes(error.status)) && <GoneHome />}{!(error instanceof Refused) && <Usage />}</Roster>;
   return (
     <Page page={page} at={away ? undefined : "singers"} writing={talking} back={away ? { name: from, go: back } : undefined}
       // The profile has the singer's name for its own heading, and a conversation takes focus itself.
@@ -134,7 +136,7 @@ export function Talking() {
         <AloudSettings aloud={aloud} open={settings} wordsOnly={talking && wordsOnly} />
       </>}>
       {finding ? <Links from={links} heading={heading} />
-        : !agent ? <Roster singers={singers} error={error} place={place}><NotSent people={unsent} heading={heading} />{!(error instanceof Refused && [403, 404].includes(error.status)) && <GoneHome />}{!(error instanceof Refused) && <Usage />}</Roster>
+        : !agent ? (june ? <ToJune profile={profile}>{roster}</ToJune> : roster)
         : profile ? <div className="min-h-0 flex-1 overflow-y-auto"><Profile key={agent} address={agent} heading={heading}>{linksFrom}</Profile></div>
         : <Talk key={agent} address={agent} bar={bar} keyboard={page.keyboard} aloud={aloud} />}
     </Page>

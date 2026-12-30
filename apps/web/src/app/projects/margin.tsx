@@ -4,6 +4,9 @@ import { Button } from "@/components/ui/button";
 import { statusOf, unattended } from "../talk/delivery";
 import { changeBeside, readBeside } from "../talk/mac";
 import { MessageBody } from "../talk/markdown";
+import { trackMarginDrafts } from "../../pending-note";
+
+const unsaved = "This browser won’t save your draft, so it goes when you reload or close the page.";
 
 type Note = { author: string; at?: number; text: string };
 function notesFrom({ notes }: { notes: Note[] }) {
@@ -12,7 +15,8 @@ function notesFrom({ notes }: { notes: Note[] }) {
 }
 
 // A half-written note stays in this tab under the phone page's name for it, and outlasts leaving while it is saved.
-const halves = new Map<string, string>(), listeners = new Set<() => void>();
+const halves = new Map<string, string>(), memoryOnly = new Set<string>(), listeners = new Set<() => void>();
+trackMarginDrafts(() => memoryOnly.size > 0);
 const place = (id: string) => "chorale-margin-draft:" + id;
 function half(id: string) {
   if (!halves.has(id)) {
@@ -29,7 +33,11 @@ function write(id: string, text: string) {
   try {
     if (text) sessionStorage.setItem(place(id), text);
     else sessionStorage.removeItem(place(id));
-  } catch {}
+    memoryOnly.delete(id);
+  } catch {
+    if (text) memoryOnly.add(id);
+    else memoryOnly.delete(id);
+  }
   listeners.forEach((listener) => listener());
 }
 function subscribe(listener: () => void) {
@@ -67,6 +75,8 @@ export function Margin({ id, onOpenFile }: { id: string; onOpenFile: (path: stri
     : read.error ? "Couldn’t read these notes."
     : leave.isSuccess ? "Kept with the project. Nobody was called."
     : read.data && !read.data.length ? "No notes yet." : "";
+  const warning = memoryOnly.has(id) ? unsaved : "";
+  const status = [said, warning].filter(Boolean).join(" ");
   const button = "h-auto min-h-[44px] max-w-full whitespace-normal";
   return (
     <details open={open} onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
@@ -93,7 +103,7 @@ export function Margin({ id, onOpenFile }: { id: string; onOpenFile: (path: stri
             void read.refetch();
           }}>Read again</Button>
         </div>
-        <p role="status" className="empty:hidden">{said}</p>
+        <p role="status" className="empty:hidden">{status}</p>
       </div>
     </details>
   );

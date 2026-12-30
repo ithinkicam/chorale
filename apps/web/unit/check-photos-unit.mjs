@@ -1,11 +1,11 @@
 // Unit checks for photoDrafts and delivery.ts photo recipient/draft/queue guards.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveries, talkFrom } from "./src/app/talk/delivery.ts";
-import { draftsIn } from "./src/app/talk/drafts.ts";
-import { isImageId, isValidJpegDataUrl } from "./src/app/talk/photos/encode.js";
-import { nameToRepeat, settle } from "../../mobile/photos/unsure.js";
-import { photoDrafts } from "./src/app/talk/photos/store.js";
+import { deliveries, talkFrom } from "../src/app/talk/delivery/index.ts";
+import { draftsIn } from "../src/app/talk/delivery/drafts.ts";
+import { isImageId, isValidJpegDataUrl } from "../src/app/talk/photos/encode.js";
+import { nameToRepeat, settle } from "../../../mobile/photos/unsure.js";
+import { photoDrafts } from "../src/app/talk/photos/store.js";
 
 const JPEG =
   "data:image/jpeg;base64," +

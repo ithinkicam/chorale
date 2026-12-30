@@ -12,6 +12,7 @@ import react from "@vitejs/plugin-react";
 import * as engines from "playwright";
 import { build } from "vite";
 import { reactRoute } from "../../../../../../scripts/phone/answers/react.js";
+import { resumeCommand } from "../../../../../../shared/choir/people.js";
 import { grantGate } from "../../../../../../scripts/phone/grant.js";
 
 const web = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -20,6 +21,7 @@ const shots = process.env.PROFILE_SHOTS;
 const base = "/chorale/react/";
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const minute = 60000;
+const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const face = "api/faces/251100-claude-working-603995.svg";
 let server, browser, origin, world;
 
@@ -42,9 +44,11 @@ before(async () => {
     const path = req.url.split("?")[0];
     if (path.startsWith(base + "api/")) {
       world.asked.push(path.slice(base.length));
+      // Access is what it was when the look was asked for.
+      const { allow } = world;
       if (world.wait) await new Promise((done) => setTimeout(done, world.wait));
       if (world.down) return req.socket.destroy();
-      Object.assign(req.headers, { "tailscale-user-login": "owner", "tailscale-app-capabilities": JSON.stringify({ "chorale.local/cap/access": world.allow ? [{ access: true }] : [] }) });
+      Object.assign(req.headers, { "tailscale-user-login": "owner", "tailscale-app-capabilities": JSON.stringify({ "chorale.local/cap/access": allow ? [{ access: true }] : [] }) });
       return route(req, res);
     }
     const file = path === base ? "index.html" : path.slice(base.length);
@@ -60,8 +64,8 @@ before(async () => {
   route = reactRoute({
     env: { CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: release, CHORALE_REACT_SEND: "1" }, host, warn() {},
     granted: grantGate("1", { host, login: "owner" }),
-    singers: { about: async (address) => (address === "t9" ? world.singer : null) },
-    talk: {}, usage: async () => world.plans,
+    singers: { about: async (address) => (address === "t9" ? world.singer : null), conversation: async () => world.open },
+    talk: { isPrivate: async (session) => world.closed.includes(session) }, usage: async () => world.plans,
   });
   browser = await engines[process.env.WEB_BROWSER ?? "chromium"].launch();
 });
@@ -73,9 +77,10 @@ after(async () => {
 beforeEach(() => {
   const at = Date.now();
   world = {
-    asked: [], allow: true, down: false,
+    asked: [], allow: true, down: false, closed: [],
+    open: { command: resumeCommand("claude-code", id(3), "/made-up/kept in/a folder"), session: id(3), earlier: [id(1), id(2)], folders: ["/made-up/kept in/a folder", "/made-up/kept-on-the-mac"] },
     singer: {
-      address: "t9", name: "Invented Wren", face, app: "codex", status: "blocked", where: "secret folder", remote: false,
+      address: "t9", name: "Invented Wren", face, app: "codex", status: "blocked", where: "Songs / 4", remote: false,
       chosen: {
         terms: { gender: "Neutral", pronouns: "ze/zir <b>or</b> name only, whichever comes to hand first" },
         story: { about: "I count rests out loud.\nEven the long ones.", keepsake: "<img src=x onerror=alert(1)>", memories: ["The night the pitch pipe rolled under the organ", "Incomprehensibilities".repeat(6)] },
@@ -108,6 +113,7 @@ for (const width of [320, 390])
     test(`both fit and pass axe at ${width} pixels with ${size} pixel text`, async () => {
       const profile = await open("profile", { width, size });
       await profile.page.getByText("I count rests out loud.").waitFor();
+      assert.deepEqual(await profile.page.evaluate(() => [...document.querySelectorAll("article *")].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => el.outerHTML.slice(0, 200))), []);
       assert.equal(await fits(profile.page), true);
       await passes(profile.page);
       await shoot(profile.page, `profile-${width}-${size}`);
@@ -135,9 +141,9 @@ test("a profile shows the singer's words as written, never as markup, and takes 
   assert.equal(await heading.innerText(), "Invented Wren");
   // The check page focuses it at once, before the Mac has answered.
   assert.equal(await heading.evaluate((el) => el === document.activeElement), true);
-  assert.deepEqual(await page.locator("dt, dd").allInnerTexts(), ["Grammatical gender", "Neutral", "Program", "Codex", "Status", "Waiting"]);
+  assert.deepEqual(await page.locator("dt, dd").allInnerTexts(), ["Grammatical gender", "Neutral", "Program", "Codex", "Status", "Waiting", "Runs in", "Songs / 4", "Session", id(3)]);
   assert.deepEqual(world.asked, ["api/talk/agents/t9/profile"]);
-  assert.equal((await page.content()).includes("secret folder"), false);
+  assert.equal((await page.content()).includes("kept-on-the-mac"), false);
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
   await context.close();
 });
@@ -148,8 +154,94 @@ test("a profile follows a change, and leaves blank parts out", async () => {
   world.singer = { ...world.singer, stopped: true, chosen: null };
   await page.clock.runFor(6000);
   await page.getByText("Out of usage").waitFor();
-  assert.deepEqual(await page.getByRole("heading").allInnerTexts(), ["Invented Wren", "Details"]);
+  assert.deepEqual(await page.getByRole("heading").allInnerTexts(), ["Invented Wren", "Details", "Resume", "Earlier conversations"]);
   assert.equal(await page.getByText("ze/zir").count(), 0);
+  await context.close();
+});
+
+test("the way to resume is copied as written, with the conversations before it", async () => {
+  const { page, context } = await open("profile");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (words) => void (window.copied = words) } }));
+  await page.getByRole("heading", { name: "Resume" }).waitFor();
+  await page.getByText("Use this on the Mac only once their terminal has closed").waitFor();
+  assert.equal(await page.locator("article code").innerText(), world.open.command);
+  assert.deepEqual(await page.getByRole("listitem").filter({ hasText: "00000000-" }).allInnerTexts(), [id(1), id(2)]);
+  const copy = page.getByRole("button", { name: "Copy the command" });
+  assert.ok((await copy.boundingBox()).height >= 44);
+  await copy.tap();
+  assert.equal(await page.evaluate(() => window.copied), world.open.command);
+  assert.ok(world.asked.every((path) => path === "api/talk/agents/t9/profile"));
+  assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.equal(page.url().includes(id(3)), false);
+  await context.close();
+});
+
+test("the command, session and earlier conversations go as soon as the Mac isn't sure, and come back with it", async () => {
+  const none = async (page) => assert.doesNotMatch(await page.locator("article").innerText(), /00000000-|--resume|Songs|made-up/);
+  const { page, context } = await open("profile");
+  const known = world.open, command = page.locator("article code");
+  await command.waitFor();
+  world.open = null;
+  await page.clock.runFor(6000);
+  await page.getByText("The Mac can’t tell right now which conversation is open here.").waitFor();
+  await none(page);
+  world.open = known;
+  await page.clock.runFor(6000);
+  await command.waitFor();
+  world.closed = [id(3)];
+  await page.clock.runFor(6000);
+  await page.getByText("This conversation is private").waitFor();
+  await none(page);
+  world.closed = [];
+  await page.clock.runFor(6000);
+  await command.waitFor();
+  // What was true before the Mac stopped answering may not be now. The words they chose still are.
+  world.down = true;
+  await page.clock.runFor(6000);
+  await page.getByText("The Mac can’t be asked just now, so no command is shown.").waitFor();
+  await none(page);
+  assert.equal(await page.getByText("Neutral").count(), 1);
+  world.down = false;
+  await page.clock.runFor(6000);
+  await command.waitFor();
+  await context.close();
+});
+
+test("a singer on another Mac has no resume details, and an earlier private conversation isn't listed", async () => {
+  world.closed = [id(1)];
+  const near = await open("profile");
+  await near.page.getByText(id(2)).waitFor();
+  assert.equal(await near.page.getByText(id(1)).count(), 0);
+  await near.context.close();
+  world.singer = { ...world.singer, remote: true };
+  const { page, context } = await open("profile");
+  await page.getByText("can only be seen in its own terminal").waitFor();
+  assert.doesNotMatch(await page.locator("article").innerText(), /00000000-|--resume|Songs|made-up/);
+  await context.close();
+});
+
+test("a refusal met elsewhere takes the resume details away at once, even from an answer on its way", async () => {
+  const { page, context } = await open("profile");
+  await page.locator("article code").waitFor();
+  // The next look is on its way, allowed when it was asked, as something else on the page is refused.
+  world.wait = 1500;
+  const before = world.asked.length;
+  await page.clock.runFor(5100);
+  for (let i = 0; i < 40 && world.asked.length === before; i++) await page.waitForTimeout(25);
+  world.allow = false;
+  const late = page.waitForResponse((answer) => answer.status() === 200).catch(() => null);
+  await page.evaluate(() => window.refuseElsewhere());
+  await page.waitForTimeout(100);
+  assert.doesNotMatch(await page.locator("article").innerText(), /00000000-|Neutral/, "gone at once");
+  await Promise.race([late, page.waitForTimeout(2000)]);
+  await page.waitForTimeout(100);
+  assert.doesNotMatch(await page.locator("article").innerText(), /00000000-|Neutral/, "an old answer doesn't bring it back");
+  await page.getByRole("alert").filter({ hasText: "isn’t allowed" }).waitFor();
+  assert.equal(await page.getByText("Neutral").count(), 0);
+  world.allow = true;
+  world.wait = 0;
+  await page.clock.runFor(6000);
+  await page.locator("article code").waitFor();
   await context.close();
 });
 

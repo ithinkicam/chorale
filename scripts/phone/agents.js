@@ -182,6 +182,14 @@ export function agentDirectory({
     return agent ? withStop(agent) : null;
   }
 
+  /** Which conversation is open in a terminal here, checked just now, or null when that isn't certain. */
+  async function conversation(address) {
+    const here = await june();
+    // With no record of June, only the pin says who is there, and nothing has checked it.
+    if (here?.pinOnly && here.address === address) return null;
+    return (await open(address))?.conversation?.() ?? null;
+  }
+
   async function open(address) {
     const here = await june();
     const agent = (await listing(here)).find((a) => a.address === address);
@@ -222,5 +230,5 @@ export function agentDirectory({
   /** The singers on this Mac, with the turn each is on. */
   const resting = async () => (await listing(await june())).filter(({ remote }) => !remote);
 
-  return { list, about, open, resting };
+  return { list, about, conversation, open, resting };
 }

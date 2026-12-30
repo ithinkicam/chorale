@@ -1,15 +1,14 @@
 // Wires AlertQuietControls into React Settings using the existing guarded `api/push` route
-// and the phone page's `choraleAlerts` preference key. Never registers a new service worker
-// under the React route's strict `default-src 'none'` CSP.
+// and the phone page's `choraleAlerts` preference key. The worker is the phone page's too, and is
+// registered only when Cami turns alerts on.
 import { useEffect, useRef, useState } from "react";
 import { asBefore, ENABLE_ERROR, ENABLE_NOT_READY, PERMISSION_DENIED, validChoices } from "./model.js";
 import { AlertQuietControls } from "./quiet-controls";
 import { createPushApiClient, keyMatches, readStoredAlerts, writeStoredAlerts } from "./transport.js";
 import type { AlertChoices, QuietTransport } from "./types";
+import { alertHome, subscribeHere } from "./worker";
 
-const PHONE_SCOPE = "/chorale/";
 const ACCESS_DENIED = "This device isn’t allowed to manage alerts.";
-const REGISTER_ON_PHONE = "Turn on alerts on the phone page first.";
 
 const statusOf = (error: unknown) =>
   typeof error === "number" ? error : ((error as { status?: number } | null)?.status ?? 0);
@@ -76,12 +75,15 @@ export function AlertSettings({ baseUrl = import.meta.env.BASE_URL, onDenied }: 
     const sync = async (sub: PushSubscription, wanted: AlertChoices | null): Promise<AlertChoices> => {
       const payload = { ...sub.toJSON(), ...(wanted ? { choices: wanted } : {}) };
       const { choices = null, usual = asBefore } = await api.post(payload);
+      // The Mac has none for this address yet, but this phone remembers what she chose.
+      const remembered = !wanted && !validChoices(choices) && readStoredAlerts(storage);
+      if (remembered) return sync(sub, remembered);
       const confirmed = (validChoices(choices) ?? validChoices(usual) ?? asBefore) as AlertChoices;
       writeStoredAlerts(storage, confirmed);
       return confirmed;
     };
 
-    const makeTransport = (registration: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>): QuietTransport => ({
+    const makeTransport = (key: Uint8Array<ArrayBuffer>): QuietTransport => ({
       async save(choices) {
         if (!subscription) throw makeError403();
         try {
@@ -96,10 +98,7 @@ export function AlertSettings({ baseUrl = import.meta.env.BASE_URL, onDenied }: 
         if (permission !== "granted") {
           throw Object.assign(new Error(PERMISSION_DENIED), { userMessage: PERMISSION_DENIED });
         }
-        const sub = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: key,
-        });
+        const sub = await subscribeHere(key);
         subscription = sub;
         try {
           return await sync(sub, readStoredAlerts(storage));
@@ -127,16 +126,12 @@ export function AlertSettings({ baseUrl = import.meta.env.BASE_URL, onDenied }: 
         setView({ kind: "note", text: PERMISSION_DENIED });
         return;
       }
-      const registration = await navigator.serviceWorker.getRegistration(PHONE_SCOPE);
+      const registration = await navigator.serviceWorker.getRegistration(alertHome);
       if (cancelled) return;
-      if (!registration) {
-        setView({ kind: "note", text: REGISTER_ON_PHONE });
-        return;
-      }
       const key = await api.getKey(controller.signal);
       if (cancelled) return;
-      const transport = makeTransport(registration, key);
-      if (Notification.permission !== "granted") {
+      const transport = makeTransport(key);
+      if (!registration || Notification.permission !== "granted") {
         setView({ kind: "ready", enabled: false, choices: readStoredAlerts(storage) ?? asBefore, transport });
         return;
       }

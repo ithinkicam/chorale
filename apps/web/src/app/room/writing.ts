@@ -1,5 +1,6 @@
 // Cami's unsent note, by the phone page's rules and under its name on this device, so the two pages share it. It lives
 // outside React: leaving the room while a note is on its way and coming back can't post it a second time.
+import { trackRoomNote } from "../../pending-note";
 import { useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { isCamiAuthor, loadRoomDraft, newClientId, oneLine, roomDraftKey, roomLength, roomMaxText, saveRoomDraft } from "../../../../../mobile/room/note.js";
@@ -13,6 +14,7 @@ type State = { text: string; replyTo: { id: string; name: string } | null; clien
 let state: State = { ...loadRoomDraft(), sending: false, said: "" };
 // Whether this device has the note. If it wouldn't keep the words, they are only here.
 let kept = true;
+trackRoomNote(() => ({ sending: state.sending, memoryOnly: !kept && !!state.text }));
 const listeners = new Set<() => void>();
 /** The phone page or another tab may have changed the note, so what the device has comes first. */
 function catchUp() {

@@ -162,6 +162,19 @@ describe("Tapping an alert", { concurrency: 3, timeout: 60000 }, () => {
     await close();
   });
 
+  test("Two taps close together end on the later one, though the page was too busy to hear either", async () => {
+    const { page, base, tap, close } = await mac();
+    await page.evaluate(() => void setTimeout(() => { for (const end = Date.now() + 4500; Date.now() < end;); }, 50));
+    await new Promise((done) => setTimeout(done, 200));
+    const first = tap(rook);
+    await new Promise((done) => setTimeout(done, 800));
+    await Promise.all([first, tap("./")]);
+    await page.getByRole("heading", { name: "The choir" }).waitFor();
+    await page.waitForTimeout(2500);
+    assert.equal(at(page, base), "./");
+    await close();
+  });
+
   test("An alert never takes the page outside Chorale", async () => {
     const { page, base, tap, close } = await mac();
     await tap("https://other.example/?view=live&agent=t3");
@@ -170,7 +183,7 @@ describe("Tapping an alert", { concurrency: 3, timeout: 60000 }, () => {
     await close();
   });
 
-  test("An older page that doesn't answer is loaded again, and gets there", async () => {
+  test("An older page that doesn't answer is never loaded again, so nothing unsent is lost", async () => {
     const { page, base, tap, kept, close } = await mac({ oldPage: true });
     if (!process.env.CHORALE_OLD_PHONE) {
       await page.addInitScript(() => {
@@ -182,9 +195,9 @@ describe("Tapping an alert", { concurrency: 3, timeout: 60000 }, () => {
       await page.reload();
       await page.evaluate(() => (window.kept = true));
     }
+    await page.locator("textarea").fill("Only words");
     await tap(rook);
-    await page.getByText("Rook says hello.").waitFor();
-    assert.deepEqual([at(page, base), await kept()], [rook, false]);
+    assert.deepEqual([at(page, base), await kept(), await page.locator("textarea").inputValue()], [wren, true, "Only words"]);
     await close();
   });
 

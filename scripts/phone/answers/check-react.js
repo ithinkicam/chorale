@@ -112,7 +112,9 @@ test("with the grant, it serves the shell, hashed files and nothing else", async
       `script-src https://${host}/chorale/react/assets/ 'sha256-${hash}'`,
       `style-src https://${host}/chorale/react/assets/`,
       "style-src-attr 'unsafe-inline'",
-      "img-src data:",
+      `img-src data: https://${host}/chorale/icon-48.png https://${host}/chorale/icon-180.png https://${host}/chorale/icon-192.png https://${host}/chorale/icon-512.png`,
+      `manifest-src https://${host}/chorale/manifest.webmanifest`,
+    `worker-src https://${host}/chorale/sw.js`,
       `connect-src https://${host}/chorale/check-access https://${host}/chorale/react/api/`,
       "base-uri 'none'",
       "form-action 'none'",
@@ -251,6 +253,30 @@ test("the running server says who has gone home only with sending on, and only w
   assert.equal((await (await serve(t, temp, settings)).get(at)).status, 404);
 });
 
+test("the running server gives a singer's resume details, and none once the conversation is private", async (t) => {
+  const temp = await fixture(t), bin = join(temp, ".local", "bin"), session = "00000000-0000-4000-8000-000000000007";
+  const day = join(temp, ".codex", "sessions", "2026", "01", "02"), left = join(temp, "room", "left");
+  for (const folder of [bin, day, left]) await mkdir(folder, { recursive: true });
+  await writeFile(join(day, `rollout-2026-01-02T03-04-05-${session}.jsonl`), "{}\n");
+  const answers = {
+    ls: { terminals: [{ address: "t9", state: "live", status: "idle", agent: "codex", name: "x", where: "Songs / 9" }] },
+    get: { state: "live", created_ms: 1, cwd: temp, foreground: { pid: process.pid, argv: ["codex", "resume", session], cwd: temp }, status: { app: "codex", state: "idle" } },
+  };
+  await writeFile(join(bin, "herdr-core"), `#!${process.execPath}\nconsole.log(JSON.stringify(${JSON.stringify(answers)}[process.argv[2]]));\n`, { mode: 0o755 });
+  const face = { skin: 1, hair: 2, style: 3, glasses: false, beard: false, moustache: false };
+  await writeFile(join(temp, "shared.json"), JSON.stringify({ "chorale-dev.people": { people: { p: { name: "Wren", face, app: "codex", sessions: [session] } }, seats: { t9: { person: "p", session, pid: process.pid, since: 1 } } } }));
+  const { get } = await serve(t, temp, { ...on(temp), HOME: temp, HERDR_APP_HOME: temp, CHORALE_REACT_SEND: "1" });
+  const at = "/chorale/react/api/talk/agents/t9/profile";
+  const { status, body } = await get(at);
+  assert.equal(status, 200, body);
+  assert.deepEqual([JSON.parse(body).where, JSON.parse(body).resume], ["Songs / 9", { command: "codex resume " + session, session, earlier: [] }]);
+  assert.deepEqual([(await get(at, ungranted)).status, (await get(at, ungranted)).body], [403, ""]);
+  await writeFile(join(left, createHash("sha256").update(session).digest("hex") + ".private"), "");
+  const closed = await get(at);
+  assert.equal(JSON.parse(closed.body).kept, "private");
+  assert.ok(!closed.body.includes(session) && !closed.body.includes("Songs"));
+});
+
 test("the phone's own routes answer as before", async (t) => {
   const temp = await fixture(t);
   const { get } = await serve(t, temp, on(temp));
@@ -340,4 +366,27 @@ test("without a pin nobody is let in", async (t) => {
   const temp = await fixture(t);
   const { get } = await serve(t, temp, { ...on(temp), CHORALE_PIN: "" });
   assert.equal((await get("/chorale/react/")).status, 403);
+});
+
+test("the installed app keeps the grant, old links and a way back", async (t) => {
+  const temp = await fixture(t);
+  const { get } = await serve(t, temp, { ...on(temp), HOME: temp, CHORALE_REACT_SEND: "1", CHORALE_WEB_PRIMARY: "1" });
+  for (const [path, tail] of [
+    ["/", ""], ["/chorale/", ""], ["/chorale?view=room", "room"],
+    ["/?view=projects&project=one", "projects?project=one"],
+    ["/?view=cami", "me"], ["/?view=profile", "?view=profile"],
+    ["/?view=live", "?view=live"], ["/?view=live&agent=far%2Ft9", "?view=live&agent=far%2Ft9"],
+    ["/?view=profile&agent=t11", "?view=profile&agent=t11&profile=true"],
+    ["/?next=https://elsewhere.example", ""],
+  ]) {
+    assert.equal((await get(path, ungranted)).status, 403);
+    const { status, headers } = await get(path);
+    assert.equal(status, 302, path);
+    assert.equal(headers.location, "/chorale/react/" + tail);
+    assert.equal(headers["cache-control"], "no-store");
+  }
+  for (const path of ["/?classic=1", "/?view=live&agent=", "/?view=live&agent=bad!", "/chorale/sw.js", "/react/"])
+    assert.equal((await get(path)).headers.location, undefined);
+  assert.equal((await get("/react/api/version", ungranted)).status, 403);
+  assert.equal((await get("/react/api/version")).status, 200);
 });
