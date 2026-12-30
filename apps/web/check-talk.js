@@ -1266,3 +1266,24 @@ test("leaving and returning while queueing keeps waiting messages visible", asyn
   await says("Removed.");
   await close();
 });
+
+test("device type preserves the chosen size and the compact ledge expands for words", async () => {
+  const { page, box, close } = await open({ width: 390, big: true });
+  const ledge = page.locator(".message-box");
+  const height = async () => (await ledge.boundingBox()).height;
+  const empty = await height();
+  await box.fill("A line for the choir");
+  assert.ok(await height() > empty);
+  await box.fill("");
+  assert.equal(await height(), empty);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const follow = page.getByLabel("Follow device text size");
+  if (await page.evaluate(() => CSS.supports("font", "-apple-system-body"))) {
+    await follow.check();
+    await page.waitForFunction(() => document.documentElement.hasAttribute("data-device-type"));
+    assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /IBM Plex Mono/);
+    await follow.uncheck();
+    await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === "30px");
+  } else assert.equal(await follow.count(), 0);
+  await close();
+});

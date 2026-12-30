@@ -368,6 +368,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   const focusStatus = useRef(false);
   const [boxFocused, setBoxFocused] = useState(false);
   const [waitingOpen, setWaitingOpen] = useState(false);
+  const heldEmpty = useRef(false);
   const [heldBoxHeight, setHeldBoxHeight] = useState<number | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const releaseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -384,6 +385,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     releaseTimer.current = undefined;
     const height = box.current?.offsetHeight ?? 0;
     if (!height) return;
+    heldEmpty.current = !box.current?.value;
     if (box.current) box.current.style.minHeight = `${height}px`;
     setHeldBoxHeight(height);
   }, [box]);
@@ -484,7 +486,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
         {!hideStatus && portrait}
         <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || (onBox && !said && talk.status === "idle" && !settling) ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || (onBox && !said && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status) && !settling) ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
             {said || doing(talk, settling)}
           </p>
           {latestReply && (
@@ -517,7 +519,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         {!closed && (
           <>
             <PhotoTray images={photos.images} disabled={busy} onRemove={now.removePhoto} />
-            <div className={`message-box w-full ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
+            <div data-empty={(heldBoxHeight === null ? !draft : heldEmpty.current) || undefined} className={`message-box w-full ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
               {onBox && <NookFigure nook={nook} />}
               {canAttach && <AttachButton disabled={busy || !open} count={photos.images.length} onSelect={now.attach} />}
               <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}

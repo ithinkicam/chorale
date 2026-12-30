@@ -141,3 +141,31 @@ mark {
     box-shadow: inset 3px 0 var(--c-focus);
   }
 }
+
+@supports (font: -apple-system-body) {
+  html[data-device-type] { font: -apple-system-body !important; }
+}
+.terminal-turn [data-slot="bubble-content"] { line-height: 1.4; }
+.terminal-turn .chorale-md p + p { margin-top: 8px; }
+[data-slot="message-scroller"] .jump-to-end {
+  inset-inline-start: 12px;
+  bottom: 4px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  translate: none;
+  border-radius: 50%;
+}
+.jump-to-end svg { width: 22px; height: 22px; }
+.message-box[data-empty] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.message-box[data-empty] textarea { flex: 1; }
+.message-box.chorale-nook-root[data-empty] {
+  padding-top: calc(var(--nook-feet) + 2px);
+}
+.message-box[data-empty] textarea { border-top-width: 0; padding-block: 4px; }

@@ -17,6 +17,21 @@ export function usePage() {
   const [settings, setSettings] = useState(false);
   // Followed while the settings are closed too, and shared with the phone page.
   const text = useTextSizePreference();
+  const [device, setDevice] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (!CSS.supports("font", "-apple-system-body")) return;
+    try {
+      const mode = localStorage.getItem("choraleTypeMode");
+      setDevice(mode === "device");
+    } catch { setDevice(false); }
+  }, []);
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-device-type", device === true);
+  }, [device]);
+  function followDevice(enabled: boolean) {
+    setDevice(enabled);
+    try { localStorage.setItem("choraleTypeMode", enabled ? "device" : "custom"); } catch {}
+  }
   const update = useUpdate(settings);
   const root = useRef<HTMLDivElement>(null);
   const keyboard = useVisibleHeight(root);
@@ -25,7 +40,7 @@ export function usePage() {
     if (!document.documentElement.style.getPropertyValue("--c-background")) wear("Midnight");
   }, []);
   const className = `[container-type:size] fixed inset-x-0 top-0 mx-auto flex h-dvh max-w-3xl flex-col overflow-y-auto pt-[env(safe-area-inset-top)] ${keyboard ? "" : "pb-[env(safe-area-inset-bottom)]"}`;
-  return { settings, setSettings, update, text, keyboard, frame: { ref: root, className } };
+  return { settings, setSettings, update, text, device, followDevice, keyboard, frame: { ref: root, className } };
 }
 export type PageState = ReturnType<typeof usePage>;
 
@@ -35,10 +50,14 @@ export const SettingsButton = ({ page: { settings, setSettings, update }, quiet 
   </Button>
 );
 
-export const Settings = ({ page: { text, update }, children }: { page: PageState; children?: ReactNode }) => (
+export const Settings = ({ page: { text, update, device, followDevice }, children }: { page: PageState; children?: ReactNode }) => (
   <section id="live-settings" aria-label="Settings" className="flex max-h-[50cqh] shrink-0 flex-col gap-2 overflow-y-auto border-b border-border p-3 *:shrink-0">
     {update && <Reload />}
-    <TextSizeControls value={text.size} onChange={text.setSize} />
+    {device !== null && <label className="flex min-h-[44px] items-center gap-2">
+      <input type="checkbox" className="size-[22px]" checked={device} onChange={event => followDevice(event.target.checked)} />
+      Follow device text size
+    </label>}
+    {!device && <TextSizeControls value={text.size} onChange={text.setSize} />}
     {children}
   </section>
 );
@@ -101,7 +120,7 @@ export function Page({ page, title, heading, back, tools, settings, writing, at,
         {back && <Button variant="ghost" className={iconButton} onClick={back.go}><ChevronLeftIcon className="size-[22px]" /><span className="sr-only">{back.name}</span></Button>}
         {/* The title gives way first where there's no room. */}
         {title === undefined ? <span className="flex-1" /> : (
-          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${back ? "@max-[280px]:sr-only" : "pl-[4px]"}`}>{title}</h1>
+          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-base font-semibold text-accent ${back ? "@max-[280px]:sr-only" : "pl-[4px]"}`}>{title}</h1>
         )}
         {tools}
         <SettingsButton quiet page={page} />

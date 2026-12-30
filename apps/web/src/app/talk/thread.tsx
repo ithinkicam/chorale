@@ -57,7 +57,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
         {trouble && <p role="alert" className="px-3 py-1 text-sm">{trouble}</p>}
         <MessageScroller className="h-auto min-h-[3rem] flex-1">
           <MessageScrollerViewport ref={viewport} aria-label={`Conversation with ${talk.name}`} className={holding ? "[overflow-anchor:none]" : ""}>
-            <MessageScrollerContent className={`gap-3 p-3 ${clear ? "chorale-nook-clearance" : ""}`} style={clear}>
+            <MessageScrollerContent className={`gap-[12px] px-[15px] py-[10px] ${clear ? "chorale-nook-clearance" : ""}`} style={clear}>
               {!talk.transcript && <p className="text-muted-foreground">The words of this conversation can’t be shown here.</p>}
               {talk.turns.map((turn, i) => {
                 const id = turn.id ?? String(i);
@@ -91,7 +91,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
               })}
             </MessageScrollerContent>
           </MessageScrollerViewport>
-          <MessageScrollerButton behavior={motion()} size="default" className="h-11 min-w-11" />
+          <MessageScrollerButton behavior={motion()} size="icon-sm" className="jump-to-end" />
         </MessageScroller>
         {children}
       </div>
