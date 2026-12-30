@@ -60,6 +60,8 @@ export type UseNookOptions = {
 };
 
 export type UseNookResult = {
+  frame?: NookFrame;
+  stage?: import("./activity").Stage;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   seated: boolean;
   looking: boolean;

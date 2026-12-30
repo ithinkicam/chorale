@@ -15,6 +15,7 @@ export type Waiting = { id: string; text: string; photos: number; sending: boole
 export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
 export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[]; note?: true; stop?: true; gap?: true };
 export type Talk = {
+  toolCount?: number;
   name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
   key: string; draftKey: string | null; canSend: boolean; canQueue: boolean; canSendAnyway?: boolean;
   readOnly: boolean; terminalOnly: boolean; stopped: boolean; stop?: UsageStop | null; request?: ApprovalRequest | null;

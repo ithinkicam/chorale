@@ -8,7 +8,7 @@ const mug = ["mmmmm...", "maaaamm.", "mwwwwm.m", "mwwwwmmm", "mwwwwm..", ".mmmm.
 function letters(box, left, top, rows, colors) {
   rows.forEach((row, y) => [...row].forEach((one, x) => colors[one] && box(left + x, top + y, 1, 1, colors[one])));
 }
-function scenery(box) {
+export function scenery(box) {
   box(1, 10, 2, 63, dark);
   box(3, 14, 1, 59, wood);
   for (let i = 0; i < 9; i++) {

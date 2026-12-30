@@ -19,6 +19,7 @@ type Props<Turn extends Read["turns"][number]> = {
   clear?: CSSProperties;
   /** Lets messages be bookmarked. Needs a `StandProvider` around it. */
   keep?: boolean;
+  activity?: ReactNode;
   onOpenFile?: (path: string) => void;
   /** Optional talk-only renderer for turn pictures. */
   renderPictures?: (turn: Turn) => ReactNode;
@@ -32,6 +33,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
   trouble,
   viewport: given,
   clear,
+  activity,
   keep = false,
   onOpenFile,
   renderPictures,
@@ -89,6 +91,14 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
                   </MessageScrollerItem>
                 );
               })}
+              {activity && <MessageScrollerItem messageId="activity" className="[content-visibility:visible]">
+                <Message align="start" className="terminal-turn">
+                  <MessageContent className="gap-0">
+                    <MessageHeader className="singer-label px-0 text-sm">{talk.name}</MessageHeader>
+                    {activity}
+                  </MessageContent>
+                </Message>
+              </MessageScrollerItem>}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton behavior={motion()} size="icon-sm" className="jump-to-end" />

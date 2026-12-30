@@ -10,6 +10,7 @@ import { StandButton, StandLedge, standLink, StandProvider } from "../../stand";
 import { faceUrl } from "../face";
 import { Files } from "../reader/files";
 import { Refused, trouble, useSteady } from "../live-adapter";
+import { Actor, type Stage } from "../nook/activity";
 import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../nook";
 import { useWordsOnly } from "../preferences";
 import { ALOUD_SAMPLE_ID, ReadAloudButton, type ReadAloudState } from "./aloud";
@@ -303,16 +304,21 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
   const delivery = useMemo<DeliveryEvent | null>(() => (now.delivered ? { id: now.delivered, kind: "confirmed" } : null), [now.delivered]);
   // What had arrived before this was opened is no longer news.
   const opened = useRef(now.delivered);
-  const nook = useNook({
+  const seat = useNook({
     portrait: talk.face, resolvePortrait: faceUrl, threadRef: viewport, composeRef: form, fallbackPortraitRef: portrait,
     delivery: now.delivered === opened.current ? null : delivery, wordsOnly, enabled: !closed, placement,
   });
+  const stage: Stage = closed || offline || wordsOnly ? "home"
+    : talk.stopped ? "asleep"
+    : talk.status === "blocked" && talk.request?.choices.length && !talk.request.answered && !now.settling && !now.keyboard ? "asking"
+    : talk.status === "working" ? "working" : "home";
+  const nook = { ...seat, stage };
   const link = useMemo(() => standLink(address), [address]);
   const loadImage = useCallback(
     (id: string, size: "small" | "large", signal: AbortSignal) => readTalkImage(address, id, size, signal),
     [address],
   );
-  const src = !nook.seated && !wordsOnly ? faceUrl(talk.face) : null;
+  const src = stage === "home" && !nook.seated && !wordsOnly ? faceUrl(talk.face) : null;
   return (
     // Only the session the Mac last named, so nothing is kept while it's unsure who is here.
     <StandProvider link={link} conversation={talk.draftKey === now.session ? now.session : null} name={talk.name} left={talk.left ?? null} viewport={viewport} draw={drawMessage}>
@@ -323,6 +329,10 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
     <Thread
       onOpenFile={closed ? undefined : openFile}
       keep
+      activity={stage === "working" && <div className="stream-work flex items-center gap-2 text-sm text-muted-foreground">
+        {nook.frame && <Actor pose="working" frame={nook.frame} />}
+        <span>{talk.toolCount ? `${talk.toolCount} tool ${talk.toolCount === 1 ? "call" : "calls"}` : "Working…"}</span>
+      </div>}
       talk={talk}
       trouble={offline}
       viewport={viewport}
@@ -460,7 +470,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     photos.error ||
     talk.queue.problem ||
     (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
-  const resting = !said && !settling && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status);
+  const resting = !said && (nook.stage === "working" || !settling && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status));
   const hideStatus = (keyboard && photos.images.length > 0 && !said) || (resting && (keyboard || boxFocused || !latestReply));
   const readingLatest = !!latestReply && aloud.readingId === latestReply.id;
   // Matches mobile/phone.js: Read latest reply yields only to the focused box, keyboard, or open waiting list.
@@ -508,6 +518,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
       {/* The box needs the room the keyboard takes. */}
       <div className={keyboard ? "hidden" : "contents"}>
       <ApprovalCard
+        peek={nook.stage === "asking" && nook.frame && <Actor pose="asking" frame={nook.frame} />}
         request={request}
         blocked={talk.status === "blocked" && !settling}
         stopped={talk.stopped}

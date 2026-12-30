@@ -113,6 +113,8 @@ const talking = ({ snapshot, waiting, key }, left) => {
   const request = open && !stop && snapshot.status === "blocked" ? requestOf(snapshot.request) : null;
   return {
     ...base,
+    ...(open && snapshot.status === "working" && Number.isSafeInteger(snapshot.toolCount) && snapshot.toolCount > 0
+      ? { toolCount: snapshot.toolCount } : {}),
     // Validated 32-hex IDs only, and only in talk mode. The read-only look keeps `pictures` count alone.
     turns: base.turns.map((turn, i) => {
       const source = snapshot.turns[i];

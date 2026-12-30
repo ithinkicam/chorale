@@ -8,6 +8,7 @@ import { APPROVAL_SETTLE_MS, lastingChoice } from "./model.js";
 import type { ApprovalRequest } from "./types";
 
 export type ApprovalCardProps = {
+  peek?: React.ReactNode;
   request: ApprovalRequest | null;
   blocked: boolean;
   stopped: boolean;
@@ -20,6 +21,7 @@ export type ApprovalCardProps = {
 };
 
 export function ApprovalCard({
+  peek,
   request,
   blocked,
   stopped,
@@ -47,6 +49,7 @@ export function ApprovalCard({
   if (request) {
     return (
       <div className="max-h-[40cqh] shrink-0 overflow-y-auto px-2 pt-2">
+        {peek}
         <Card role="region" aria-label={`Request from ${name}`} size="sm" className="border border-(--c-waiting) ring-0">
           <CardHeader>
             <CardTitle className="wrap-anywhere">

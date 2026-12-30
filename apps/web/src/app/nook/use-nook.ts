@@ -236,6 +236,7 @@ export function useNook(options: UseNookOptions): UseNookResult {
   const style = useMemo(() => (seated ? nookCssVars(metrics, left) : {}), [seated, metrics, left]);
 
   return {
+    frame: frames?.[0],
     canvasRef,
     seated,
     looking,

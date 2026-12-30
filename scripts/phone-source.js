@@ -294,6 +294,9 @@ export function agentSource({
       const busy = status === "working" || status === "blocked";
       const stop = busy ? null : stopped(items, time);
       const last = lastStop(items);
+      // Only the current run of tools. Arguments, paths, results and raw tool names stay here.
+      const latest = items.at(-1);
+      const toolCount = status === "working" && latest?.role === "steps" ? latest.steps.length : 0;
       const turns = items
         .filter(
           ({ role }) => ["note", "stop", "image"].includes(role) || speakers[role],
@@ -325,6 +328,7 @@ export function agentSource({
         app,
         address,
         turns,
+        ...(toolCount && !readOnly ? { toolCount } : {}),
         status,
         draftKey,
         transcript: true,

@@ -56,3 +56,23 @@
     transition: none;
   }
 }
+
+[data-actor] {
+  width: 50px;
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+  flex: none;
+}
+[data-actor="asking"] { position: relative; margin: 0 0 -4px 18px; z-index: 1; }
+[data-actor="asleep"] { position: absolute; right: calc(.75rem + 19px); bottom: 100%; z-index: 11; }
+.chorale-nook-figure:is([data-stage="working"],[data-stage="asking"],[data-stage="asleep"]) {
+  opacity: 0;
+}
+[data-slot="nook"] { clip-path: inset(33% 20% 0 26%); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-actor="working"] { animation: enter-stream 220ms 180ms ease-out backwards; }
+  [data-actor="asking"] { animation: peek-up 180ms ease-out; }
+}
+@keyframes enter-stream { from { transform: translateX(-70px); } }
+@keyframes peek-up { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
