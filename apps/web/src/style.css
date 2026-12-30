@@ -129,7 +129,7 @@ mark {
 }
 @container (max-height: 480px) {
   .message-box { display: flex; gap: 6px; padding: 4px 8px; }
-  .message-box textarea { flex: 1; }
+  .message-box textarea { flex: 1; padding-block: 4px; max-height: min(34cqh, 2lh + 10px); }
 }
 .message-box button:not([type="submit"]) { border-color: transparent; background: transparent; }
 @media (forced-colors: active) {

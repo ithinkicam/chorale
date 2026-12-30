@@ -45,8 +45,14 @@ export const useNameAt = (address: string | undefined) =>
 function useTalk(address: string) {
   const client = useQueryClient();
   const queryKey = ["talk", address];
-  const { data, error } = useSteady(useQuery({
-    ...unattended, queryKey, gcTime: 0, staleTime: 0, refetchInterval: 4000,
+  const catchUp = useRef({ address, until: 0 });
+  const { data, error } = useSteady(useQuery<Conversation>({
+    ...unattended, queryKey, gcTime: 0, staleTime: 0, refetchInterval: ({ state }) => {
+      if (state.error) return 4000;
+      // The harness can acknowledge a send before it writes the transcript.
+      if (catchUp.current.address === address && Date.now() < catchUp.current.until) return 500;
+      return state.data?.status === "working" ? 1500 : 4000;
+    },
     queryFn: async ({ signal }) => {
       const talk = await mac.read(address, signal);
       signal.throwIfAborted();
@@ -77,7 +83,8 @@ function useTalk(address: string) {
       item ? mail.takeBack(address, item, edit)
         : answer ? mail.answer(address, data!, answer.requestId, answer.choice)
           : mail.send(address, data!, anyway),
-    async onSuccess(done, { item }) {
+    async onSuccess(done, { item, answer }) {
+      if (done && !item && !answer) catchUp.current = { address, until: Date.now() + 4000 };
       // A look asked for before Cami acted would put the old list or request back, so it is dropped.
       await client.cancelQueries({ queryKey });
       const without = (list: Waiting[]) => list.filter(({ id }) => id !== item?.id);
@@ -453,7 +460,8 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     photos.error ||
     talk.queue.problem ||
     (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
-  const hideStatus = keyboard && photos.images.length > 0 && !said;
+  const resting = !said && !settling && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status);
+  const hideStatus = (keyboard && photos.images.length > 0 && !said) || (resting && (keyboard || boxFocused || !latestReply));
   const readingLatest = !!latestReply && aloud.readingId === latestReply.id;
   // Matches mobile/phone.js: Read latest reply yields only to the focused box, keyboard, or open waiting list.
   const hideLatest = boxFocused || keyboard || waitingOpen;
@@ -517,7 +525,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
         {!hideStatus && portrait}
         <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || (onBox && !said && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status) && !settling) ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || resting ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
             {said || doing(talk, settling)}
           </p>
           {latestReply && (

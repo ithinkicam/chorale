@@ -101,13 +101,21 @@ export function useNook(options: UseNookOptions): UseNookResult {
     const measure = () => {
       const next = measureNook();
       setMetrics(next);
-      setHasRoom((was) => (window.visualViewport?.height ?? window.innerHeight) > 340 && hasRoomForNook(node.clientHeight, next.rise, was));
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const compact = height < 450 && placement === "compose";
+      setHasRoom((was) => height >= 300 && (compact
+        ? node.clientHeight >= next.rise + (was ? 54 : 76)
+        : hasRoomForNook(node.clientHeight, next.rise, was)));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [enabled, wordsOnly, frames, threadRef]);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, [enabled, wordsOnly, frames, threadRef, placement]);
 
   useEffect(() => {
     onSeatedChange?.(seated);

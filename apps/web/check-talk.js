@@ -489,7 +489,10 @@ test("reading further up stays put when the singer sits down or leaves", async (
   await thread.evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true })); el.scrollTop = 200; });
   await page.waitForTimeout(300);
   const at = () => thread.evaluate((el) => el.scrollTop), before = await at();
-  await page.setViewportSize({ width: 390, height: 300 });
+  await page.setViewportSize({ width: 390, height: 310 });
+  await page.waitForTimeout(300);
+  assert.equal(await singer.count(), 1);
+  await page.setViewportSize({ width: 390, height: 260 });
   await singer.waitFor({ state: "detached" });
   await page.setViewportSize({ width: 390, height: 740 });
   await singer.waitFor();
