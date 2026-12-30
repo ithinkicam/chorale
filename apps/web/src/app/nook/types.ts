@@ -3,6 +3,7 @@ import type { CSSProperties, RefObject } from "react";
 /** Pixel frame produced by mobile/attention/ledge.js scenes(). */
 export type NookFrame = {
   hold: number;
+  lift: number;
   rows: (string | null)[][];
   skin: string | null;
 };

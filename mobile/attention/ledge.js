@@ -14,13 +14,13 @@ const story = [
  * The workshop's noticing scene, drawn from a singer's own resting portrait: the
  * singer reads, looks up and goes back to the page. Null for a face it doesn't know.
  */
-export function scenes(rows) {
+export function scenes(rows, sequence = story) {
   const skin = rows[19][17], edge = rows[20][16];
   for (const x of [16, 28])
     for (let y = 19; y < 24; y++)
       for (const side of [-1, 0, 1, 2])
         if ((rows[y][x + side] === edge) !== (y >= 20 && y < 23 && (side === 0 || side === 1))) return null;
-  return story.map(({ hold, gaze, lean }) => {
+  return sequence.map(({ hold, gaze, lean }) => {
     const all = rows.slice(0, 42).map((row) => [...row]);
     for (const x of [16, 28]) for (let y = 20; y < 23; y++) all[y][x] = all[y][x + 1] = skin;
     for (const x of [16, 28]) for (let y = 20; y < 23; y++) for (const side of [0, 1]) all[y + gaze[1]][x + gaze[0] + side] = edge;

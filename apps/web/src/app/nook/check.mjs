@@ -170,7 +170,12 @@ describe("Nook reusable component", () => {
       // Same id transitioning to confirmed plays exactly once.
       await page.evaluate(() => window.nookHarness.deliver({ id: "e1", kind: "confirmed" }));
       await page.locator("[data-slot='nook'][data-looking]").waitFor();
-      await page.waitForTimeout(950);
+      // The pink ribbon moves up four pixels with the book, then returns to rest.
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector("[data-slot=nook]");
+        const [r, g, b] = canvas.getContext("2d").getImageData(51, 59, 1, 1).data;
+        return r === 255 && g === 100 && b === 132;
+      }, null, { timeout: 3000 });
       assert.notEqual(await pixels(page), rest, "figure changes frame while looking");
       await page.screenshot({ path: path.join(shotsDir, `looking-${label}.png`) });
       await page.locator("[data-slot='nook']:not([data-looking])").waitFor({ timeout: 4000 });

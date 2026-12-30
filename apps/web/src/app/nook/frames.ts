@@ -3,6 +3,17 @@ import { brush, resting, scenes } from "../../../../../mobile/attention/ledge.js
 import { drawNook, nookSize } from "../../../../../mobile/attention/nook-art.js";
 import type { NookFrame } from "./types";
 
+// Meet the director’s eyes, lift the book with both hands, then read across the page.
+const reading = [
+  { hold: 60, gaze: [0, 1], lean: 0, lift: 0 },
+  { hold: 340, gaze: [1, -1], lean: 1, lift: 0 },
+  { hold: 90, gaze: [-1, 1], lean: 0, lift: 2 },
+  { hold: 550, gaze: [-1, 1], lean: 0, lift: 4 },
+  { hold: 260, gaze: [0, 1], lean: 0, lift: 4 },
+  { hold: 620, gaze: [1, 1], lean: 0, lift: 4 },
+  { hold: 110, gaze: [0, 1], lean: 0, lift: 2 },
+];
+
 const frameCache = new Map<string, NookFrame[] | null>();
 const pending = new Map<string, Promise<NookFrame[] | null>>();
 
@@ -37,7 +48,8 @@ export async function loadNookFrames(
       await portrait.decode();
       const rows = pixelsOf(portrait);
       if (!rows) return null;
-      const drawn = scenes(rows) as NookFrame[] | null;
+      const poses = scenes(rows, reading) as NookFrame[] | null;
+      const drawn = poses?.map((pose, i) => ({ ...pose, lift: reading[i].lift })) ?? null;
       frameCache.set(restingFace, drawn);
       return drawn;
     } catch {
@@ -55,5 +67,5 @@ export function drawNookFrame(canvas: HTMLCanvasElement | null, frame: NookFrame
   const context = canvas?.getContext("2d");
   if (!context) return;
   context.clearRect(0, 0, nookSize.wide, nookSize.tall);
-  drawNook(brush(context), frame);
+  drawNook(brush(context), frame, frame.lift);
 }

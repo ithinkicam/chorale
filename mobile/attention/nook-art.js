@@ -46,7 +46,7 @@ function leg(box, side, swing, skin) {
     }
 }
 /** The singer reading in the nook. `fill` colours one rectangle, so any surface can show it. */
-export function drawNook(fill, { rows, skin }) {
+export function drawNook(fill, { rows, skin }, lift = 0) {
   scenery(fill);
   const box = (x, y, w, h, color) => fill(22 + x, 31 + y, w, h, color);
   leg(box, -1, 0, skin);
@@ -58,5 +58,5 @@ export function drawNook(fill, { rows, skin }) {
     box(x, 40, 1, hem + 1, inks.ink);
     box(x, 40, 1, hem, d === 4 || d === 10 || d >= 12 ? inks.pleat : inks.fabric);
   }
-  book(box, skin);
+  book((x, y, w, h, color) => box(x, y - lift, w, h, color), skin);
 }
