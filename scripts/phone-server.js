@@ -7,6 +7,7 @@ import { liveApis, pushApi } from "./phone-api.js";
 import { camiApi, camiStore } from "./phone/cami.js";
 import { diagramApi } from "./phone/diagram.js";
 import { grantGate } from "./phone/grant.js";
+import { hearTerminal } from "./phone/answers/changes.js";
 import { reactRoute } from "./phone/answers/react.js";
 import { connectSeat } from "./phone/lyra/terminal/bridge.js";
 import { lyraApi, lyraTransport } from "./phone/lyra/api.js";
@@ -156,7 +157,7 @@ async function alerts(config, dir, contact) {
     },
   });
   const turns = singerTurns({ finished: alerter.finished, holds });
-  watchHerdr(core, {}, alerter.needs, undefined, undefined, (alert) => alert, turns.take, 0);
+  watchHerdr(core, {}, alerter.needs, undefined, undefined, (alert) => alert, (line) => { hearTerminal(line); turns.take(line); }, 0);
   setInterval(() => alerter.tick(turns), 5000);
   return pushApi({ host, login, store });
 }

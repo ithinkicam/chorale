@@ -7,6 +7,26 @@ const beside = (path: string) => new URL("api/" + path, new URL(import.meta.env.
 const at = (path: string) => beside("talk/" + path);
 const singer = (address: string) => at("agents/" + encodeURIComponent(address));
 
+// A change is a hint, never a message or a delivery receipt.
+export function followConversation(address: string, changed: () => void) {
+  let stream: EventSource | undefined;
+  const connect = () => {
+    stream?.close();
+    if (document.hidden) return;
+    stream = new EventSource(singer(address).href + "/events");
+    stream.onmessage = changed;
+    stream.onerror = () => {
+      if (stream?.readyState === EventSource.CLOSED) changed();
+    };
+  };
+  document.addEventListener("visibilitychange", connect);
+  connect();
+  return () => {
+    document.removeEventListener("visibilitychange", connect);
+    stream?.close();
+  };
+}
+
 /** One look at something else that comes with sending, and one change to it. */
 export const readBeside = (path: string, query: Record<string, string>, signal: AbortSignal) =>
   read(Object.assign(beside(path), { search: new URLSearchParams(query).toString() }), signal, 20000);

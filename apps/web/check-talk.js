@@ -75,6 +75,7 @@ before(async () => {
       // The Mac did its part, and the phone never heard.
       if (lose && req.method === "POST") return void (answer.resume(), res.destroy());
       res.writeHead(answer.statusCode, answer.headers);
+      res.once("close", () => answer.destroy());
       answer.pipe(res);
     }).on("error", () => res.destroy()));
   });
@@ -185,8 +186,14 @@ test("a failed send keeps the draft and says to check first", async () => {
   await close();
 });
 
+// Let the read that catches up after the stream opens finish before cutting the connection.
+async function watching(page) {
+  await page.waitForFunction(() => performance.getEntriesByType("resource").filter(e => e.name.endsWith("/agents/t9")).length >= 2, null, { timeout: 3200 });
+}
+
 test("offline, the page says so, and nothing goes by itself when the phone is back", async () => {
   const { page, box, send, queue, says, saved, close } = await open();
+  await watching(page);
   await box.fill("Written on the train");
   // The page thinks it can still send, and the tap comes first.
   await page.context().setOffline(true);
@@ -1331,5 +1338,28 @@ test("one singer moves into the live turn and leaves the tools behind when done"
   set({ status: "done" });
   await seat.waitFor();
   assert.equal(await work.count(), 0);
+  await close();
+});
+
+test("a delayed transcript write wakes the open conversation before the idle poll", async () => {
+  const { page, close } = await open();
+  await watching(page);
+  assert.ok(asked.some(path => path.endsWith("/t9/events")));
+  writeFileSync(words(session), line("assistant", "A line after the first look."), { flag: "a" });
+  await page.getByText("A line after the first look.", { exact: false }).waitFor({ timeout: 2500 });
+  await close();
+});
+
+test("a lost connection noticed before the tap keeps the draft through reconnect", async () => {
+  const { page, box, send, saved, close } = await open();
+  await watching(page);
+  await box.fill("Still writing");
+  await page.context().setOffline(true);
+  await page.getByRole("alert").filter({ hasText: "Can’t reach the Mac" }).waitFor();
+  assert.equal(await send.isDisabled(), true);
+  await page.context().setOffline(false);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.getByRole("alert").waitFor({ state: "detached" });
+  assert.deepEqual([sent(), await box.inputValue(), await saved()], [[], "Still writing", ["Still writing"]]);
   await close();
 });

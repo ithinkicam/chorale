@@ -141,6 +141,7 @@ test("sending is off unless its own switch is on, and reading is unchanged eithe
   for (const settings of [{}, { CHORALE_REACT_SEND: "0" }, { CHORALE_REACT_SEND: "yes" }]) {
     const { world, ask, post } = await stage(t, settings);
     assert.equal((await ask(talk)).status, 404);
+    assert.equal((await ask(talk + "/events")).status, 404);
     for (const path of [talk, list]) assert.equal((await post({ text: "x" }, path)).status, 405);
     assert.deepEqual(world.sent, []);
     assert.equal((await ask("/chorale/react/api/agents/mini%2Ft9")).status, 200);
@@ -158,7 +159,9 @@ test("without the grant, the login, the host or this page's own request, nothing
     { "tailscale-app-capabilities": "{}" }, { "tailscale-user-login": "someone" }, { host: "elsewhere.example" },
     { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "none" },
   ];
+  assert.equal((await post(body, talk + "/events")).status, 405);
   for (const change of refused) {
+    assert.equal((await ask(talk + "/events", { headers: { ...own, ...change } })).status, 403);
     assert.deepEqual([(await ask(talk, { headers: { ...own, ...change } })).status], [403], JSON.stringify(change));
     for (const path of [talk, list]) assert.equal((await post(body, path, { ...write, ...change })).status, 403, path + JSON.stringify(change));
   }

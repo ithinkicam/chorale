@@ -17,7 +17,7 @@ import { ALOUD_SAMPLE_ID, ReadAloudButton, type ReadAloudState } from "./aloud";
 import { ApprovalCard } from "./approvals";
 import { deliveries, unattended, unsendable, type Line, type Talk as Conversation, type Waiting } from "./delivery";
 import { draftsIn } from "./delivery/drafts";
-import { mac, readTalkImage } from "./mac";
+import { followConversation, mac, readTalkImage } from "./mac";
 import { MessageBody } from "./markdown";
 import { AttachButton, PhotoTray, TranscriptPhotos } from "./photos";
 import { Thread } from "./thread";
@@ -62,6 +62,27 @@ function useTalk(address: string) {
     },
   }));
   const { session, busy, queueing, notice, delivered, settling } = useSyncExternalStore(mail.subscribe, () => mail.state(address));
+  const liveSession = data?.transcript && !data.readOnly && !data.terminalOnly ? data.draftKey : null;
+  useEffect(() => {
+    if (!liveSession || typeof EventSource === "undefined") return;
+    const key = ["talk", address];
+    let dirty = false, running = false, closed = false;
+    const refresh = async () => {
+      dirty = true;
+      if (running || closed) return;
+      running = true;
+      do {
+        dirty = false;
+        const alreadyReading = client.isFetching({ queryKey: key }) > 0;
+        await client.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+        // A read begun before this hint may have missed it.
+        if (alreadyReading && !closed && !dirty) await client.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+      } while (dirty && !closed);
+      running = false;
+    };
+    const stop = followConversation(address, refresh);
+    return () => { closed = true; stop(); };
+  }, [address, client, liveSession]);
   const photos = useSyncExternalStore(mail.subscribe, () => mail.photos(address));
   const draft = useSyncExternalStore(drafts.subscribe, () => (session ? drafts.get(session) : ""));
   useEffect(() => {

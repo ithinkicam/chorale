@@ -1,3 +1,4 @@
+import { followConversation } from "./changes.js";
 // The React app's own route, /chorale/react/. The built files are read once, as the server starts, so a
 // request can only ever name one of them and never reaches the disk. Off unless CHORALE_REACT_ENABLED is "1".
 import { webEntry } from "./entry.js";
@@ -203,6 +204,7 @@ const plans = async (usage) => ({
   })),
 });
 
+
 async function conversation(talk, singer) {
   const found = await talk.look(singer);
   return talking(found, await found.source.left?.().catch(() => null));
@@ -247,6 +249,18 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
     const page = !/^(assets|api)(\/|$)/.test(path) && /^[A-Za-z0-9_/-]*$/.test(path);
     // The grant comes first: without it, nothing says whether a file exists.
     if (!granted(req.headers, reading && page)) return answer(403);
+    const events = sending && /^api\/talk\/agents\/([^/]+)\/events$/.exec(path);
+    if (events) {
+      if (req.method !== "GET") return answer(405, { Allow: "GET" });
+      (async () => {
+        const singer = await singers.open(decodeURIComponent(events[1]));
+        if (!singer) return answer(404);
+        const { source, snapshot } = await talk.look(singer);
+        if (!snapshot.transcript || snapshot.readOnly || snapshot.terminalOnly) return answer(204);
+        followConversation(res, source);
+      })().catch(() => answer(503));
+      return true;
+    }
     // Guarded transcript photos, talk mode only. Only 32-hex IDs owned by that singer resolve.
     const imageLine = sending && talk.image && /^api\/talk\/agents\/([^/]+)\/images\/([a-f0-9]{32})(\/small)?$/.exec(path);
     if (imageLine) {
