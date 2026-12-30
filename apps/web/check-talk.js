@@ -1287,3 +1287,27 @@ test("device type preserves the chosen size and the compact ledge expands for wo
   } else assert.equal(await follow.count(), 0);
   await close();
 });
+
+test("rapid shortcuts and a tap share one send and its receipt stays on the button", async () => {
+  set({ slow: 800 });
+  const { page, box, send, says, close } = await open();
+  await box.fill("Only once");
+  await box.evaluate(el => {
+    for (const metaKey of [true, false, true]) {
+      const event = new KeyboardEvent("keydown", { key: "Enter", metaKey, ctrlKey: !metaKey, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      if (!event.defaultPrevented) throw Error("shortcut inserted a newline");
+    }
+    el.form.requestSubmit();
+  });
+  await page.locator('button[data-delivery="pending"]').waitFor();
+  await send.evaluate(el => el.click());
+  await says("Sent.");
+  await page.locator('button[data-delivery="sent"]').waitFor();
+  await page.locator('[data-slot=nook][data-placement=compose]').waitFor();
+  assert.equal(sent().length, 1);
+  assert.equal(await box.inputValue(), "");
+  await page.locator('button[data-delivery]').waitFor({ state: "detached" });
+  assert.equal(sent().length, 1);
+  await close();
+});

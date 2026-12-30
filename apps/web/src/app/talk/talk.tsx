@@ -1,7 +1,7 @@
 // A real conversation that can be answered. The rules for what goes, and when a draft is let go, are in the delivery module.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useMemo, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, ListChecksIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMessageScroller } from "@/components/ui/message-scroller";
 import { countWords } from "../../../../../mobile/queue.js";
@@ -182,6 +182,16 @@ function pausedBecause(talk: Conversation, settling: string | null) {
   return "";
 }
 
+// Longer notices explain what happened or where the message went. Keep those visible.
+function deliveryMark(notice: string) {
+  switch (notice) {
+    case "Sending…": case "Queueing…": return "pending";
+    case "Sent.": return "sent";
+    case "Queued.": return "queued";
+    default: return null;
+  }
+}
+
 function doing(talk: Conversation, settling: string | null) {
   if (talk.status === "blocked" && !talk.stopped && talk.request && talk.request.id !== settling && talk.request.choices.length && !talk.request.answered)
     return `${talk.name}: Asking.`;
@@ -275,7 +285,7 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
   const crowded =
     !!talk.queue.waiting.length ||
     !!talk.queue.aside.length ||
-    !!now.notice ||
+    (!!now.notice && !deliveryMark(now.notice)) ||
     !!unsendable(now.draft) ||
     !!hardClosed(talk) ||
     !!pausedBecause(talk, now.settling) ||
@@ -418,12 +428,27 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   const showAnyway = !closed && !offline && talk.draftKey === session && talk.canSendAnyway === true;
   const anywayReady = showAnyway && canSubmitDraft;
   const request = offline || closed || talk.stopped || talk.status !== "blocked" || (talk.request && talk.request.id === settling) ? null : (talk.request ?? null);
+  const mark = deliveryMark(notice);
+  const previousMark = useRef(mark);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  useEffect(() => {
+    const previous = previousMark.current;
+    previousMark.current = mark;
+    if (previous === mark || (mark !== "sent" && mark !== "queued")) {
+      setReceipt(null);
+      return;
+    }
+    setReceipt(session);
+    const timer = setTimeout(() => setReceipt(null), 1250);
+    return () => clearTimeout(timer);
+  }, [mark, session]);
+  const feedback = mark === "pending" || (session && receipt === session && !ready) ? mark : null;
   const said =
     hardClosed(talk) ||
     unsendable(draft) ||
     (photos.loading && "Preparing photo…") ||
     aloud.trouble ||
-    notice ||
+    (!mark && notice) ||
     pausedBecause(talk, settling) ||
     photos.error ||
     talk.queue.problem ||
@@ -432,11 +457,17 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   const readingLatest = !!latestReply && aloud.readingId === latestReply.id;
   // Matches mobile/phone.js: Read latest reply yields only to the focused box, keyboard, or open waiting list.
   const hideLatest = boxFocused || keyboard || waitingOpen;
+  const submitting = useRef(false);
   async function submit(event?: FormEvent) {
     event?.preventDefault();
-    if (!ready) return;
-    aloud.stop();
-    if ((await now.send(false)) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
+    if (!ready || submitting.current) return;
+    submitting.current = true;
+    try {
+      aloud.stop();
+      if ((await now.send(false)) && talk.canSend && !talk.canQueue) scrollToEnd({ behavior: "auto" });
+    } finally {
+      submitting.current = false;
+    }
   }
   async function sendAnyway() {
     if (!anywayReady) return;
@@ -546,14 +577,24 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
                   event.preventDefault();
                   if (canAttach && open && !busy) now.attach(files);
                 }}
-                onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && void submit()}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!event.repeat) void submit();
+                }}
                 style={minBoxHeight ? { minHeight: minBoxHeight } : undefined}
                 className={`${onBox ? "chorale-nook-ledge " : ""}field-sizing-content max-h-[min(8rem,20dvh,30cqh)] min-h-[44px] min-w-0 flex-1 basis-[120px] resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
-              <Button type="submit" focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>{talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}</Button>
+              <Button type="submit" data-delivery={feedback ?? undefined} focusableWhenDisabled className="h-auto min-h-[44px] min-w-[44px] px-[10px] aria-disabled:opacity-50" disabled={!ready} aria-label={talk.canQueue ? `Queue for ${talk.name}’s next turn` : `Send to ${talk.name}`}>
+                {feedback === "pending" ? <LoaderCircleIcon className="size-[22px] motion-safe:animate-spin" />
+                  : feedback === "sent" ? <CheckIcon className="size-[22px]" />
+                  : feedback === "queued" ? <ListChecksIcon className="size-[22px]" />
+                  : talk.canQueue ? "Queue" : <ArrowUpIcon className="size-[22px]" />}
+              </Button>
             </div>
           </>
         )}
       </form>
+      <span role="status" className="sr-only">{mark ? notice : ""}</span>
       <StandLedge />
     </div>
   );
