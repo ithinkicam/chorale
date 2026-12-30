@@ -31,6 +31,7 @@ function Shell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <div aria-hidden="true" className="status-edge" />
         {children}
         <Scripts />
       </body>

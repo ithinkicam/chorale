@@ -70,3 +70,17 @@ mark {
   animation: settle-in 460ms ease-in-out;
   transform-origin: center bottom;
 }
+
+/* A fixed solid edge gives installed iOS a status bar color without moving the header. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    .status-edge {
+      position: fixed;
+      inset: 0 0 auto;
+      height: max(8px, env(safe-area-inset-top));
+      background: var(--c-background, #100e24);
+      pointer-events: none;
+      z-index: 5;
+    }
+  }
+}
