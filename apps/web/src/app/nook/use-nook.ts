@@ -101,7 +101,7 @@ export function useNook(options: UseNookOptions): UseNookResult {
     const measure = () => {
       const next = measureNook();
       setMetrics(next);
-      setHasRoom((was) => hasRoomForNook(node.clientHeight, next.rise, was));
+      setHasRoom((was) => (window.visualViewport?.height ?? window.innerHeight) > 340 && hasRoomForNook(node.clientHeight, next.rise, was));
     };
     measure();
     const observer = new ResizeObserver(measure);

@@ -32,8 +32,8 @@ body {
   overflow-wrap: anywhere;
 }
 :focus-visible {
-  outline: 3px solid var(--c-focus) !important;
-  outline-offset: -3px;
+  outline: 2px solid var(--c-focus) !important;
+  outline-offset: -2px;
 }
 img.pixel {
   image-rendering: pixelated;
@@ -82,5 +82,62 @@ mark {
       pointer-events: none;
       z-index: 5;
     }
+  }
+}
+
+.terminal-turn [data-slot="bubble-content"] {
+  padding: 0;
+  background: transparent;
+  color: var(--c-text);
+  border-radius: 0;
+  border: 0;
+}
+.terminal-turn .director-label { color: var(--director-ink, #ffb7d2); }
+.terminal-turn .singer-label { color: var(--c-action); }
+.terminal-turn [data-slot="message-header"]::before { content: "›"; margin-right: 0.5em; }
+.conversation-form:has(.message-box) { padding-bottom: 0; border-top: 0; }
+.message-box {
+  display: grid;
+  box-shadow: 0 env(safe-area-inset-bottom, 0px) var(--c-panel);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--c-panel);
+  border-top: 2px solid var(--c-accent);
+  padding: 0 0.75rem 8px;
+  margin-inline: -8px;
+  width: calc(100% + 16px);
+  flex: none;
+}
+.message-box textarea {
+  grid-area: 1 / 1 / 2 / -1;
+  width: 100%;
+  padding-inline: 0;
+  background: transparent;
+  border-radius: 0;
+  border-inline: none;
+  border-bottom: none;
+  border-top-color: transparent;
+}
+.message-box textarea:focus-visible { outline: none !important; }
+.message-box:has(textarea:focus-visible) { border-top-color: var(--c-action); box-shadow: inset 0 2px var(--c-action), 0 env(safe-area-inset-bottom, 0px) var(--c-panel); }
+.message-box button { grid-row: 2; }
+.message-box button[type="submit"] { grid-column: 3; border-radius: 12px; }
+.conversation-dock .chorale-nook-figure { left: auto; right: 0.75rem; }
+.conversation-dock .chorale-nook-beside {
+  padding-left: 0;
+  padding-right: calc(var(--nook-width) + 0.75rem);
+}
+@container (max-height: 480px) {
+  .message-box { display: flex; gap: 6px; padding: 4px 8px; }
+  .message-box textarea { flex: 1; }
+}
+.message-box button:not([type="submit"]) { border-color: transparent; background: transparent; }
+@media (forced-colors: active) {
+  .message-box textarea:focus-visible { outline: 2px solid Highlight !important; }
+}
+@media (forced-colors: none) {
+  [data-slot="message-scroller-viewport"]:focus-visible {
+    outline: none !important;
+    box-shadow: inset 3px 0 var(--c-focus);
   }
 }

@@ -462,7 +462,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     if ((await now.takeBack(item, edit)) && edit) box.current?.focus({ preventScroll: true });
   }
   return (
-    <div ref={under} className={`relative flex shrink-0 flex-col ${above ? "chorale-nook-footer border-t border-border" : ""}`} style={above ? nook.style : undefined}>
+    <div ref={under} className={`conversation-dock relative flex shrink-0 flex-col ${above ? "chorale-nook-footer border-t border-border" : ""}`} style={above ? nook.style : undefined}>
       {above && <NookFigure nook={nook} />}
       {/* The box needs the room the keyboard takes. */}
       <div className={keyboard ? "hidden" : "contents"}>
@@ -479,12 +479,12 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
       />
       <WaitingList talk={talk} session={session} busy={busy || offline} queueing={queueing} takeBack={takeBack} onSummaryPress={holdDraftHeight} onOpenChange={setWaitingOpen} />
       </div>
-      <form ref={form} onSubmit={submit} className={`relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
+      <form ref={form} onSubmit={submit} className={`conversation-form relative flex shrink-0 flex-wrap items-end gap-[8px] border-t p-[8px] ${nook.seated ? "border-transparent" : "border-border"}`}>
         {/* Photos and the keyboard leave no room to say only that the singer is idle, though Stop reading always stays. */}
         <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
         {!hideStatus && portrait}
         <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || (onBox && !said && talk.status === "idle" && !settling) ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
             {said || doing(talk, settling)}
           </p>
           {latestReply && (
@@ -517,7 +517,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         {!closed && (
           <>
             <PhotoTray images={photos.images} disabled={busy} onRemove={now.removePhoto} />
-            <div className={`flex w-full flex-wrap items-end gap-[8px] ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
+            <div className={`message-box w-full ${onBox ? "chorale-nook-root" : ""}`} style={onBox ? nook.style : undefined}>
               {onBox && <NookFigure nook={nook} />}
               {canAttach && <AttachButton disabled={busy || !open} count={photos.images.length} onSelect={now.attach} />}
               <textarea ref={box} aria-label={`Message ${talk.name}`} placeholder="Message" rows={1} value={draft} readOnly={busy}

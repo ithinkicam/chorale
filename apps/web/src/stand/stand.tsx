@@ -195,7 +195,7 @@ export function StandLedge() {
     notice.current();
   };
   return (
-    <div className="pointer-events-none absolute right-3 bottom-full z-20 mb-1.5 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
+    <div className="pointer-events-none absolute left-3 bottom-full z-20 mb-1.5 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
       <p role="status" className={said ? "rounded-lg border border-border bg-card px-3 py-2 text-foreground" : "sr-only"}>{said}</p>
       {chosen && canKeep && idle && (
         <Button data-slot="stand-ribbon" aria-label="Bookmark" title="Bookmark" aria-haspopup="dialog"

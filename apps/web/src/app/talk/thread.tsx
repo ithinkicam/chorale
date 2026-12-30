@@ -71,10 +71,10 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
                         {turn.text}
                       </div>
                     ) : (
-                    <Message align={mine ? "end" : "start"} className="text-base">
+                    <Message align="start" className="terminal-turn text-base">
                       <MessageContent className="gap-0">
-                        <MessageHeader className="px-0 text-sm">{keep ? <Speaker turn={turn.id}>{turn.by}</Speaker> : turn.by}</MessageHeader>
-                        <Bubble variant={mine ? "secondary" : "muted"} align={mine ? "end" : "start"} className="max-w-[92%]">
+                        <MessageHeader className={mine ? "director-label px-0 text-sm" : "singer-label px-0 text-sm"}>{keep ? <Speaker turn={turn.id}>{turn.by}</Speaker> : turn.by}</MessageHeader>
+                        <Bubble variant="ghost" align="start" className="w-full max-w-full">
                           {keep
                             ? <Words turn={turn.id} className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} onOpenFile={onOpenFile} /></Words>
                             : <BubbleContent className="text-base break-words whitespace-pre-wrap"><MessageBody text={turn.text} isUser={mine} onOpenFile={onOpenFile} /></BubbleContent>}

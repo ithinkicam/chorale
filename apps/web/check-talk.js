@@ -452,6 +452,10 @@ for (const [width, big] of [[390, false], [320, false], [320, true]])
     await page.waitForTimeout(300);
     await picture(page, `dist/seat-${width}${big ? "-big" : ""}.png`);
     assert.deepEqual(await clear(), fine);
+    const ledge = await page.locator(".message-box").boundingBox();
+    const seated = await singer.boundingBox();
+    assert.ok(seated.x > width / 2 && Math.abs(ledge.width - width) <= 1, "right corner on a full-width ledge");
+    assert.equal(await page.locator("[data-slot=bubble-content]").last().evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
     await box.fill("Off it goes");
     assert.equal(await looks(), 0);
     await send.tap();

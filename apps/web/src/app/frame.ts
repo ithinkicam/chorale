@@ -30,5 +30,5 @@ export function useVisibleHeight(root: RefObject<HTMLDivElement | null>) {
 
 /** Colors the whole page. */
 export function wear(theme: keyof typeof themes) {
-  for (const [role, color] of Object.entries(themes[theme])) document.documentElement.style.setProperty(`--c-${role}`, color);
+  for (const [role, color] of Object.entries(themes[theme])) document.documentElement.style.setProperty(`--c-${role}`, role === "focus" ? themes[theme].accent : color);
 }

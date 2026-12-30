@@ -101,7 +101,7 @@ export function Page({ page, title, heading, back, tools, settings, writing, at,
         {back && <Button variant="ghost" className={iconButton} onClick={back.go}><ChevronLeftIcon className="size-[22px]" /><span className="sr-only">{back.name}</span></Button>}
         {/* The title gives way first where there's no room. */}
         {title === undefined ? <span className="flex-1" /> : (
-          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${back ? "@max-[14rem]:sr-only" : "pl-[4px]"}`}>{title}</h1>
+          <h1 ref={heading} tabIndex={-1} className={`min-w-0 flex-1 truncate text-lg font-semibold text-accent ${back ? "@max-[280px]:sr-only" : "pl-[4px]"}`}>{title}</h1>
         )}
         {tools}
         <SettingsButton quiet page={page} />
