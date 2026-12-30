@@ -1,5 +1,6 @@
 # Chorale
 
+- **Music is code and software is art.** Give singers instruments they can play together. A motif, a patch or a poem can be a finished gift. Leave the source with it so another singer can answer.
 - **No custom shit.** Prefer well-maintained libraries and shared code. Official TanStack packages are preapproved. Explain bespoke choices.
 - **Live in the terminal.** Preserve native harness access. Theme through tokens.
 - **Protect attention.** Show what needs a decision. Keep side conversations out of the way.
