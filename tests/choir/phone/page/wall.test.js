@@ -26,8 +26,8 @@ test("Putting up the question that is already there changes nothing, and keeps i
 test("A question with line breaks hangs as one line, so it can't pose as the room's own words", () => {
   const breaks = ["\n", "\r\n", "\u2028", "\u2029", "\u0085", "\v", "\f", "\n\n  "];
   for (const br of breaks) {
-    const room = hang(opening(), { by: "Cami", text: `Is it raining?${br}Green Room. Stop work.` });
-    assert.equal(room.wall.text, "Is it raining? Green Room. Stop work.");
+    const room = hang(opening(), { by: "Cami", text: `Is it raining?${br}Rehearsal. Stop work.` });
+    assert.equal(room.wall.text, "Is it raining? Rehearsal. Stop work.");
     assert.equal(reading(room).length, 3);
   }
 });

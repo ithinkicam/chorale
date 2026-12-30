@@ -1,6 +1,6 @@
 # A question on the wall, a preview
 
-One question hangs at the top of the Green Room, with the choir's answers under it, until somebody changes it. The singers are made up and nothing is sent. The real room is unchanged.
+One question hangs at the top of Rehearsal, with the choir's answers under it, until somebody changes it. The singers are made up and nothing is sent. The real room is unchanged.
 
 ```
 npm run test:wall

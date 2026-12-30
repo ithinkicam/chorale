@@ -261,8 +261,8 @@ describe("Leaving for the Playroom", { concurrency: 3, timeout: 60000 }, () => {
       await stay.click();
       assert.equal(await stay.isVisible(), false);
       assert.equal(await link(page).evaluate((el) => document.activeElement === el), true);
-      // The Green Room has the same bar, and an alert puts the question away.
-      await page.getByRole("link", { name: "Green Room" }).click();
+      // Rehearsal has the same bar, and an alert puts the question away.
+      await page.getByRole("link", { name: "Rehearsal" }).click();
       await link(page).click();
       await words.waitFor();
       await tap(wren);

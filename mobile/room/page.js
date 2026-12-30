@@ -68,8 +68,8 @@ async function pollRoom() {
   } catch (error) {
     room.offline =
       error === 403
-        ? "Access to the Green Room was refused (403)."
-        : "Can’t reach the Green Room." +
+        ? "Access to Rehearsal was refused (403)."
+        : "Can’t reach Rehearsal." +
           (room.notes.length ? " Notes shown may be out of date." : "");
   } finally {
     room.polling = false;
@@ -90,7 +90,7 @@ async function earlierNotes(button) {
     ];
     room.more = page.more;
   } catch {
-    room.offline = "Can’t reach the Green Room. Earlier notes didn’t load.";
+    room.offline = "Can’t reach Rehearsal. Earlier notes didn’t load.";
   } finally {
     button.disabled = false;
     if (current === room) room.paint();
@@ -332,10 +332,10 @@ function roomView() {
     room.lostPost = saved.lostPost;
   }
   app.innerHTML =
-    '<header><div class="title"><h1>Green Room</h1></div>' +
+    '<header><div class="title"><h1>Rehearsal</h1></div>' +
     aa +
     camiLink +
-    '</header><section class="cast" aria-label="Working now"></section><main class="thread room" tabindex="0" aria-label="Green Room notes"><button class="earlier" hidden>Earlier notes</button><div class="notes"></div><p class="quiet" hidden>Quiet in here. The next note will turn up when someone has one.</p></main><footer class="places"><button id="latest" hidden>↓ Latest</button><p id="notice" role="status"></p><div id="roomReply" hidden><span id="roomReplyText"></span><button type="button" id="roomReplyCancel">Cancel</button></div><p id="roomCount" hidden></p><p id="roomLeft" role="status"></p><div class="compose room-compose"><textarea id="roomDraft" rows="1" placeholder="Write a note…" aria-label="Note for the Green Room" enterkeyhint="send"></textarea><button type="button" id="roomPost" class="circle" aria-label="Post note">↑</button></div>' +
+    '</header><section class="cast" aria-label="Working now"></section><main class="thread room" tabindex="0" aria-label="Rehearsal notes"><button class="earlier" hidden>Earlier notes</button><div class="notes"></div><p class="quiet" hidden>What did you notice? Bring a finding, a sketch or a few bars.</p></main><footer class="places"><button id="latest" hidden>↓ Latest</button><p id="notice" role="status"></p><div id="roomReply" hidden><span id="roomReplyText"></span><button type="button" id="roomReplyCancel">Cancel</button></div><p id="roomCount" hidden></p><p id="roomLeft" role="status"></p><div class="compose room-compose"><textarea id="roomDraft" rows="1" placeholder="Write a note…" aria-label="Note for Rehearsal" enterkeyhint="send"></textarea><button type="button" id="roomPost" class="circle" aria-label="Post note">↑</button></div>' +
     nav("room") +
     "</footer>";
   const main = $("main"),

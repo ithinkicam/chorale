@@ -383,7 +383,7 @@ describe("Coming back to a conversation at 320px and the largest text", { concur
     await close();
   });
 
-  test("In the Green Room, text made smaller elsewhere comes back to the same note", async () => {
+  test("In Rehearsal, text made smaller elsewhere comes back to the same note", async () => {
     const { page, close } = await open();
     const notes = ordinary.map(({ text }, i) => ({
       id: String(Date.UTC(2030, 0, 1) + i) + "-" + i.toString(16).padStart(12, "0"),

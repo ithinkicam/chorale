@@ -1240,7 +1240,7 @@ function render(returning = false) {
           ? projects
           : agentList;
   document.title =
-    (current === room ? "Green Room" : "The choir") + " · Chorale";
+    (current === room ? "Rehearsal" : "The choir") + " · Chorale";
   onLayout = () => {};
   if (view === "profile") profileView(current);
   else if (live) liveConversation(current);

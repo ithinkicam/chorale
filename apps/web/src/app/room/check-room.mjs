@@ -1,4 +1,4 @@
-// Reading the Green Room, and who is there. check-stage.mjs says what is real here and what is made up.
+// Reading Rehearsal, and who is there. check-stage.mjs says what is real here and what is made up.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -100,11 +100,11 @@ test("a look is said in words, unless she turns that off in Settings and the pic
 
 test("an empty room, one out of reach and one refused each say so, and a refusal takes the notes away", async () => {
   const { page, note, close } = await open();
-  await page.getByText(/^Quiet in here/).waitFor();
+  await page.getByText(/^What did you notice/).waitFor();
   await add(1, singer("Rowan"));
   await note(1).waitFor();
   world.down = true;
-  await page.getByRole("alert").filter({ hasText: "Can’t reach the Green Room. Notes shown may be out of date." }).waitFor();
+  await page.getByRole("alert").filter({ hasText: "Can’t reach Rehearsal. Notes shown may be out of date." }).waitFor();
   assert.equal(await note(1).count(), 1);
   world.down = false;
   await page.waitForFunction(() => !document.querySelector("[role=alert]")?.textContent);
@@ -117,16 +117,16 @@ test("an empty room, one out of reach and one refused each say so, and a refusal
   assert.equal(await page.locator("article").count(), 0);
   // Nothing comes back when the next look fails another way.
   world.off = 502;
-  await page.getByRole("alert").filter({ hasText: "Can’t reach the Green Room." }).waitFor();
+  await page.getByRole("alert").filter({ hasText: "Can’t reach Rehearsal." }).waitFor();
   assert.equal(await page.locator("article").count(), 0);
   world.off = false;
   await note(1).waitFor();
   world.allow = false;
-  await page.getByRole("alert").filter({ hasText: "This device isn’t allowed in the Green Room." }).waitFor();
+  await page.getByRole("alert").filter({ hasText: "This device isn’t allowed in Rehearsal." }).waitFor();
   assert.equal(await page.locator("article").count(), 0);
   // The next look fails another way, and what was read doesn't come back.
   world.down = true;
-  await page.getByRole("alert").filter({ hasText: "Can’t reach the Green Room." }).waitFor();
+  await page.getByRole("alert").filter({ hasText: "Can’t reach Rehearsal." }).waitFor();
   assert.equal(await page.locator("article").count(), 0);
   assert.equal(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })), '{"choraleSize":"20"}');
   await close();
@@ -149,7 +149,7 @@ test("reading holds its place while notes and singers arrive, and Latest leads b
   await page.getByText("Nobody is working just now.").waitFor({ timeout: 9000 });
   assert.ok(Math.abs((await topOf(seen)) - was) < 2, `moved ${(await topOf(seen)) - was}`);
   await page.getByRole("button", { name: "New note" }).click();
-  await page.waitForFunction(() => { const el = document.querySelector("[aria-label='Green Room notes']"); return el.scrollHeight - el.clientHeight - el.scrollTop < 3; });
+  await page.waitForFunction(() => { const el = document.querySelector("[aria-label='Rehearsal notes']"); return el.scrollHeight - el.clientHeight - el.scrollTop < 3; });
   await add(31, singer("Rowan"));
   await note(31).waitFor();
   await page.waitForTimeout(400);
@@ -187,7 +187,7 @@ test("coming back keeps the place, even in earlier notes, and shows none of them
   assert.ok(seen < 20);
   await page.getByRole("link", { name: "Wren" }).click();
   await page.getByText("Elsewhere").waitFor();
-  await page.getByRole("link", { name: "Green Room" }).click();
+  await page.getByRole("link", { name: "Rehearsal" }).click();
   await note(seen).waitFor();
   await page.waitForTimeout(400);
   assert.ok(Math.abs((await topOf(seen)) - was) < 3, `moved ${(await topOf(seen)) - was}`);
@@ -197,7 +197,7 @@ test("coming back keeps the place, even in earlier notes, and shows none of them
   await page.evaluate(() => { window.shown = 0; new MutationObserver(() => (window.shown += document.querySelectorAll("article").length)).observe(document.body, { childList: true, subtree: true }); });
   await page.goBack();
   await page.goForward();
-  await page.getByRole("link", { name: "Green Room" }).click();
+  await page.getByRole("link", { name: "Rehearsal" }).click();
   await page.getByRole("alert").filter({ hasText: "isn’t allowed" }).waitFor();
   assert.equal(await page.evaluate(() => window.shown), 0);
   await close();

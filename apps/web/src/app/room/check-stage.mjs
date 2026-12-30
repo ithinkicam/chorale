@@ -1,4 +1,4 @@
-// What both checks of the Green Room open: the room in a real browser, through the server's own route and the phone's
+// What both checks of Rehearsal open: the room in a real browser, through the server's own route and the phone's
 // own handlers. The room, key and singers are all made up, in a temporary folder, and nothing here can reach a singer.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,7 +29,7 @@ export let world;
 let server, browser, origin, rooms = 0;
 
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="${base}part.css"><title>Green Room check</title></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="${base}part.css"><title>Rehearsal check</title></head>
 <body><div id="root"></div><script type="module" src="${base}part.js"></script></body></html>`;
 
 before(async () => {
@@ -107,7 +107,7 @@ export async function open({ width = 390, height = 740, size = 20, keyboard, bef
   if (keyboard) await page.addInitScript((left) => Object.defineProperty(visualViewport, "height", { get: () => left }), keyboard);
   if (before) await page.addInitScript(before);
   await page.goto(`${origin}${base}room`);
-  const notes = page.getByLabel("Green Room notes"), box = page.getByRole("textbox", { name: "Note for the Green Room" });
+  const notes = page.getByLabel("Rehearsal notes"), box = page.getByRole("textbox", { name: "Note for Rehearsal" });
   return {
     context, page, notes, box, send: page.getByRole("button", { name: "Post note" }),
     note: (n) => page.locator(`article[data-id="${idOf(n)}"]`),

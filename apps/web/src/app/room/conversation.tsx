@@ -127,8 +127,8 @@ function Open({ keyboard, settings, writing, onWriting, picking, setPicking, vie
   }
 
   if (!notes) return (
-    <div role="region" aria-label="Green Room notes" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-3">
-      {error ? <p role="alert">{trouble(error, false)}</p> : <p>Opening the Green Room…</p>}
+    <div role="region" aria-label="Rehearsal notes" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-3">
+      {error ? <p role="alert">{trouble(error, false)}</p> : <p>Opening Rehearsal…</p>}
     </div>
   );
   const here = (id: string) => notes.some((note) => note.id === id);
@@ -137,7 +137,7 @@ function Open({ keyboard, settings, writing, onWriting, picking, setPicking, vie
       {!small && <Cast singers={singers} away={!!lost} settled={settled} crowded={settings} />}
       <p role="alert" className="px-3 py-1 text-sm empty:hidden">{error && trouble(error, !!notes.length)}</p>
       <MessageScroller className="h-auto min-h-[2rem] flex-1">
-        <MessageScrollerViewport ref={viewport} aria-label="Green Room notes" className={holding ? "[overflow-anchor:none]" : ""}>
+        <MessageScrollerViewport ref={viewport} aria-label="Rehearsal notes" className={holding ? "[overflow-anchor:none]" : ""}>
           {/* Outside the content, whose first child is how the scroller knows that older notes came in above. */}
           {(more || earlier.isError) && (
             <div className="px-3 pt-3">
@@ -146,7 +146,7 @@ function Open({ keyboard, settings, writing, onWriting, picking, setPicking, vie
             </div>
           )}
           <MessageScrollerContent className="gap-3 p-3">
-            {!notes.length && !error && <p className="py-6 text-muted-foreground">Quiet in here. The next note will turn up when someone has one.</p>}
+            {!notes.length && !error && <p className="py-6 text-muted-foreground">What did you notice? Bring a finding, a sketch or a few bars.</p>}
             {notes.map((note, i) => (
               <OneNote key={note.id} note={note} previous={notes[i - 1]} picking={picking === note.id} here={here} onGo={go} onAnswer={() => reply(note)}
                 onPick={() => {

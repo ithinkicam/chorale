@@ -550,7 +550,7 @@ test("push alerts go through the sending switch, grant gate, and write guards", 
   assert.equal((await noPush.ask(pushPath)).status, 404);
 });
 
-test("the Green Room is read, answered and reacted to by the phone's own rules, and only with sending on", async (t) => {
+test("Rehearsal is read, answered and reacted to by the phone's own rules, and only with sending on", async (t) => {
   const { world, ask, post, hall } = await stage(t);
   const id = "1766000000001-0123456789ab", session = "session-made-up-one";
   await writeNote(hall.folder, {

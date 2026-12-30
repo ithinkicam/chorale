@@ -1,4 +1,4 @@
-// The Green Room, Projects and conversations as one built app, over the server's own route and the phone's own handlers.
+// Rehearsal, Projects and conversations as one built app, over the server's own route and the phone's own handlers.
 // The room, its key, the projects, the margins and the singers are all made up, in a temporary folder. Nothing is sent.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -108,8 +108,8 @@ async function open(at, { width = 390, height = 740, size = 20, setup } = {}) {
   await page.goto(origin + base + at);
   const bar = page.getByRole("navigation", { name: "Main" });
   return {
-    page, note: (n) => page.locator(`article[data-id="${idOf(n)}"]`), box: page.getByRole("textbox", { name: "Note for the Green Room" }),
-    notes: page.getByLabel("Green Room notes"), kettle: page.getByText("The kettle", { exact: true }).first(),
+    page, note: (n) => page.locator(`article[data-id="${idOf(n)}"]`), box: page.getByRole("textbox", { name: "Note for Rehearsal" }),
+    notes: page.getByLabel("Rehearsal notes"), kettle: page.getByText("The kettle", { exact: true }).first(),
     async to(name) {
       await bar.getByRole("link", { name }).click();
       await page.getByRole("heading", { level: 1, name: name === "Singers" ? "Chorale" : name }).waitFor();
@@ -128,7 +128,7 @@ async function open(at, { width = 390, height = 740, size = 20, setup } = {}) {
     },
   };
 }
-const refusedRoom = (page) => page.getByRole("alert").filter({ hasText: "isn’t allowed in the Green Room" }).waitFor();
+const refusedRoom = (page) => page.getByRole("alert").filter({ hasText: "isn’t allowed in Rehearsal" }).waitFor();
 const refusedShelf = (page) => page.getByText("This device isn’t allowed to read your projects.").waitFor();
 const words = async () => (await newestNotes(world.folder, await noteIds(world.folder), { most: 99 })).notes.map(({ text }) => text);
 
@@ -141,12 +141,12 @@ test("an unsent note and a thought both last while she moves between the places,
   const thought = page.locator("main textarea").last();
   await thought.fill("Half a thought.");
   await to("Singers");
-  await to("Green Room");
+  await to("Rehearsal");
   await note(29).waitFor();
   assert.equal(await box.inputValue(), "Half a note.");
   await to("Projects");
   assert.equal(await thought.inputValue(), "Half a thought.");
-  await to("Green Room");
+  await to("Rehearsal");
   await page.getByRole("button", { name: "Post note" }).click();
   await page.getByRole("status").filter({ hasText: "Posted." }).waitFor();
   assert.equal((await words()).filter((one) => one === "Half a note.").length, 1);
@@ -154,7 +154,7 @@ test("an unsent note and a thought both last while she moves between the places,
   await close();
 });
 
-test("a singer opened from the Green Room leads back to it, by name and to the same place", async () => {
+test("a singer opened from Rehearsal leads back to it, by name and to the same place", async () => {
   const { page, note, notes, close } = await open("room");
   await note(29).waitFor();
   await page.waitForTimeout(300);
@@ -164,18 +164,18 @@ test("a singer opened from the Green Room leads back to it, by name and to the s
   await page.getByRole("link", { name: "Wren" }).click();
   await page.getByText("The invented song of Wren.").waitFor();
   assert.equal(await page.getByRole("button", { name: "All singers" }).count(), 0);
-  await page.getByRole("button", { name: "Green Room", exact: true }).click();
+  await page.getByRole("button", { name: "Rehearsal", exact: true }).click();
   await note(8).waitFor();
   await page.waitForTimeout(400);
   assert.ok(Math.abs((await top()) - was) < 3, `moved ${(await top()) - was}`);
   await close();
 });
 
-test("the Green Room opens by its address, and Back and Forward go through the places in turn", async () => {
+test("Rehearsal opens by its address, and Back and Forward go through the places in turn", async () => {
   const { page, note, kettle, to, close } = await open("room");
   await note(29).waitFor();
   const here = async () => [new URL(page.url()).pathname.slice(base.length), await page.title(), await page.getByRole("navigation", { name: "Main" }).locator("[aria-current=page]").innerText()];
-  const room = ["room", "Green Room · Chorale", "Green Room"];
+  const room = ["room", "Rehearsal · Chorale", "Rehearsal"];
   assert.deepEqual([await here(), await page.evaluate(() => document.activeElement.tagName)], [room, "BODY"]);
   await to("Projects");
   await kettle.waitFor();
@@ -214,7 +214,7 @@ for (const size of [20, 30])
     const send = page.getByRole("button", { name: "Post note" });
     const facts = await page.evaluate(() => {
       const box = (el) => el.getBoundingClientRect();
-      return { send: box(document.querySelector("form button[type=submit]")).bottom <= 330, box: box(document.querySelector("form textarea")).top >= 0, notes: box(document.querySelector("[aria-label='Green Room notes']")).height >= 40, wide: document.documentElement.scrollWidth > innerWidth };
+      return { send: box(document.querySelector("form button[type=submit]")).bottom <= 330, box: box(document.querySelector("form textarea")).top >= 0, notes: box(document.querySelector("[aria-label='Rehearsal notes']")).height >= 40, wide: document.documentElement.scrollWidth > innerWidth };
     });
     assert.deepEqual(facts, { send: true, box: true, notes: true, wide: false });
     await send.click();
@@ -226,9 +226,9 @@ for (const size of [20, 30])
     await close();
   });
 
-for (const [from, other] of [["Green Room", "Projects"], ["Projects", "Green Room"]])
+for (const [from, other] of [["Rehearsal", "Projects"], ["Projects", "Rehearsal"]])
   test(`access refused in ${from} shows nothing private there, in ${other}, or once the Mac is out of reach`, async () => {
-    const start = from === "Projects" ? "projects" : "room", refused = { Projects: refusedShelf, "Green Room": refusedRoom };
+    const start = from === "Projects" ? "projects" : "room", refused = { Projects: refusedShelf, "Rehearsal": refusedRoom };
     const { page, to, note, kettle, watch, seen, close } = await open(start === "room" ? "projects" : "room");
     // Both have been read once, so either could have been kept.
     await (start === "room" ? kettle : note(29)).waitFor();
@@ -263,7 +263,7 @@ for (const [what, key, act] of [
   ["a reaction", "POST room/react", async ({ page, note }) => (await note(29).getByRole("button", { name: /^React/ }).click(), page.getByRole("button", { name: "Thank you" }).click())],
   ["the singers", "GET talk/agents", async () => {}],
 ])
-  test(`${what} refused in the Green Room takes its notes away, even when the next look can't reach the Mac`, async () => {
+  test(`${what} refused in Rehearsal takes its notes away, even when the next look can't reach the Mac`, async () => {
     const all = await open("room"), { page, note, watch, seen, box, close } = all;
     await note(29).waitFor();
     world.fail[key] = 403;
@@ -271,7 +271,7 @@ for (const [what, key, act] of [
     await act(all);
     await page.waitForFunction(() => !document.querySelector("article"), null, { timeout: 9000 });
     await watch();
-    await page.getByRole("alert").filter({ hasText: "Can’t reach the Green Room." }).waitFor();
+    await page.getByRole("alert").filter({ hasText: "Can’t reach Rehearsal." }).waitFor();
     assert.equal(await seen(), 0);
     world.fail = {};
     world.down = false;
@@ -320,7 +320,7 @@ for (const [width, size] of [[320, 30], [390, 20]])
   test(`moving through all three keeps the bar in place and passes axe at ${width} wide, ${size} px`, async () => {
     const { page, to, note, kettle, close } = await open("room", { width, size, height: 640 });
     await note(29).waitFor();
-    for (const [name, there] of [["Projects", kettle], ["Singers", page.getByRole("list", { name: "Singers" })], ["Green Room", note(29)]]) {
+    for (const [name, there] of [["Projects", kettle], ["Singers", page.getByRole("list", { name: "Singers" })], ["Rehearsal", note(29)]]) {
       await to(name);
       await there.waitFor();
       const facts = await page.evaluate(() => {
@@ -333,7 +333,7 @@ for (const [width, size] of [[320, 30], [390, 20]])
     await close();
   });
 
-test("a new build offers a reload and leaves a Green Room draft alone", async () => {
+test("a new build offers a reload and leaves a Rehearsal draft alone", async () => {
   const { page, box, close } = await open("room", { width: 320, size: 30 });
   await box.fill("An unfinished thought");
   await box.blur();
@@ -494,7 +494,7 @@ test("Reload waits for a memory-only passing thought after navigation, until it 
   await settings.click();
   await to("Projects");
   await page.getByRole("button", { name: "Keep this thought" }).click();
-  await to("Green Room");
+  await to("Rehearsal");
   await settings.click();
   await reload.click();
   await page.getByRole("status").filter({ hasText: "A draft or thought couldn’t be saved. Copy it and clear it before reloading." }).waitFor();

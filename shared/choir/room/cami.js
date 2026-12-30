@@ -122,7 +122,7 @@ export async function readCamiPub(paths = camiKeyPaths()) {
 
 export async function ensureCamiKeys(paths = camiKeyPaths(), roomDir) {
   if (roomDir && (inside(roomDir, paths.keyPath) || inside(roomDir, paths.pubPath)))
-    throw Error("Cami's signing key must live outside the Green Room folder");
+    throw Error("Cami's signing key must live outside Rehearsal folder");
   const existing = await readKeyFile(paths.keyPath, true);
   if (existing) {
     const privateKey = createPrivateKey(existing);

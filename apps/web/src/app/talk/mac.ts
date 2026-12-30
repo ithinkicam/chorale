@@ -108,7 +108,7 @@ export const readLinks = (part: "" | "/text", query: Record<string, string>, sig
 export const readLinkPicture = (id: string, signal: AbortSignal) => readPicture(Object.assign(beside("links/picture"), { search: new URLSearchParams({ id }).toString() }), signal);
 export const changeLinks = async (change: object) => void (await post(beside("links"), change, 15000));
 
-/** The Green Room: one page of notes, ending before the given one, and what Cami adds to it. */
+/** Rehearsal: one page of notes, ending before the given one, and what Cami adds to it. */
 export const readRoom = (before: string | undefined, signal: AbortSignal) =>
   read(Object.assign(beside("room"), { search: before ? new URLSearchParams({ before }).toString() : "" }), signal);
 export const changeRoom = async (part: "" | "/react", change: object) => (await post(beside("room" + part), change, 15000)).json();

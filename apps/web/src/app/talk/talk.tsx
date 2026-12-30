@@ -99,7 +99,7 @@ function useTalk(address: string) {
   }, []);
   useEffect(() => () => mail.forgetStart(address), [address]);
   // No scope: a second tap must be refused by the delivery module, where a scope would line it up to go next.
-  const { mutateAsync: act } = useMutation({
+  const { mutateAsync: act, isPending, variables } = useMutation({
     ...unattended,
     mutationKey: queryKey,
     mutationFn: ({ item, edit = false, anyway = false, answer, stop = false }: { item?: Waiting; edit?: boolean; anyway?: boolean; answer?: { requestId: string; choice: number }; stop?: boolean }) =>
@@ -118,6 +118,7 @@ function useTalk(address: string) {
     },
   });
   return {
+    stopping: isPending && variables?.stop === true,
     talk: data, error, busy, queueing, notice, draft, photos, session, delivered, settling,
     write: (text: string) => mail.write(address, text),
     attach: (files: File[]) => mail.attach(address, files),
@@ -362,8 +363,8 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
       onOpenFile={closed ? undefined : openFile}
       keep
       activity={stage === "working" && <div className="stream-work flex items-center gap-2 text-sm text-muted-foreground">
-        {nook.frame && <Actor pose="working" tools={talk.toolCount} frame={nook.frame} />}
-        <span>{talk.toolCount ? `${talk.toolCount} tool ${talk.toolCount === 1 ? "call" : "calls"}` : "Working…"}</span>
+        {nook.frame && <Actor pose="working" listening={now.stopping} tools={talk.toolCount} frame={nook.frame} />}
+        <span aria-hidden={now.stopping || undefined}>{now.stopping ? "Stopping…" : talk.toolCount ? `${talk.toolCount} tool ${talk.toolCount === 1 ? "call" : "calls"}` : "Working…"}</span>
       </div>}
       talk={talk}
       trouble={offline}
@@ -579,7 +580,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         <div className={hideStatus && !readingLatest ? "sr-only" : "flex w-full items-center gap-2"}>
         {!hideStatus && portrait}
         <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${onBox ? "chorale-nook-beside" : ""}`} style={onBox ? nook.style : undefined}>
-          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || resting ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
+          <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || resting || (now.stopping && nook.stage === "working" && said === "Stopping…") ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
             {said || doing(talk, settling)}
           </p>
           {showStop && (

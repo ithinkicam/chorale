@@ -368,7 +368,7 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
       talk.links(req, res);
       return true;
     }
-    // The Green Room, by the phone's own handlers. The read-only look has none of it.
+    // Rehearsal, by the phone's own handlers. The read-only look has none of it.
     const room = sending && /^api\/room(\/react)?$/.exec(path);
     const hall = room && (room[1] ? talk.roomReact : talk.room);
     if (hall) {

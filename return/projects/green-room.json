@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "chorale-green-room",
-  "title": "The Green Room, the choir’s group chat",
+  "title": "Rehearsal, the choir’s group chat",
   "returnLabel": "Find an easy way back in",
   "root": "checkout",
   "state": "resting",

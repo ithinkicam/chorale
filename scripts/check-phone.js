@@ -1369,16 +1369,16 @@ describe("Phone page", { concurrency: true, timeout: 50000 }, () => {
   const topOf = (page, text) =>
     page.getByText(text).evaluate((el) => el.getBoundingClientRect().top);
 
-  test("Agents and Green Room are always one tap apart, and chats keep their own header", async () => {
+  test("Agents and Rehearsal are always one tap apart, and chats keep their own header", async () => {
     const { page, close } = await open();
     await page.locator(".agent").first().waitFor();
-    assert.deepEqual(await page.locator("nav a").allInnerTexts(), ["Agents", "Green Room", "Playroom"]);
+    assert.deepEqual(await page.locator("nav a").allInnerTexts(), ["Agents", "Rehearsal", "Playroom"]);
     assert.equal(await page.locator("nav a[aria-current]").innerText(), "Agents");
-    await place(page, "Green Room").tap();
+    await place(page, "Rehearsal").tap();
     await page.locator("article").last().waitFor();
     assert.match(page.url(), /view=room$/);
-    assert.equal(await page.locator("h1").innerText(), "Green Room");
-    assert.equal(await page.locator("nav a[aria-current]").innerText(), "Green Room");
+    assert.equal(await page.locator("h1").innerText(), "Rehearsal");
+    assert.equal(await page.locator("nav a[aria-current]").innerText(), "Rehearsal");
     await place(page, "Agents").tap();
     await page.locator(".agent").first().waitFor();
     for (const query of ["?view=live&agent=t3", "?view=profile&agent=t3"]) {
@@ -1405,7 +1405,7 @@ describe("Phone page", { concurrency: true, timeout: 50000 }, () => {
     await close();
   });
 
-  test("A single arrival settles once in the Green Room, quietly under reduced motion or while reading back", async () => {
+  test("A single arrival settles once in Rehearsal, quietly under reduced motion or while reading back", async () => {
     await Promise.all(["normal", "reduce", "reading"].map(async (mode) => {
       const world = herd();
       world.agents[0].status = "working";
@@ -1489,11 +1489,11 @@ describe("Phone page", { concurrency: true, timeout: 50000 }, () => {
     const world = herd();
     world.notes = [];
     const { page, close } = await room({ world, width: 320 });
-    await page.getByText(/Quiet in here/).waitFor();
+    await page.getByText(/What did you notice/).waitFor();
     await shot(page, "room-empty-320");
     world.down = true;
-    await page.getByText("Can’t reach the Green Room.", { exact: true }).waitFor();
-    assert.equal(await page.getByText(/Quiet in here/).isVisible(), false);
+    await page.getByText("Can’t reach Rehearsal.", { exact: true }).waitFor();
+    assert.equal(await page.getByText(/What did you notice/).isVisible(), false);
     world.down = false;
     world.notes = [jot(1)];
     await page.getByText(/^Note 1\./).waitFor();

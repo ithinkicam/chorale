@@ -150,7 +150,7 @@ describe("Personal stories", { concurrency: true, timeout: 50000 }, () => {
   });
 
   test("Cami's portrait opens her own page and Back returns where she was", async () => {
-    for (const [view, heading] of [["agents", "The choir"], ["room", "Green Room"]]) {
+    for (const [view, heading] of [["agents", "The choir"], ["room", "Rehearsal"]]) {
       const { page, close } = await open("?view=" + view);
       await page.getByRole("link", { name: "Your profile" }).tap();
       assert.match(page.url(), /view=cami$/);
@@ -453,7 +453,7 @@ describe("Personal stories", { concurrency: true, timeout: 50000 }, () => {
     page.on("request", (r) => r.url().endsWith("/api/cami") && asked++);
     await page.reload();
     await page.waitForFunction(() => cami.offline);
-    for (const place of ["Green Room", "Agents"]) {
+    for (const place of ["Rehearsal", "Agents"]) {
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await page.getByRole("link", { name: place, exact: true }).tap();
     }

@@ -4,6 +4,6 @@ import { Room } from "../app/room/room";
 
 export const Route = createFileRoute("/room")({
   beforeLoad: besideMac,
-  head: () => ({ meta: [{ title: "Green Room · Chorale" }] }),
+  head: () => ({ meta: [{ title: "Rehearsal · Chorale" }] }),
   component: Room,
 });

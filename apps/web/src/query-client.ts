@@ -6,7 +6,7 @@ const refused = (error: unknown) => error instanceof Refused && error.status ===
 const putAway = ({ queryKey }: Query<any, any, any, any>) => queryKey[0] === "away" || queryKey[0] === "talk-profile";
 const drop = (query: Query<any, any, any, any>) => query.setState({ data: undefined, dataUpdatedAt: 0 });
 
-/** What is read in private and held between looks: the projects, their margins, the Green Room, who has gone home, the singers, usage, open conversations and an open profile. */
+/** What is read in private and held between looks: the projects, their margins, Rehearsal, who has gone home, the singers, usage, open conversations and an open profile. */
 const kept = ["projects", "margin", "room", "away", "talk-singers", "talk-usage", "talk", "talk-profile", "me"];
 
 /** The one client for the page, and for the checks that draw a part of it. `onRefusal` hears of every refusal that covers everything. */

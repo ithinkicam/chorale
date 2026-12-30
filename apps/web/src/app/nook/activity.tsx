@@ -5,7 +5,7 @@ import type { NookFrame } from "./types";
 export type Stage = "home" | "working" | "asking" | "asleep";
 
 // Draw from the same portrait as the seated singer. Coordinates are sprite pixels.
-export function Actor({ frame, pose, tools = 0 }: { tools?: number; frame: NookFrame; pose: Exclude<Stage, "home"> }) {
+export function Actor({ frame, pose, tools = 0, listening = false }: { listening?: boolean; tools?: number; frame: NookFrame; pose: Exclude<Stage, "home"> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -23,6 +23,24 @@ export function Actor({ frame, pose, tools = 0 }: { tools?: number; frame: NookF
       hand(7, 23); hand(32, 23);
       box(43, 12, 3, 1, inks.pleat); box(44, 8, 1, 3, inks.pleat);
     } else if (pose === "working") {
+      if (listening) {
+        // Lift the eyes, keep a finger in the book and pause with the pencil up.
+        for (const x of [16, 28]) {
+          box(x, 20, 2, 4, skin);
+          box(x + 1, 19, 2, 3, inks.ink);
+        }
+        box(28, 16, 4, 1, inks.ink);
+        box(32, 17, 1, 1, inks.ink);
+        book(box, skin);
+        for (let i = 0; i < 15; i++) {
+          const x = 33 + Math.floor(i * .85);
+          box(x, 41 - i, 3, 1, inks.ink);
+          box(x + 1, 41 - i, 2, 1, i < 2 ? inks.ink : "#ffcc76");
+        }
+        box(45, 25, 3, 3, inks.pink);
+        hand(35, 34);
+        return;
+      }
       // A single gesture per change. Only the wrist moves with the pencil.
       const still = matchMedia("(prefers-reduced-motion: reduce)");
       const draw = (step: number) => {
@@ -69,6 +87,6 @@ export function Actor({ frame, pose, tools = 0 }: { tools?: number; frame: NookF
         for (let i=1;i<4;i++) box(x+3-i,y+i,1,1,inks.pleat);
       }
     }
-  }, [frame, pose, tools]);
-  return <canvas aria-hidden="true" ref={ref} data-actor={pose} data-action={pose === "working" ? tools ? "writing" : "reading" : pose} width={50} height={pose === "asking" ? 28 : pose === "working" ? 48 : 41} />;
+  }, [frame, pose, tools, listening]);
+  return <canvas aria-hidden="true" ref={ref} data-actor={pose} data-action={listening ? "listening" : pose === "working" ? tools ? "writing" : "reading" : pose} width={50} height={pose === "asking" ? 28 : pose === "working" ? 48 : 41} />;
 }

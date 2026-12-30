@@ -52,10 +52,10 @@ const sizes = [[390, 20], [390, 30], [320, 20], [320, 30]];
 describe("The Playroom", { concurrency: 4, timeout: 60000 }, () => {
   test("The bar has three rooms in every one of them, at every size, with nothing cut off", async () => {
     await Promise.all(sizes.map(async ([width, size]) => {
-      for (const [path, here] of [["", "Agents"], ["?view=room", "Green Room"], ["previews/", playroom]]) {
+      for (const [path, here] of [["", "Agents"], ["?view=room", "Rehearsal"], ["previews/", playroom]]) {
         const { page, close, bar } = await open(path, { width, size, height: 640 });
         const links = bar.getByRole("link");
-        assert.deepEqual(await links.allInnerTexts(), ["Agents", "Green Room", playroom]);
+        assert.deepEqual(await links.allInnerTexts(), ["Agents", "Rehearsal", playroom]);
         assert.deepEqual(await bar.locator("[aria-current=page]").allInnerTexts(), [here]);
         for (const link of await links.all()) {
           const box = await link.boundingBox();
@@ -88,8 +88,8 @@ describe("The Playroom", { concurrency: 4, timeout: 60000 }, () => {
     await page.waitForTimeout(200);
     const box = await card.boundingBox();
     assert.ok(box.y >= 0 && box.y < 700, "it comes back to where she was");
-    await bar.getByRole("link", { name: "Green Room" }).tap();
-    await page.getByRole("heading", { level: 1, name: "Green Room" }).waitFor();
+    await bar.getByRole("link", { name: "Rehearsal" }).tap();
+    await page.getByRole("heading", { level: 1, name: "Rehearsal" }).waitFor();
     await close();
   });
 
@@ -117,7 +117,7 @@ describe("The Playroom", { concurrency: 4, timeout: 60000 }, () => {
       await card(3).waitFor();
       await leave(card(3), frame);
       await main.evaluate((el) => el.scrollTo(0, 700));
-      await leave(bar.getByRole("link", { name: "Green Room" }), page.getByRole("heading", { level: 1, name: "Green Room" }));
+      await leave(bar.getByRole("link", { name: "Rehearsal" }), page.getByRole("heading", { level: 1, name: "Rehearsal" }));
       // An alert takes the page elsewhere without a link being tapped.
       await main.evaluate((el) => el.scrollTo(0, 900));
       const before = await place();

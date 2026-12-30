@@ -796,7 +796,7 @@ test("a singer found after she has gone elsewhere opens nothing", async () => {
   const { page, title, close } = await open({ at: "?project=pretend-kettle", wait: { "/api/talk/agents": 800 } });
   await title("The pretend kettle").waitFor();
   await page.getByRole("button", { name: "Talk to Wren" }).tap();
-  await page.getByRole("link", { name: "Green Room" }).tap();
+  await page.getByRole("link", { name: "Rehearsal" }).tap();
   await page.waitForTimeout(1300);
   assert.match(page.url(), /\/room$/);
   await close();

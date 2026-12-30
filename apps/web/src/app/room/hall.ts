@@ -1,4 +1,4 @@
-// The notes in the Green Room. They are held only while the room is open, and never written to this device.
+// The notes in Rehearsal. They are held only while the room is open, and never written to this device.
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { validNote, validReaction } from "../../../../../mobile/room/note.js";
 import { Refused, useSteady } from "../live-adapter";
@@ -92,7 +92,7 @@ export function useHall() {
 }
 
 export function trouble(error: Error, holding: boolean) {
-  if (error instanceof Refused && error.status === 403) return "This device isn’t allowed in the Green Room.";
-  if (error instanceof Refused && error.status === 404) return "The Green Room is switched off here on the Mac. The phone page still has it.";
-  return "Can’t reach the Green Room." + (holding ? " Notes shown may be out of date." : "");
+  if (error instanceof Refused && error.status === 403) return "This device isn’t allowed in Rehearsal.";
+  if (error instanceof Refused && error.status === 404) return "Rehearsal is switched off here on the Mac. The phone page still has it.";
+  return "Can’t reach Rehearsal." + (holding ? " Notes shown may be out of date." : "");
 }

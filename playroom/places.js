@@ -1,7 +1,7 @@
 // The rooms in the bar at the bottom of the phone. This is the only place the
 // Playroom is named.
 export const playroom = "Playroom";
-export const places = { agents: "Agents", room: "Green Room", previews: playroom };
+export const places = { agents: "Agents", room: "Rehearsal", previews: playroom };
 
 const drawings = {
   agents:

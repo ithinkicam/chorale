@@ -46,7 +46,7 @@ test("Every season's robe makes a face address the page takes", () => {
   }
 });
 
-test("Every face in the Green Room is one the page takes and the server draws", async () => {
+test("Every face in Rehearsal is one the page takes and the server draws", async () => {
   const folder = temporary("faces");
   const at = Date.UTC(2030, 0, 2);
   for (const [i, expression] of [undefined, ...expressions].entries())

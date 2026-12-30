@@ -135,7 +135,7 @@ async function openRoom({ width = 320, height = 700, size = 30 } = {}) {
   return { page, world, fits, close };
 }
 
-describe("Posting in the Green Room", { timeout: 60000 }, () => {
+describe("Posting in Rehearsal", { timeout: 60000 }, () => {
   after(() => browser.close());
 
   test("Cami posts, answers a note, and fits at 320px with the largest text", async () => {
@@ -487,12 +487,12 @@ describe("Posting in the Green Room", { timeout: 60000 }, () => {
     const { page, world, close } = await openRoom({ width: 320, size: 30 });
     world.failGet = true;
     world.failNext = 1;
-    await page.locator("#notice").getByText(/Can’t reach the Green Room/).waitFor({ timeout: 6000 });
+    await page.locator("#notice").getByText(/Can’t reach Rehearsal/).waitFor({ timeout: 6000 });
     await page.locator("#roomDraft").fill("a".repeat(220));
     await page.locator("#roomCount").getByText(/20/).waitFor();
     await page.getByRole("button", { name: "Post note" }).tap();
     await page.locator("#notice").getByText(/Your words are kept/).waitFor();
-    assert.match(await page.locator("#notice").innerText(), /Can’t reach the Green Room/);
+    assert.match(await page.locator("#notice").innerText(), /Can’t reach Rehearsal/);
     await close();
   });
 

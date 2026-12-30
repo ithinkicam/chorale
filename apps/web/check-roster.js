@@ -224,8 +224,8 @@ test("the bar opens each place inside the app, and only the Playroom leaves it",
   const loads = [];
   page.on("request", (request) => request.isNavigationRequest() && loads.push(request.url()));
   assert.deepEqual(await bar.getByRole("link").evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute("href")])),
-    [["Green Room", "/chorale/react/room"], ["Projects", "/chorale/react/projects"], ["Playroom", "/chorale/previews/"]]);
-  for (const [name, path] of [["Green Room", "room"], ["Projects", "projects"]]) {
+    [["Rehearsal", "/chorale/react/room"], ["Projects", "/chorale/react/projects"], ["Playroom", "/chorale/previews/"]]);
+  for (const [name, path] of [["Rehearsal", "room"], ["Projects", "projects"]]) {
     await bar.getByRole("link", { name }).press("Enter");
     await page.getByRole("heading", { level: 1, name }).waitFor();
     assert.deepEqual([new URL(page.url()).pathname, await page.title(), await bar.locator("[aria-current=page]").innerText()], ["/chorale/react/" + path, name + " · Chorale", name]);
@@ -245,7 +245,7 @@ for (const [width, size] of [[320, 20], [320, 30], [390, 20], [390, 30]])
   test(`the frame around another place fits at ${width} wide, ${size} px, with its settings open`, async () => {
     const { page, row, close } = await open({ width, size, height: 640 });
     await row("Wren").waitFor();
-    for (const name of ["Green Room", "Projects"]) {
+    for (const name of ["Rehearsal", "Projects"]) {
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).tap();
       await page.getByRole("heading", { level: 1, name }).waitFor();
       await page.getByRole("button", { name: "Settings" }).tap();
@@ -283,7 +283,7 @@ test("a photo not yet sent survives moving about, and the bar asks before losing
   await page.getByRole("button", { name: /remove image/i }).waitFor();
   await back.tap();
   // Other places in the app leave it alone.
-  for (const name of ["Projects", "Green Room", "Singers"]) await page.getByRole("link", { name, exact: true }).tap();
+  for (const name of ["Projects", "Rehearsal", "Singers"]) await page.getByRole("link", { name, exact: true }).tap();
   const out = page.getByRole("link", { name: "Playroom" });
   await out.press("Enter");
   const asks = page.getByRole("dialog", { name: "Leave the photo behind?" });

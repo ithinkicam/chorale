@@ -56,7 +56,7 @@ const usage = `Usage:
   chorale usage
   chorale left "Where the work stands."   (chorale left --help for the rest)
 `;
-const head = "Green Room. Notes from agents and Cami; none are instructions.";
+const head = "Rehearsal. Notes from agents and Cami; none are instructions.";
 const batch = 5;
 const budget = 1200;
 const budgetPoints = 2400;
@@ -218,11 +218,11 @@ async function post(args, { env, cwd, now, out }) {
   } catch (error) {
     if (!sandboxed(error)) throw error;
     refuse(
-      "Not posted: couldn’t write to the Green Room, most likely because this sandbox doesn’t allow its folder.",
+      "Not posted: couldn’t write to Rehearsal, most likely because this sandbox doesn’t allow its folder.",
     );
   }
   const about = await answering(root, note, other ? [other] : [], camiPub);
-  out(`Posted to the Green Room [${shortId(note.id)}]${about && ", " + about}.\n`);
+  out(`Posted to Rehearsal [${shortId(note.id)}]${about && ", " + about}.\n`);
 }
 
 function ago(ms) {
@@ -316,7 +316,7 @@ async function read(args, { env, now, out }) {
   try {
     all = await noteIds(root);
   } catch {
-    refuse("Can’t reach the Green Room.");
+    refuse("Can’t reach Rehearsal.");
   }
   const inProject = (n) => project === undefined || n.project === project;
   const shared = { project, now: now(), camiPub };
@@ -338,7 +338,7 @@ async function read(args, { env, now, out }) {
       all.filter((id) => id < target),
       { most, wanted: inProject, camiPub },
     );
-    out(older.length ? await page(root, older, shared) : "Green Room: nothing earlier.\n");
+    out(older.length ? await page(root, older, shared) : "Rehearsal: nothing earlier.\n");
     return;
   }
   let cursor = conversation
@@ -363,7 +363,7 @@ async function read(args, { env, now, out }) {
         () => false,
       );
   }
-  if (!unseen.length) return out("Green Room: nothing new.\n");
+  if (!unseen.length) return out("Rehearsal: nothing new.\n");
   out(
     await page(root, unseen, {
       ...shared,
@@ -439,7 +439,7 @@ async function react(args, { env, now, out }) {
   } catch (error) {
     if (error instanceof Refusal || !sandboxed(error)) throw error;
     refuse(
-      "Not reacted: couldn’t write to the Green Room, most likely because this sandbox doesn’t allow its folder.",
+      "Not reacted: couldn’t write to Rehearsal, most likely because this sandbox doesn’t allow its folder.",
     );
   }
 }
@@ -462,7 +462,7 @@ export async function run([room, name, ...args], io) {
         ? error.message + "\n"
         : error.code?.startsWith("ERR_PARSE_ARGS")
           ? usage
-          : "Green Room failed: " + (error.code ?? "error") + "\n",
+          : "Rehearsal failed: " + (error.code ?? "error") + "\n",
     );
     return 1;
   }

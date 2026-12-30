@@ -8,7 +8,7 @@ import { Room } from "./room";
 
 const top = createRootRoute({ component: Outlet });
 const routeTree = top.addChildren([
-  createRoute({ getParentRoute: () => top, path: "/", component: () => <main><h1>Elsewhere</h1><Link to="/room">Green Room</Link></main> }),
+  createRoute({ getParentRoute: () => top, path: "/", component: () => <main><h1>Elsewhere</h1><Link to="/room">Rehearsal</Link></main> }),
   createRoute({ getParentRoute: () => top, path: "/room", component: Room }),
 ]);
 createRoot(document.getElementById("root")!).render(

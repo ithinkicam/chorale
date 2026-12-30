@@ -323,7 +323,7 @@ describe("Getting her bearings", { concurrency: 4, timeout: 60000 }, () => {
     await says("1 open request Fern");
     await line.tap();
     await page.goBack();
-    await page.getByRole("heading", { name: "Green Room" }).waitFor();
+    await page.getByRole("heading", { name: "Rehearsal" }).waitFor();
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.goForward();
     await says("1 open request Fern");

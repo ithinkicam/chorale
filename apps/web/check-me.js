@@ -202,7 +202,7 @@ test("2. unsaved edits survive leaving and reloading; Cancel asks only when chan
   await openMe(it); await it.tap("Edit"); await it.tap("Cancel"); await it.button("Edit").waitFor();
   assert.equal(await it.page.getByText("Discard your unsaved edits?").count(), 0);
   await it.tap("Edit"); await it.box("About").fill("Half a thought");
-  await it.tap("Back"); await it.page.getByRole("heading", { name: "Green Room" }).waitFor();
+  await it.tap("Back"); await it.page.getByRole("heading", { name: "Rehearsal" }).waitFor();
   await openMe(it); assert.equal(await it.box("About").inputValue(), "Half a thought");
   await it.page.reload(); await it.status("Your unsaved edits are still here.");
   assert.equal(await it.box("About").inputValue(), "Half a thought");
@@ -370,7 +370,7 @@ test("14. leaving during a slow save shows what came of it on return, sent once"
   const [hold, go] = gate(); it.host.wait = hold;
   const saved = it.page.waitForResponse((r) => r.url().endsWith("/api/cami") && r.request().method() === "POST");
   await it.tap("Save"); await it.status("Saving…");
-  await it.tap("Back"); await it.page.getByRole("heading", { name: "Green Room" }).waitFor();
+  await it.tap("Back"); await it.page.getByRole("heading", { name: "Rehearsal" }).waitFor();
   go(); await saved; await openMe(it);
   await it.status("Saved."); await it.page.getByText("Slow save words").waitFor();
   assert.deepEqual([it.host.asked.filter((a) => a === "POST /cami").length, (await it.host.store.read()).profile.story.about], [1, "Slow save words"]);
@@ -383,7 +383,7 @@ test("a save that fails while she is elsewhere is said when she comes back, and 
   const [hold, go] = gate(); it.host.wait = hold;
   const lost = it.page.waitForEvent("requestfailed", (r) => r.method() === "POST");
   await it.tap("Save"); await it.status("Saving…");
-  await it.tap("Back"); await it.page.getByRole("heading", { name: "Green Room" }).waitFor();
+  await it.tap("Back"); await it.page.getByRole("heading", { name: "Rehearsal" }).waitFor();
   it.host.down = true; go(); await lost; it.host.down = false; await openMe(it);
   await it.status("Save not confirmed."); assert.equal(await it.box("About").inputValue(), "Not saved yet");
   await it.tap("Save"); await it.status("Saved."); await it.close();
@@ -400,7 +400,7 @@ test("edits this device can't keep stay on the page, say so, and can be saved", 
   });
   await tap("Edit"); await box("About").fill("Only here"); await status("This device couldn’t keep your edits");
   await wake(page); assert.deepEqual([await box("About").inputValue(), await device("choraleCami")], ["Only here", null]);
-  await tap("Back"); await page.getByRole("heading", { name: "Green Room" }).waitFor(); await openMe(it); await status("This device couldn’t keep your edits");
+  await tap("Back"); await page.getByRole("heading", { name: "Rehearsal" }).waitFor(); await openMe(it); await status("This device couldn’t keep your edits");
   await tap("Save"); await status("Saved."); assert.equal((await host.store.read()).profile.story.about, "Only here");
   await it.close();
 });
@@ -432,7 +432,7 @@ test("after a refusal, a dropped look or leaving and returning doesn't bring her
   host.odd = () => 403; await wake(page); await alert(page, "This device isn’t allowed to open your profile."); await hidden(it, "refused");
   host.odd = () => 0; await tap("Try again"); await alert(page, "Can’t read your profile from the Mac."); await hidden(it, "dropped");
   const [slow, go] = gate(); host.odd = () => slow;
-  await tap("Back"); await page.getByRole("heading", { name: "Green Room" }).waitFor(); await openMe(it); await hidden(it, "returned");
+  await tap("Back"); await page.getByRole("heading", { name: "Rehearsal" }).waitFor(); await openMe(it); await hidden(it, "returned");
   host.odd = () => 0; go(0); await hidden(it, "returned and dropped");
   assert.equal(JSON.parse(await device("choraleCami")).fields.about, "Secret draft");
   await it.close();
@@ -489,7 +489,7 @@ test("edits changed while the browser had put the page away are taken up when it
 });
 
 test("15. Settings links Your profile on /room and /projects, never on ?live=true", async () => {
-  for (const [at, heading] of [["room", "Green Room"], ["projects", "Projects"]]) {
+  for (const [at, heading] of [["room", "Rehearsal"], ["projects", "Projects"]]) {
     const it = await open({ at }); await openMe(it); await it.page.getByRole("heading", { name: "Your profile" }).waitFor();
     await it.tap("Back"); await it.page.getByRole("heading", { name: heading }).waitFor(); await it.close();
   }

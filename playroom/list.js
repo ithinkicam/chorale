@@ -59,7 +59,7 @@ export const groups = [
       },
       {
         name: "choir",
-        title: "Rehearsal",
+        title: "Costume Rehearsal",
         about: "A whole choir to dress up. Reroll for new singers, then change their hoods, poses, robes and colours.",
         from: "page.html",
         build: "../scripts/build-preview.js",
@@ -153,12 +153,12 @@ export const groups = [
     ],
   },
   {
-    title: "Green Room sketches",
+    title: "Rehearsal sketches",
     items: [
       {
         name: "wall",
         title: "A question on the wall",
-        about: "One question at the top of the Green Room, with the choir’s answers under it. The singers are made up and nothing is sent.",
+        about: "One question at the top of Rehearsal, with the choir’s answers under it. The singers are made up and nothing is sent.",
         from: "wall/page.html",
         made: "wall.html",
         added: "2026-12-24 11:37",
@@ -201,7 +201,7 @@ export const groups = [
 ];
 
 export const leftOut = {
-  "index.html": "The built copy of page.html, which is in the Playroom as Rehearsal.",
+  "index.html": "The built copy of page.html, which is in the Playroom as Costume Rehearsal.",
 };
 
 /**

@@ -196,6 +196,8 @@ test("Stop appears only during verified working and stops once while preserving 
 
     await stop.click();
     await started;
+    await page.locator('[data-action="listening"]').waitFor();
+    await page.getByText("Stopping…", { exact: true }).first().waitFor();
     assert.equal(await stop.getAttribute("aria-disabled"), "true");
     await stop.click({ force: true });
     release();

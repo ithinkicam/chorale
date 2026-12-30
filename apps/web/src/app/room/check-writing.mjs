@@ -1,4 +1,4 @@
-// Posting to the Green Room, answering and reacting. check-stage.mjs says what is real here and what is made up.
+// Posting to Rehearsal, answering and reacting. check-stage.mjs says what is real here and what is made up.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -33,7 +33,7 @@ test("a note is answered and posted once, and the box, the draft and the answer 
   assert.deepEqual([await box.inputValue(), await draft(), await page.getByText("Answering Gable", { exact: true }).count()], ["", null, 0]);
   await page.waitForTimeout(300);
   assert.ok((await gap()) < 3);
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Green Room notes");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Rehearsal notes");
   await page.getByRole("button", { name: "Answer your note" }).waitFor();
   await close();
 });
@@ -134,7 +134,7 @@ test("leaving while a note is on its way and coming back can't post it again", a
   await box.fill("Once.");
   await send.click();
   await page.getByRole("link", { name: "Wren" }).click();
-  await page.getByRole("link", { name: "Green Room" }).click();
+  await page.getByRole("link", { name: "Rehearsal" }).click();
   await note(1).waitFor();
   assert.equal(await send.getAttribute("aria-disabled"), "true");
   await box.press("Enter");
@@ -165,7 +165,7 @@ const away = async ({ page }) => {
   await page.getByText("Elsewhere").waitFor();
 };
 const back = async ({ page, note }) => {
-  await page.getByRole("link", { name: "Green Room" }).click();
+  await page.getByRole("link", { name: "Rehearsal" }).click();
   await note(1).waitFor();
 };
 
@@ -308,7 +308,7 @@ for (const size of [20, 30])
     assert.equal(await page.getByLabel("Working now").count(), 0);
     assert.equal(await page.getByRole("navigation").count(), 0);
     const facts = await page.evaluate((id) => {
-      const box = (el) => el.getBoundingClientRect(), view = box(document.querySelector("[aria-label='Green Room notes']")), note = box(document.querySelector(`article[data-id="${id}"]`));
+      const box = (el) => el.getBoundingClientRect(), view = box(document.querySelector("[aria-label='Rehearsal notes']")), note = box(document.querySelector(`article[data-id="${id}"]`));
       // All of it, or as much as there is height for.
       const seen = Math.min(note.bottom, view.bottom) - Math.max(note.top, view.top);
       return { send: box(document.querySelector("button[type=submit]")).bottom <= visualViewport.height, seen: seen >= Math.min(note.height, view.height) - 1, tall: view.height };
@@ -330,7 +330,7 @@ for (const [size, settings] of [[20, false], [30, false], [30, true]])
     else await box.focus();
     await page.waitForTimeout(300);
     const facts = await page.evaluate(() => {
-      const box = (el) => el.getBoundingClientRect(), form = box(document.querySelector("form")), view = box(document.querySelector("[aria-label='Green Room notes']"));
+      const box = (el) => el.getBoundingClientRect(), form = box(document.querySelector("form")), view = box(document.querySelector("[aria-label='Rehearsal notes']"));
       const said = box([...document.querySelectorAll("form [role=status]")].find((el) => /Couldn’t/.test(el.textContent)));
       const words = document.querySelector("form textarea"), send = document.querySelector("form button[type=submit]");
       return {

@@ -47,7 +47,7 @@ export function Write({ box, onFocus, onPosted, crowded }: Props) {
       {/* Spoken at a few points only, rather than at every letter. */}
       <p role="status" data-slot="left" className="sr-only">{roomLeft(long)}</p>
       <div className="flex shrink-0 items-end gap-[8px]">
-        <textarea ref={box} aria-label="Note for the Green Room" placeholder="A note…" enterKeyHint="send" rows={1} value={text}
+        <textarea ref={box} aria-label="Note for Rehearsal" placeholder="A note…" enterKeyHint="send" rows={1} value={text}
           onFocus={() => onFocus(true)} onBlur={() => onFocus(false)} onChange={(event) => write(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && submit(event)}
           className={`field-sizing-content ${crowded ? "max-h-[3rem]" : "max-h-[min(6rem,30cqh)]"} min-h-[44px] min-w-0 flex-1 resize-none rounded-lg border border-input bg-card px-[12px] py-2 text-base`} />
