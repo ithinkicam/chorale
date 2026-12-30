@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deliveries, talkFrom } from "../src/app/talk/delivery/index.ts";
 import { draftsIn } from "../src/app/talk/delivery/drafts.ts";
-import { answerErrorNotice, lastingChoice, outcomeNotice, requestFrom, stopFrom } from "../src/app/talk/approvals/model.js";
+import { answerErrorNotice, lastingChoice, outcomeNotice, reasonText, requestFrom, stopFrom } from "../src/app/talk/approvals/model.js";
 
 const reqId = "a".repeat(32);
 const nextId = "b".repeat(32);
@@ -79,8 +79,18 @@ test("requestFrom, stopFrom, lastingChoice and notices follow phone semantics", 
   assert.equal(stopFrom({ until: "later" }), null);
 
   assert.equal(lastingChoice("Yes"), false);
+  assert.equal(lastingChoice("Allow once"), false);
+  assert.equal(lastingChoice("Yes, allow this time"), false);
   assert.equal(lastingChoice("Yes, and always allow"), true);
+  assert.equal(lastingChoice("Allow for this project"), true);
+  assert.equal(lastingChoice("Yes, allow all commands from now on"), true);
   assert.equal(lastingChoice("No, and tell Wren what to do differently"), false);
+  assert.deepEqual(requestFrom(request({ choices: [], reason: "question" })).reason, "question");
+  assert.equal(requestFrom(request({ choices: [], reason: "bogus" })).reason, undefined);
+  assert.match(reasonText("question"), /question prompt/i);
+  assert.match(reasonText("auth"), /sign-in prompt/i);
+  assert.match(reasonText("partial-list"), /off the screen/i);
+  assert.match(reasonText("unknown"), /Answer this one in Terminal/);
   assert.match(outcomeNotice("moved", "Yes", "Wren"), /moved on/);
   assert.match(outcomeNotice("next", "Yes", "Wren"), /another request/);
   assert.match(outcomeNotice("waiting", "Yes", "Wren"), /still waiting/);
@@ -91,16 +101,50 @@ test("requestFrom, stopFrom, lastingChoice and notices follow phone semantics", 
   assert.match(answerErrorNotice(Error("down")), /Can’t confirm the answer/);
 });
 
-test("talkFrom gates request and canSendAnyway on open session, blocked, and stopped", () => {
-  assert.equal(talk({ readOnly: true }).request, null);
+test("talkFrom gates request and canSendAnyway on open session, blocked, and stopped", async () => {
+  // Read-only (Antigravity) and no-transcript (folder trust) local agents keep their approval request; remote terminalOnly never does.
+  assert.equal(talk({ readOnly: true }).request?.id, reqId);
+  assert.equal(talk({ readOnly: true }).canSend, false);
+  assert.equal(talk({ transcript: false, draftKey: null }).request?.id, reqId);
   assert.equal(talk({ terminalOnly: true }).request, null);
-  assert.equal(talk({ transcript: false }).request, null);
   assert.equal(talk({ stopped: true }).request, null);
   assert.equal(talk({ status: "idle" }).request, null);
   assert.equal(talk({ status: "error", stop: { until: null }, canSendAnyway: true }).canSendAnyway, true);
   assert.equal(talk({ status: "error", stopped: false, canSendAnyway: true }).canSendAnyway, false);
   assert.equal(talk({ status: "error", stop: { until: null }, canSendAnyway: true, readOnly: true }).canSendAnyway, false);
   assert.equal(talk({ status: "blocked", stop: { until: null }, canSendAnyway: true }).canSendAnyway, false);
+
+  // answer() succeeds on read-only and no-transcript local agents, and still refuses remote terminalOnly.
+  const { mail, calls } = makeHarness();
+  const readOnlyTalk = talk({ readOnly: true });
+  mail.seen("t9", readOnlyTalk);
+  assert.equal(await mail.answer("t9", readOnlyTalk, reqId, 0), true);
+  const noTranscript = talk({ transcript: false, draftKey: null, request: request({ id: nextId }) });
+  mail.seen("t10", noTranscript);
+  assert.equal(await mail.answer("t10", noTranscript, nextId, 0), true);
+  const remoteTalk = talk({ terminalOnly: true });
+  assert.equal(await mail.answer("t11", remoteTalk, reqId, 0), false);
+  assert.equal(calls.answer.length, 2);
+
+  // An old answer notice clears on the next pause so it never sits beside a new unanswered request.
+  const lost = makeHarness({ answer: async () => { throw Error("down"); } });
+  lost.mail.seen("t9", readOnlyTalk);
+  assert.equal(await lost.mail.answer("t9", readOnlyTalk, reqId, 0), false);
+  assert.match(lost.mail.state("t9").notice, /Can’t confirm the answer/);
+  lost.mail.seen("t9", talk({ readOnly: true, status: "working", request: null }));
+  lost.mail.seen("t9", talk({ readOnly: true, status: "blocked", request: request({ id: nextId }) }));
+  assert.equal(lost.mail.state("t9").notice, "");
+
+  // When a no-transcript singer starts a session before the answer reply lands, it is not marked as an earlier session.
+  let resolveTrust;
+  const starting = makeHarness({ answer: () => new Promise((done) => (resolveTrust = done)) });
+  starting.mail.seen("t10", noTranscript);
+  const answering = starting.mail.answer("t10", noTranscript, nextId, 0);
+  starting.mail.seen("t10", talk({ transcript: true, draftKey: "s2", status: "blocked", request: request({ id: nextId }) }));
+  resolveTrust({ outcome: "moved" });
+  assert.equal(await answering, true);
+  assert.doesNotMatch(starting.mail.state("t10").notice, /Earlier session:/);
+  assert.equal(starting.mail.state("t10").settling, nextId);
 });
 
 test("answer posts once, settles until fresh poll, preserves draft, and shares busy lock", async () => {

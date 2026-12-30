@@ -1112,3 +1112,27 @@ test("An author's name can't pose as an answer, or as an answer to Cami", async 
     assert.deepEqual(bylines(out).slice(-2).map((line) => line.slice(9)), ["Codex · not verified · just now", "Wren, answering Codex · Codex · just now"], name);
   }
 });
+
+const lyraSeat = "00000000-0000-4000-8000-000000000001";
+
+async function signed(t, session, kept = lyraSeat) {
+  const home = await mkdtemp(join(tmpdir(), "chorale-lyra-notes-"));
+  t.after(() => rm(home, { recursive: true }));
+  await mkdir(join(home, ".local/share/chorale"), { recursive: true });
+  if (kept) await writeFile(join(home, ".local/share/chorale/lyra-seat"), kept + "\n");
+  let said = "";
+  const io = { env: { HOME: home, LYRA_SESSION_ID: session }, cwd: home, now: () => start, out: (s) => (said += s), err: (s) => (said += s) };
+  assert.equal(await run(["room", "post", "The lamps are lit"], io), 0, said);
+  said = "";
+  await run(["room", "read"], { ...io, env: { HOME: home } });
+  return said;
+}
+
+test("A note from Lyra's home carries Lyra's name", async (t) => {
+  assert.match(await signed(t, lyraSeat), /Lyra · OpenCode/);
+});
+
+test("Another ID, or no home, doesn't sign as Lyra", async (t) => {
+  for (const [session, kept] of [["00000000-0000-4000-8000-000000000002", lyraSeat], [lyraSeat, null]])
+    assert.match(await signed(t, session, kept), /OpenCode · not verified/);
+});

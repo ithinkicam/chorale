@@ -48,8 +48,6 @@ async function serve(t, temp, settings) {
     env: {
       CHORALE_PIN: join(temp, "pin.json"),
       CHORALE_PORT: "0",
-      CHORALE_LYRA: join(temp, "lyra"),
-      CHORALE_LYRA_REHEARSAL: join(temp, "lyra-rehearsal"),
       CHORALE_SHELF: join(temp, "shelf"),
       CHORALE_MARGINS: join(temp, "margins"),
       CHORALE_PROFILE: join(temp, "cami"),
@@ -206,12 +204,12 @@ test("the live look reads through its own route and passes on only what is shown
   assert.deepEqual(wrote, []);
 });
 
-test("the server hands the route its own singers, and a Lyra or remote one is terminal only", async (t) => {
+test("the server hands the route its own singers, Lyra by name, and one on another Mac is terminal only", async (t) => {
   const temp = await fixture(t);
   const bin = join(temp, ".local", "bin");
   await mkdir(bin, { recursive: true });
   const terminals = [
-    { address: "t9", state: "live", status: "idle", agent: "lyra", name: "Invented Lyra" },
+    { address: "t9", state: "live", status: "idle", agent: "opencode", name: "lyra" },
     { address: "far/t2", state: "live", status: "idle", agent: "codex", name: "Invented Far" },
   ];
   await writeFile(join(bin, "herdr-core"), `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify({ terminals }))});\n`, { mode: 0o755 });

@@ -1,7 +1,7 @@
+import { isLyra, lyra as herself, lyraFace } from "./cast.js";
 import { seatOf, validPerson } from "./people.js";
 
 const hats = new Map([
-  ["lyra", "lyra"],
   ["codex", "codex"],
   ["claude-code", "claude"],
   ["claude", "claude"],
@@ -26,22 +26,32 @@ const faceOf = ({ skin, hair, style, glasses, beard, moustache }) => ({
   moustache,
 });
 
+/** Herdr's agents with their terminals' own names, which it lists apart. */
+export const named = (agents, terminals) => {
+  const names = new Map(terminals.map(({ address, name }) => [address, name]));
+  return agents.map((agent) => ({ ...agent, name: names.get(agent.address) ?? null }));
+};
+
+/** Whose words belong to an agent: its seat's singer, or Lyra, who has no seat. */
+export const personAt = (saved, { address, app, name }) =>
+  isLyra({ app, name }) ? herself : seatOf(saved, address);
+
 export function roster(agents, saved) {
   const rows = agents.map((a) => {
     const held = seatOf(saved, a.address);
     const seated = validPerson(held) && sameApp(held.app, a.app) ? held : null;
     const [pose, status] = states.get(a.status) ?? ["idle", "Unknown"];
-    const hood = hats.get(a.app) ?? hats.get(a.program?.key) ?? null;
-    const rehearsal = a.app === "lyra";
-    const program = rehearsal ? "Neutrino 2 · Rehearsal" : a.program?.name || a.app || "Agent";
+    const lyra = isLyra({ app: a.app, name: a.name ?? a.pane_name });
+    const hood = lyra ? "lyra" : hats.get(a.app) ?? hats.get(a.program?.key) ?? null;
+    const program = a.program?.name || a.app || "Agent";
     return {
       address: a.address,
-      face: rehearsal ? faceOf({skin: 0, hair: 0, style: 2, glasses: false, beard: false, moustache: false}) : seated ? faceOf(seated.face) : null,
+      face: lyra ? lyraFace : seated ? faceOf(seated.face) : null,
       hood,
       pose,
       status,
       focused: a.focused,
-      name: rehearsal ? "Lyra" : seated?.name ?? program,
+      name: lyra ? "Lyra" : seated?.name ?? program,
       title:
         a.pane_name ||
         [a.tab_name, a.space_name].find(

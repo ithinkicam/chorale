@@ -1,10 +1,10 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, checking, closeOverlay, props, run, shared, theme } from "herdr";
+import { agents, terminals, checking, closeOverlay, props, run, shared, theme } from "herdr";
 import Toast from "./toast.js";
 import { nameNotice, noticeAgent, noticeBoard } from "./notices.js";
 import { peopleKey, seatsKey } from "./people.js";
-import { roster } from "./roster.js";
+import { named, roster } from "./roster.js";
 
 const board = noticeBoard();
 
@@ -71,7 +71,7 @@ export default class Notice extends Toast {
     if (!notice.overlay) return this.show(cx);
     if (!noticeAgent(notice)) return;
     const people = shared(peopleKey) ?? shared(seatsKey);
-    const { rows } = roster(agents(), people);
+    const { rows } = roster(named(agents(), terminals()), people);
     this.moved = board.post(nameNotice(notice, rows), notice.timeout);
     if (this.moved) closeOverlay(notice.overlay);
   }

@@ -58,7 +58,7 @@ export function linkCollector({ resting, open, store, isPrivate, isClosed, ours,
     looking = true;
     try {
       if (!(await store.collecting())) return;
-      const singers = (await resting()).filter(({ address, app, status }) => app !== "lyra" && stopped.includes(status) && !waiting.has(address));
+      const singers = (await resting()).filter(({ address, app, status }) => app !== "opencode" && stopped.includes(status) && !waiting.has(address));
       for (const singer of singers) {
         const turn = JSON.stringify([singer.turn, singer.status]), last = read.get(singer.address);
         const { found, nothing } = last?.turn === turn ? last : { found: 0, nothing: 0 };

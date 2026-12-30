@@ -17,7 +17,7 @@ async function serve(t, made, env = {}) {
   const pin = join(made.root, "pin.json");
   write(pin, { host: "test.example", login: "owner" });
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/phone-server.js", import.meta.url))], {
-    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), ...env },
+    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), ...env },
     stdio: ["ignore", "ignore", "inherit", "ipc"],
   });
   t.after(() => child.kill());

@@ -82,3 +82,15 @@ export function director(outfit = "hoodie") {
     outfit,
   };
 }
+
+/** Lyra runs in OpenCode, in a terminal that carries this name, so no seat has to be kept for her. */
+export const isLyra = ({ app, name }) => app === "opencode" && name?.toLowerCase() === "lyra";
+
+/** What her profile says, because she has no seat to keep it in. */
+export const lyra = {
+  gender: "Feminine",
+  pronouns: "she/her",
+  story: { about: "Lyra is a singer who lives on this Mac. She wears a lavender hood, with a crescent at her collar and a keyhole on her back." },
+};
+
+export const lyraFace = { skin: 0, hair: 0, style: 2, glasses: false, beard: false, moustache: false };

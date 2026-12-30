@@ -1,9 +1,10 @@
-import { antigravity } from "./antigravity-events.js";
-import { claude } from "./claude-events.js";
-import { codex } from "./codex-events.js";
+import { antigravity } from "./programs/antigravity.js";
+import { claude } from "./programs/claude.js";
+import { codex } from "./programs/codex.js";
+import { opencode } from "./programs/opencode.js";
 import { ledger } from "./ledger.js";
 
-const adapters = { "claude-code": claude, codex, antigravity };
+const adapters = { "claude-code": claude, codex, antigravity, opencode };
 
 export const harnesses = Object.keys(adapters);
 

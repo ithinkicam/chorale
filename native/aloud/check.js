@@ -22,6 +22,7 @@ async function draw(on, change = "", status = "idle") {
   const one = { ...singer("t1"), status };
   const folder = await folderWith(`
 export const agents = () => [${JSON.stringify(one)}];
+export const terminals = () => [];
 export const focused = () => ({ terminal: "t1", tab: "t1" });
 export const setShared = () => {};
 export const shared = (key) => key === "chorale-dev.conversations" ? { [${JSON.stringify(keyOf(one))}]: true } : null;
@@ -122,6 +123,7 @@ async function reads() {
   const folder = await folderWith(`
 const world = globalThis.choraleAloud;
 export const agents = () => world.list;
+export const terminals = () => [];
 export const focused = () => world.focus;
 export const setShared = () => {};
 export const shared = (key) => key === "chorale-dev.conversations" ? world.views : null;

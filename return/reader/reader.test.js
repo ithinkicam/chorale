@@ -181,7 +181,7 @@ async function serve(t) {
   const listing = { terminals: [{ address: "t1", state: "live", agent: "claude", status: "working", name: "Wren", where: "wiki" }] };
   write(join(made.root, ".local/bin/herdr-core"), `#!/bin/sh\n[ "$1" = get ] && echo '${JSON.stringify({ address: "t1", cwd: made.wiki })}' || echo '${JSON.stringify(listing)}'\n`, 0o755);
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/phone-server.js", import.meta.url))], {
-    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: join(made.root, "margins") },
+    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: join(made.root, "margins") },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   t.after(() => child.kill());

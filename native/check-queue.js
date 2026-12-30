@@ -55,6 +55,7 @@ const agent = { address: "t1", tab: "a", app: "claude-code", program: { key: "cl
 async function draw(status, change = "", plain = false) {
   const folder = await folderWith(`
 export const agents = () => [${JSON.stringify({ ...agent, status })}];
+export const terminals = () => [];
 export const focused = () => ({ terminal: "t1", tab: "a" });
 export const setShared = () => {};
 export const shared = (key) => key === "chorale-dev.conversations" ? { [JSON.stringify(["t1", "a", "claude-code", "claude-code"])]: true } : key === "chorale-dev.words-only" && ${plain} ? [JSON.stringify(["claude-code","/one"])] : null;
@@ -139,6 +140,7 @@ async function sends() {
   const folder = await folderWith(`
 const world = globalThis.choraleQueue;
 export const agents = () => world.list;
+export const terminals = () => [];
 export const focused = () => world.focus;
 export const setShared = () => {};
 export const shared = (key) => key === "chorale-dev.conversations" ? world.views : null;

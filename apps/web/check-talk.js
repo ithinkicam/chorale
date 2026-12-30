@@ -37,8 +37,13 @@ else if (verb === "ls") console.log(JSON.stringify({ terminals: [{ ...seat, stat
 else if (verb === "get") console.log(JSON.stringify({ ...seat, cwd: "/made-up", foreground: { pid: ${process.pid}, cwd: "/made-up", argv: ["claude"] }, status: { app: "claude-code", state: world.status } }));
 else if (verb === "send") setTimeout(() => {
   if (world.fail) process.exit(1);
+  if (world.begins) {
+    writeFileSync(${JSON.stringify(worldFile)}, JSON.stringify({ ...world, begins: undefined, status: "working" }));
+    console.error('{"error":{"kind":"status_mismatch"}}');
+    process.exit(9);
+  }
   appendFileSync(${JSON.stringify(sentFile)}, JSON.stringify(rest) + "\\n");
-  appendFileSync(world.path, JSON.stringify({ type: "user", uuid: require("node:crypto").randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: rest.at(-1) } }) + "\\n");
+  if (!world.holds) appendFileSync(world.path, JSON.stringify({ type: "user", uuid: require("node:crypto").randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: rest.at(-1) } }) + "\\n");
   console.log(JSON.stringify({ started: true, turn: world.turn, status: world.status }));
 }, world.slow ?? 0);
 else process.exit(1);
@@ -46,10 +51,10 @@ else process.exit(1);
 
 // Plans already read, so the server never starts a real program to ask.
 const usage = join(temp, "usage");
-async function serve(send) {
-  const home = { HOME: temp, PATH: "/usr/bin:/bin", CHORALE_PIN: join(temp, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1",
+async function serve(send, pin = "pin.json") {
+  const home = { HOME: temp, PATH: "/usr/bin:/bin", CHORALE_PIN: join(temp, pin), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1",
     CHORALE_REACT_ENABLED: "1", CHORALE_REACT_SEND: send, CHORALE_USAGE: usage, CHORALE_REACT_ROOT: fileURLToPath(new URL("dist/client", import.meta.url)),
-    ...Object.fromEntries(["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((name) => [`CHORALE_${name}`, join(temp, name + send)])) };
+    ...Object.fromEntries(["SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((name) => [`CHORALE_${name}`, join(temp, name + send + pin)])) };
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/phone-server.js", import.meta.url))], { env: home, stdio: ["ignore", "ignore", "inherit", "ipc"] });
   servers.push(child);
   return (await Promise.race([once(child, "message"), once(child, "exit").then(() => assert.fail("server exited"))]))[0];
@@ -83,7 +88,9 @@ before(async () => {
   host = `localhost:${proxy.address().port}`;
   origin = `https://${host}`;
   writeFileSync(join(temp, "pin.json"), JSON.stringify({ host, login: "owner", agents: { sendEnabled: true } }));
-  ports = { on: await serve("1"), off: await serve("0") };
+  writeFileSync(join(temp, "native.json"), JSON.stringify({ host, login: "owner", agents: { sendEnabled: true, nativeQueue: ["claude-code"] } }));
+  const [on, off, native] = await Promise.all([serve("1"), serve("0"), serve("1", "native.json")]);
+  ports = { on, off, native };
   browser = await engines[process.env.WEB_BROWSER ?? "chromium"].launch();
 });
 beforeEach(() => {
@@ -207,7 +214,8 @@ test("offline, the page says so, and nothing goes by itself when the phone is ba
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await page.getByRole("alert").waitFor({ state: "detached" });
   await page.waitForTimeout(1500);
-  assert.deepEqual([sent(), await box.inputValue(), await saved()], [[], "Written on the train", ["Written on the train"]]);
+  // They are kept as the draft, and as a message whose fate isn't known.
+  assert.deepEqual([sent(), await box.inputValue(), [...new Set(await saved())]], [[], "Written on the train", ["Written on the train"]]);
   assert.equal(await queue.count(), 0);
   await close();
 });
@@ -234,10 +242,12 @@ test("a message for a busy singer waits its turn and then goes once, even if the
   // The next look says the Mac has it already.
   await says("Queued.");
   await page.getByText("1 message waiting").waitFor();
+  await page.locator("canvas[data-letter]").waitFor();
   lose = false;
   assert.deepEqual([await box.inputValue(), await saved(), sent()], ["", [], []]);
   set({ status: "idle", turn: 4, since: Date.now() });
   await page.getByText("1 message waiting").waitFor({ state: "detached", timeout: 25000 });
+  await page.locator("canvas[data-letter]").waitFor({ state: "detached" });
   assert.deepEqual(sent().map((args) => args.at(-1)), ["After this one"]);
   await says("Sent");
   await close();
@@ -264,15 +274,70 @@ test("waiting messages can be taken back to the box or removed", async () => {
   await close();
 });
 
-test("a command stays here, and a singer waiting for an answer can't be sent to", async () => {
-  const { box, send, says, close } = await open();
+for (const [width, big] of [[320, true], [390, false]])
+  test(`a message handed to Claude Code is shown as unread at ${width} pixels, then as sent once it is in the conversation`, async () => {
+    port = ports.native;
+    set({ status: "working", holds: true });
+    const { page, box, queue, says, close } = await open({ width, big });
+    await box.fill("Slower, please");
+    await queue.tap();
+    await says("Queued.");
+    await page.getByText("1 message waiting").tap();
+    await page.getByText("With Invented Wren, not read yet").waitFor();
+    await page.getByText("Invented Wren has this and reads it at the next pause. It can’t be taken back.").waitFor();
+    assert.equal(await page.getByRole("button", { name: /^(Edit|Remove): / }).count(), 0);
+    assert.deepEqual(sent(), [["--if", "working", "--", "t9", "Slower, please"]]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id), []);
+    await picture(page, `dist/handed-${width}.png`);
+    writeFileSync(words(session), readFileSync(words(session), "utf8") + JSON.stringify({ type: "attachment", uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), attachment: { type: "queued_command", prompt: "Slower, please", origin: { kind: "human" } } }) + "\n");
+    await page.getByText("1 message waiting").waitFor({ state: "detached" });
+    await says("Sent.");
+    assert.equal(sent().length, 1);
+    await close();
+  });
+
+test("a Send whose answer was lost is found to have gone, and isn't offered again", async () => {
+  const { box, send, says, saved, close } = await open();
+  await box.fill("Only once");
+  lose = true;
+  await send.tap();
+  await says("Sent.");
+  lose = false;
+  assert.deepEqual([await box.inputValue(), await saved(), sent().length], ["", [], 1]);
+  await close();
+});
+
+test("a Send that meets a turn just begun is queued, once, and the page says so", async () => {
+  const { page, box, send, says, saved, close } = await open();
+  await box.fill("Before you go on");
+  set({ begins: true });
+  await send.tap();
+  await says("Queued.");
+  await page.getByText("1 message waiting").waitFor();
+  assert.deepEqual([await box.inputValue(), await saved(), sent()], ["", [], []]);
+  set({ begins: undefined, status: "idle", turn: 40, since: Date.now() });
+  await page.getByText("1 message waiting").waitFor({ state: "detached", timeout: 25000 });
+  assert.equal(sent().length, 1);
+  await close();
+});
+
+test("a command stays here, and a message for a singer waiting for an answer queues behind the request", async () => {
+  const { page, box, send, queue, says, close } = await open();
   await box.fill("/clear");
   await says("Commands starting with / or ! only work in the terminal.");
   assert.equal(await send.isDisabled(), true);
   await box.fill("Then this");
   set({ status: "blocked" });
   await says("Invented Wren is waiting for an answer.");
-  assert.deepEqual([await send.isDisabled(), await box.inputValue(), sent()], [true, "Then this", []]);
+  assert.deepEqual([await send.count(), await box.inputValue(), sent()], [0, "Then this", []]);
+  await queue.tap();
+  await says("Queued.");
+  await page.getByText("1 message waiting").waitFor();
+  assert.deepEqual(sent(), []);
+  await page.getByText("1 message waiting").tap();
+  await page.getByRole("button", { name: "Remove: Then this" }).tap();
+  await says("Removed.");
   await close();
 });
 

@@ -25,6 +25,7 @@ const itemsFrom = (list) =>
       text: i.text,
       photos: Number.isInteger(i.photos) ? i.photos : 0,
       sending: i.sending === true,
+      ...(i.handed === true ? { handed: true } : {}),
       why: typeof i.why === "string" ? i.why : "",
     }));
 export const queueFrom = (value) => ({
@@ -66,6 +67,17 @@ export function handedOver(held, { waiting, aside, landed }, turns, now = Date.n
     } else if (now - (item.left ??= now) > 30000) held.items.delete(id);
   }
   return { arrived, landed: lastLanded };
+}
+/** Where one waiting message is, and what will happen to the waiting ones, in words. */
+export const placeWords = (item, i, name) =>
+  item.handed ? "With " + name + ", not read yet" : item.sending ? "Sending…" : i + 1 + ".";
+export function waitingWords(waiting, note, name) {
+  if (waiting.every((item) => item.handed))
+    return waiting.length === 1
+      ? name + " has this and reads it at the next pause. It can’t be taken back."
+      : name + " has these and reads them at the next pause. They can’t be taken back.";
+  if (waiting.some((item) => item.handed)) return name + " has the first of these. The rest follow in order.";
+  return note ? "Waiting: " + note + "." : "The next one goes when " + name + " finishes.";
 }
 export function countWords(waiting, aside) {
   if (!aside)
@@ -148,10 +160,10 @@ function queuePanel(el, act) {
       ...(aside.length ? [say("Not sent. These won’t go by themselves.")] : []),
       ...aside.map((item) => queueItem(item, item.why, actions)),
       ...(waiting.length
-        ? [say(note ? "Waiting: " + note + "." : "The next one goes when " + name + " finishes.")]
+        ? [say(waitingWords(waiting, note, name))]
         : []),
       ...waiting.map((item, i) =>
-        queueItem(item, item.sending ? "Sending…" : i + 1 + ".", actions),
+        queueItem(item, placeWords(item, i, name), actions),
       ),
     );
     if (inside) rest(el.hidden ? $("h1") : summary);

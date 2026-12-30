@@ -39,6 +39,7 @@ async function drawSpec(setup) {
   const folder = await folderWith(
     `
 export const agents = () => [${JSON.stringify(agent)}];
+export const terminals = () => [];
 export const focused = () => ({ terminal: "t1", tab: "a" });
 export const setShared = () => {};
 export const shared = (key) => key === "chorale-dev.conversations"
@@ -201,6 +202,7 @@ async function checkRestartRoundTrip() {
     `
 const world = globalThis.choraleDraftCheck;
 export const agents = () => world.list;
+export const terminals = () => [];
 export const focused = () => world.focus;
 export const shared = (key) => key === "chorale-dev.conversations" ? world.views : null;
 export const setShared = (key, value) => world.setShared(key, value);

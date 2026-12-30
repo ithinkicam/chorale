@@ -128,16 +128,3 @@ section .hint {
   color: var(--onAction);
   font-weight: 600;
 }
-.lyraList li {
-  overflow-wrap: anywhere;
-}
-.lyraList li button {
-  display: block;
-  margin-top: 8px;
-}
-.lyraList > button {
-  margin-top: 10px;
-}
-.lyraList button:disabled {
-  opacity: 0.75;
-}

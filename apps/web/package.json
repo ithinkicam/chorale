@@ -12,13 +12,14 @@
     "check:quiet": "node --test src/app/talk/quiet/check-quiet.mjs src/app/talk/quiet/check-quiet-ui.mjs",
     "check:room": "node --test --test-concurrency=2 src/app/room/check-room.mjs src/app/room/check-writing.mjs",
     "check:approvals": "node --experimental-strip-types --test unit/check-approvals-unit.mjs && node --test src/app/talk/approvals/check-approvals.mjs",
-    "check:parts": "node --test --test-concurrency=2 src/app/nook/check.mjs src/app/preferences/check-text-size.mjs src/app/talk/markdown/check-markdown.mjs src/app/talk/photos/check-photos.mjs src/app/talk/quiet/check-quiet.mjs src/app/talk/quiet/check-quiet-ui.mjs src/app/talk/aloud/check-aloud.mjs src/app/talk/approvals/check-approvals.mjs",
+    "check:interrupt": "node --experimental-strip-types --test unit/check-interrupt-unit.mjs && node --test src/app/talk/delivery/interrupt/check-interrupt.mjs",
+    "check:parts": "node --test --test-concurrency=2 src/app/nook/check.mjs src/app/preferences/check-text-size.mjs src/app/talk/markdown/check-markdown.mjs src/app/talk/photos/check-photos.mjs src/app/talk/quiet/check-quiet.mjs src/app/talk/quiet/check-quiet-ui.mjs src/app/talk/aloud/check-aloud.mjs src/app/talk/approvals/check-approvals.mjs src/app/talk/delivery/interrupt/check-interrupt.mjs",
     "check:projects": "node --test check-projects.js",
     "check:join": "node --test src/app/page/check-refusal.mjs check-join.js",
     "check:alerts": "node --test check-alerts.js",
     "check:me": "node --test check-me.js",
     "check:local": "node --test check-local.js",
-    "test": "npm --prefix ../.. run build:phone && WEB_BASE=/chorale/react/ npm run build && node --experimental-strip-types --test --test-concurrency=2 check.js check-local.js check-server.js unit/check-delivery.js unit/check-photos-unit.mjs unit/check-approvals-unit.mjs check-talk.js check-roster.js check-projects.js check-join.js check-alerts.js check-me.js src/app/page/check-refusal.mjs && npm run check:profile && npm run check:links && npm run check:room && npm run check:stand && npm run check:parts"
+    "test": "npm --prefix ../.. run build:phone && WEB_BASE=/chorale/react/ npm run build && node --experimental-strip-types --test --test-concurrency=2 check.js check-local.js check-server.js unit/check-delivery.js unit/check-photos-unit.mjs unit/check-approvals-unit.mjs unit/check-interrupt-unit.mjs check-talk.js check-roster.js check-projects.js check-join.js check-alerts.js check-me.js src/app/page/check-refusal.mjs && npm run check:profile && npm run check:links && npm run check:room && npm run check:stand && npm run check:parts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

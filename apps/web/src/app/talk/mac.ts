@@ -1,7 +1,7 @@
 // The addresses that can send, kept apart from the read-only look's. They answer only when the Mac has sending switched on.
 import { Refused } from "../live-adapter";
 import { isImageId, readAsDataUrl } from "./photos/encode.js";
-import { talkFrom, type Mac, type OutgoingAnswer } from "./delivery";
+import { talkFrom, type Mac, type OutgoingAnswer, type OutgoingInterrupt } from "./delivery";
 
 const beside = (path: string) => new URL("api/" + path, new URL(import.meta.env.BASE_URL, location.origin));
 const at = (path: string) => beside("talk/" + path);
@@ -73,6 +73,14 @@ export const mac: Mac = {
   // Taken once the Mac says so, even if the rest of its answer is lost.
   send: async (address, message) => (await post(singer(address), message, 30000)).json().catch(() => ({})),
   answer: async (address, message: OutgoingAnswer) => (await post(singer(address), message, 30000)).json().catch(() => ({})),
+  interrupt: async (address, message: OutgoingInterrupt) => {
+    const response = await ask(at(`agents/${encodeURIComponent(address)}/interrupt`), message, 25000);
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw Object.assign(new Refused(response.status), body?.held === true ? { held: true } : {});
+    }
+    return response.json().catch(() => ({}));
+  },
   edit: async (id) => (await post(at("queue"), { edit: id }, 15000)).json(),
   remove: (id) => post(at("queue"), { remove: id }, 15000),
 };

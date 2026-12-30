@@ -111,7 +111,7 @@ test("A private conversation keeps its details on the Mac, and an earlier privat
 test("A singer on another Mac, or one only the terminal can show, gives no details", async () => {
   const { about } = mac();
   assert.deepEqual(await about("far/t9"), { kept: "elsewhere" });
-  assert.deepEqual(await resumeDetails({}, { address: "t9", app: "lyra", where: "x" }, async () => false), { kept: "elsewhere" });
+  assert.deepEqual(await resumeDetails({}, { address: "t9", app: "opencode", where: "x" }, async () => false), { kept: "elsewhere" });
 });
 
 test("A slow answer about the conversation never holds up the rest of the profile", async () => {

@@ -19,7 +19,7 @@ const servers = [];
 async function serve(made) {
   write(join(made.root, "pin.json"), { host, login: "owner" });
   const child = spawn(process.execPath, [near("../../scripts/phone-server.js")], {
-    env: { HOME: made.root, CHORALE_PIN: join(made.root, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1", CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue") },
+    env: { HOME: made.root, CHORALE_PIN: join(made.root, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1", CHORALE_SHELF: made.folder, CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue") },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   servers.push(child);

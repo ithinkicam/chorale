@@ -6,12 +6,14 @@ import { nameToRepeat, settle } from "../../../../../../mobile/photos/unsure.js"
 import type { Left } from "../../../stand";
 import { answerErrorNotice, outcomeNotice, requestFrom, stopFrom } from "../approvals/model.js";
 import type { ApprovalRequest, UsageStop } from "../approvals/types";
+import { interruptErrorNotice, interruptFrom, interruptNotice } from "./interrupt/model.js";
+import type { InterruptResult, InterruptState, OutgoingInterrupt } from "./interrupt/types";
 import type { Drafts } from "./drafts";
 import { isImageId, isValidJpegDataUrl, MAX_PHOTOS, sameImages } from "../photos/encode.js";
 import { EMPTY_PHOTO_DRAFT, photoDrafts } from "../photos/store.js";
 import type { PhotoDrafts } from "../photos/types";
 
-export type Waiting = { id: string; text: string; photos: number; sending: boolean; why: string };
+export type Waiting = { id: string; text: string; photos: number; sending: boolean; handed?: true; why: string };
 export type Queue = { waiting: Waiting[]; aside: Waiting[]; received: string[]; note: string; problem: string; landed: Record<string, string> };
 export type Line = { id?: string; by: string; text: string; pictures?: number; images?: string[]; note?: true; stop?: true; gap?: true };
 export type Talk = {
@@ -19,15 +21,18 @@ export type Talk = {
   name: string; status: string; transcript: boolean; face: string | null; turns: Line[];
   key: string; draftKey: string | null; canSend: boolean; canQueue: boolean; canSendAnyway?: boolean;
   readOnly: boolean; terminalOnly: boolean; stopped: boolean; stop?: UsageStop | null; request?: ApprovalRequest | null;
+  interrupt?: InterruptState | null;
   photos?: boolean; queue: Queue; left?: Left | null;
 };
-export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true; anyway?: true };
+export type Outgoing = { key: string; draftKey: string; id: string; text: string; images?: string[]; queue?: true; orQueue?: true; anyway?: true };
 export type OutgoingAnswer = { key: string; id: string; answer: { request: string; choice: number } };
+export type { OutgoingInterrupt };
 /** Each of these throws the status the Mac refused with, or something else when no answer came. */
 export type Mac = {
   read: (address: string, signal: AbortSignal) => Promise<Talk>;
-  send: (address: string, message: Outgoing) => Promise<{ landed?: string }>;
+  send: (address: string, message: Outgoing) => Promise<{ landed?: string; queued?: boolean }>;
   answer?: (address: string, message: OutgoingAnswer) => Promise<{ outcome?: string }>;
+  interrupt?: (address: string, message: OutgoingInterrupt) => Promise<InterruptResult>;
   edit: (id: string) => Promise<{ text: string; images: string[] }>;
   remove: (id: string) => Promise<unknown>;
 };
@@ -46,6 +51,12 @@ export type Start = { name: string; text: string };
 const quiet: State = { session: null, busy: false, queueing: false, notice: "", delivered: 0, settling: null };
 export const statusOf = (error: unknown) => (error as { status?: number } | null)?.status ?? 0;
 
+function withCheckedImages(turn: Line): Line {
+  if (!Array.isArray(turn.images)) return turn;
+  const ids = turn.images.filter(isImageId);
+  return ids.length ? { ...turn, images: ids } : { ...turn, images: undefined };
+}
+
 /** Checked before the page trusts it with a draft. */
 export function talkFrom(value: unknown): Talk {
   const read = value as Talk;
@@ -58,17 +69,16 @@ export function talkFrom(value: unknown): Talk {
   const open = read.transcript === true && read.readOnly !== true && read.terminalOnly !== true && !!read.draftKey;
   const stop = stopFrom(read.stop);
   const stopped = !!stop || read.stopped === true;
-  const request = open && !stopped && read.status === "blocked" ? requestFrom(read.request) : null;
+  // Read-only (Antigravity) and no-transcript (folder trust) local agents can still answer permission prompts.
+  const request = (read.terminalOnly !== true && !stopped && read.status === "blocked" ? requestFrom(read.request) : null) as ApprovalRequest | null;
+  const interrupt = open && !stopped && read.status === "working" ? interruptFrom(read.interrupt) : null;
   return {
     ...read,
-    turns: read.turns.map((turn) => {
-      if (!Array.isArray(turn.images)) return turn;
-      const ids = turn.images.filter(isImageId);
-      return ids.length ? { ...turn, images: ids } : { ...turn, images: undefined };
-    }),
+    turns: read.turns.map(withCheckedImages),
     stopped,
     stop,
     request,
+    interrupt,
     canSend: open && read.canSend === true && read.status !== "blocked",
     canQueue: open && read.canQueue === true,
     canSendAnyway: open && stopped && read.canSendAnyway === true && read.status !== "blocked",
@@ -104,6 +114,8 @@ export function deliveries(
   const lastSeen = new Map<string, { status: string; stopped: boolean }>();
   const keepOverPause = new Set<string>();
   const held = new Map<string, { at: number; items: Map<string, unknown> }>();
+  /** Names of messages meant to go straight there, whose answer hasn't come. */
+  const direct = new Set<string>();
   const unsurePhotos = new Map<string, { id: string; text: string; images: string[] }>();
   let start: ({ address: string } & Start) | null = null;
   const listeners = new Set<() => void>();
@@ -172,13 +184,16 @@ export function deliveries(
     if (arrived) change(address, { delivered: state(address).delivered + 1 });
     if (arrived && !talk.queue.waiting.length && notice === "Queued.") change(address, { notice: sentNotice(landed, talk.name) });
     // Its answer was lost, but the Mac says it has the message.
-    const done = busy ? null : settle(unanswered(now), talk.queue.received, inBox(now));
+    const asked = unanswered(now), done = busy ? null : settle(asked, talk.queue.received, inBox(now));
     if (!done) return;
     if (done.own) unsurePhotos.delete(now);
     if (done.shared) drafts.setUnsure(now, null);
     if (!done.text) drafts.set(now, "");
     if (!done.left) photos.clear(now);
-    change(address, { notice: done.left ? "The earlier message was queued. This draft is kept." : "Queued." });
+    // One that went straight there is on no list.
+    const { id, text } = (done.own ? asked.own : asked.shared)!;
+    const went = direct.delete(id) && ![...talk.queue.waiting, ...talk.queue.aside].some((item) => item.text === text);
+    change(address, { notice: done.left ? `The earlier message was ${went ? "sent" : "queued"}. This draft is kept.` : went ? "Sent." : "Queued." });
   }
 
   /** What she types. An old notice is about other words, so it goes. */
@@ -217,14 +232,16 @@ export function deliveries(
     if (loading || (!text.trim() && !images.length) || unsendable(text) || (images.length && talk.photos !== true)) return false;
     // The same message tried again keeps its name, so the Mac takes it once.
     const id = (later && nameToRepeat(unanswered(draftKey), inBox(draftKey))) || newId();
-    if (later) {
+    if (!anyway) {
       drafts.setUnsure(draftKey, { id, text, ...(images.length && { photos: images.length }) });
       if (images.length) unsurePhotos.set(draftKey, { id, text, images });
       else unsurePhotos.delete(draftKey);
     }
+    if (!later && !anyway) direct.add(id);
     keepOverPause.delete(address);
     change(address, { busy: true, queueing: later, notice: later ? "Queueing…" : "Sending…" });
     const moved = () => state(address).session !== draftKey;
+    const forget = () => (drafts.setUnsure(draftKey, null), unsurePhotos.delete(draftKey), direct.delete(id));
     try {
       const message: Outgoing = {
         key,
@@ -233,23 +250,24 @@ export function deliveries(
         text,
         ...(images.length && { images }),
         ...(later && { queue: true as const }),
+        // The singer may begin another turn before this arrives. It then waits for that one, and the page says so.
+        ...(!later && !anyway && { orQueue: true as const }),
         ...(anyway && { anyway: true as const }),
       };
-      const reply = await mac.send(address, message);
-      if (later) {
-        drafts.setUnsure(draftKey, null);
-        unsurePhotos.delete(draftKey);
-      }
+      const reply = await mac.send(address, message), waits = later || reply?.queued === true;
+      forget();
       if (drafts.get(draftKey) === text) drafts.set(draftKey, "");
       if (sameImages(photos.get(draftKey).images, images)) photos.clear(draftKey);
       change(address, {
         busy: false,
         queueing: false,
-        ...(!later && !moved() && { delivered: state(address).delivered + 1 }),
-        notice: later ? (moved() ? "Queued for the earlier session." : "Queued.") : sentNotice(reply?.landed, name, moved()),
+        ...(!waits && !moved() && { delivered: state(address).delivered + 1 }),
+        notice: waits ? (moved() ? "Queued for the earlier session." : "Queued.") : sentNotice(reply?.landed, name, moved()),
       });
       return true;
     } catch (error) {
+      // Turned down is an answer. Only silence, or a Mac that wasn't sure, leaves something to find out.
+      if (!later && !anyway && statusOf(error) >= 400 && statusOf(error) < 500) forget();
       keepOverPause.add(address);
       change(address, { busy: false, queueing: false, notice: (moved() ? "Earlier session: " : "") + refusal(error, later) });
       return false;
@@ -261,14 +279,12 @@ export function deliveries(
     const { busy, session, settling } = state(address);
     const { draftKey, key, name, request } = talk;
     const label = request?.choices[choice];
+    const sessionMatches = draftKey ? draftKey === session : !talk.transcript;
     if (
       !mac.answer ||
       busy ||
-      !draftKey ||
-      draftKey !== session ||
-      talk.readOnly ||
+      !sessionMatches ||
       talk.terminalOnly ||
-      !talk.transcript ||
       talk.stopped ||
       talk.status !== "blocked" ||
       !request ||
@@ -278,9 +294,10 @@ export function deliveries(
       !label
     )
       return false;
-    keepOverPause.add(address);
+    keepOverPause.delete(address);
     change(address, { busy: true, queueing: false, notice: "Answering…" });
-    const moved = () => state(address).session !== draftKey;
+    // With no conversation yet, one may start while this is answered. That is the same singer going on.
+    const moved = () => !!draftKey && state(address).session !== draftKey;
     try {
       const reply = await mac.answer(address, { key, id: newId(), answer: { request: request.id, choice } });
       const settled = reply?.outcome !== "waiting";
@@ -292,6 +309,45 @@ export function deliveries(
       return settled;
     } catch (error) {
       change(address, { busy: false, notice: (moved() ? "Earlier session: " : "") + answerErrorNotice(error) });
+      return false;
+    }
+  }
+
+  /** Stops a verified working turn once without touching drafts, photos, or auto-sending queued messages. */
+  async function interrupt(address: string, talk: Talk) {
+    const { busy, session } = state(address);
+    const { draftKey, key, name, interrupt: target } = talk;
+    if (
+      !mac.interrupt ||
+      busy ||
+      !draftKey ||
+      draftKey !== session ||
+      talk.readOnly ||
+      talk.terminalOnly ||
+      !talk.transcript ||
+      talk.stopped ||
+      talk.status !== "working" ||
+      !target
+    )
+      return false;
+    const handedCount = talk.queue.waiting.filter((item) => item.handed === true).length;
+    const holdableCount = talk.queue.waiting.filter((item) => !item.sending && item.handed !== true).length;
+    keepOverPause.add(address);
+    change(address, { busy: true, queueing: false, notice: "Stopping…" });
+    const moved = () => state(address).session !== draftKey;
+    try {
+      const reply = await mac.interrupt(address, { key, draftKey, id: newId(), turn: target.turn });
+      const held = typeof reply?.held === "boolean" ? reply.held : holdableCount > 0;
+      change(address, {
+        busy: false,
+        notice: (moved() ? "Earlier session: " : "") + interruptNotice(reply?.outcome, name, { held, handed: handedCount > 0 }),
+      });
+      return true;
+    } catch (error) {
+      change(address, {
+        busy: false,
+        notice: (moved() ? "Earlier session: " : "") + interruptErrorNotice(error),
+      });
       return false;
     }
   }
@@ -347,6 +403,7 @@ export function deliveries(
     removePhoto,
     send,
     answer,
+    interrupt,
     takeBack,
     subscribe(listener: () => void) {
       listeners.add(listener);

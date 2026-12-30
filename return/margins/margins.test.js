@@ -25,7 +25,7 @@ async function serve(t, prepare) {
   write(pin, { host: "test.example", login: "owner" });
   prepare?.(made.root);
   const child = spawn(process.execPath, [from("../../scripts/phone-server.js")], {
-    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_LYRA: join(made.root, "lyra"), CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: folder, NODE_OPTIONS: "--import=" + new URL("record-launches.mjs", import.meta.url).href },
+    env: { HOME: made.root, CHORALE_PORT: "0", CHORALE_PIN: pin, CHORALE_SHELF: made.folder, CHORALE_PROFILE: join(made.root, "cami"), CHORALE_QUEUE: join(made.root, "queue"), CHORALE_MARGINS: folder, NODE_OPTIONS: "--import=" + new URL("record-launches.mjs", import.meta.url).href },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   t.after(() => child.kill());
@@ -218,5 +218,5 @@ test("Leaving a note starts nothing and tells no singer", async (t) => {
   ]);
   assert.deepEqual(readdirSync(join(made.root, "queue")), ["lock"]);
   assert.ok(!existsSync(join(made.root, ".local/share/chorale")));
-  assert.ok(!existsSync(join(made.root, "lyra")) && !existsSync(join(made.root, "cami")));
+  assert.ok(!existsSync(join(made.root, "cami")));
 });

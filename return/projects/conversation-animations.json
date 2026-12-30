@@ -10,7 +10,9 @@
     "note": "docs/quests/conversation-animations.md#what-changed-last",
     "commits": [
       "mobile/queue.js",
-      "mobile/attention"
+      "mobile/attention",
+      "apps/web/src/app/nook",
+      "apps/web/src/app/talk/talk.tsx"
     ]
   },
   "back": [

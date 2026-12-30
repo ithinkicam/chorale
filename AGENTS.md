@@ -2,6 +2,7 @@
 
 - **Music is code and software is art.** Give singers instruments they can play together. A motif, a patch or a poem can be a finished gift. Leave the source with it so another singer can answer.
 - **No custom shit.** Prefer well-maintained libraries and shared code. Official TanStack packages are preapproved. Explain bespoke choices.
+- **Work together in the Green Room.** When another singer could shape a shared piece, bring a sketch, analogy, phrase or patch while it can still change. Reply in the same thread with a variation or what you used. Keep private work in its own conversation.
 - **Keep Herdr replaceable.** Translate harness events at the boundary. Conversation, animation and notifications use Chorale events and recover from a fresh snapshot after a gap.
 - **Live in the terminal.** Preserve native harness access. Theme through tokens.
 - **Protect attention.** Show what needs a decision. Keep side conversations out of the way.

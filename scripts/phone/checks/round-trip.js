@@ -383,30 +383,6 @@ describe("Coming back to a conversation at 320px and the largest text", { concur
     await close();
   });
 
-  test("Lyra's conversation comes back to the same words after a reload, and after a visit to June's", async () => {
-    const { page, close } = await open();
-    const messages = oneLong.flatMap(({ id, text }) => [{ role: "user", id, text: "And then?" }, { role: "assistant", id, text }]);
-    await page.route("**/api/lyra", (route) => route.fulfill({ json: { messages, busy: false } }));
-    await page.route("**/api/june", (route) => route.fulfill({ json: { ...wren, name: "June", key: "june", draftKey: "june", turns: ordinary.map((turn) => ({ ...turn, by: "June" })) } }));
-    await page.goto(home + "?view=agents#lyra");
-    await page.locator("h1", { hasText: "Lyra" }).waitFor();
-    await page.locator("article").last().waitFor();
-    const was = await inLong(page);
-    const same = async () => {
-      const now = await returned(page);
-      assert.ok(now.at === was.at && Math.abs(now.y - was.y) <= 2, `was ${JSON.stringify(was)}, now ${JSON.stringify(now)}`);
-    };
-    await page.reload();
-    await same();
-    await page.goto(home + "?view=live");
-    await page.getByText("Reply 29").waitFor();
-    await page.waitForTimeout(150);
-    assert.ok((await gap(page)) < 3, "June's opens at its own end");
-    await page.goto(home + "?view=agents#lyra");
-    await same();
-    await close();
-  });
-
   test("In the Green Room, text made smaller elsewhere comes back to the same note", async () => {
     const { page, close } = await open();
     const notes = ordinary.map(({ text }, i) => ({

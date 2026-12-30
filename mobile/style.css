@@ -728,18 +728,6 @@ textarea {
   content: "›" / "";
   margin-inline-start: 0.5em;
 }
-.toLyra {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 5px;
-  border-bottom: 1px solid var(--rule);
-}
-.toLyra small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.83rem;
-}
 .agent {
   display: flex;
   align-items: center;

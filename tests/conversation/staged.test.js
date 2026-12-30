@@ -9,13 +9,14 @@ import { parseCodex } from "../../shared/choir/codex.js";
 import { readNotes } from "../../shared/choir/notes.js";
 import { readStop } from "../../shared/choir/stops.js";
 import { parseConversation } from "../../shared/conversation/conversation.js";
+import { parseOpenCode } from "../../shared/conversation/programs/opencode.js";
 import { conversationEvents } from "../../shared/conversation/events.js";
 import { cases, zone } from "./staged/cases.js";
 import { compare, readCase } from "./staged/compare.js";
 import { eventFiles, stageEvents } from "./staged/files.js";
 
 const shared = fileURLToPath(new URL("../../shared/", import.meta.url));
-const readers = { "claude-code": parseConversation, codex: parseCodex, antigravity: parseAgyConversation };
+const readers = { "claude-code": parseConversation, codex: parseCodex, antigravity: parseAgyConversation, opencode: parseOpenCode };
 const options = { readNotes, readStop: (text, at) => readStop(text, at, zone) };
 
 test("A staged copy of the event layer runs on its own and gives the same events", async () => {

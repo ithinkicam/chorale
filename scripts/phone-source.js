@@ -1,6 +1,6 @@
 import { imageId, pathsOf, picture, withPhotos } from "./phone-images.js";
 import { sent } from "../native/composer/attachments.js";
-import { landedOf } from "../native/composer/delivery.js";
+import { landedOf, refusalOf } from "../native/composer/delivery.js";
 import { writesOf } from "../shared/choir/room/records/links/writes.js";
 import { around } from "../shared/choir/room/bookmarks/earlier.js";
 import { homedir } from "node:os";
@@ -19,6 +19,8 @@ import {
   stopText,
 } from "../shared/choir/stops.js";
 import { agyConversations, agyWords, parseAgyConversation } from "../shared/antigravity.js";
+import { openCodeConversation, openCodeTail } from "../shared/conversation/programs/opencode-records.js";
+import { parseOpenCode } from "../shared/conversation/programs/opencode.js";
 import { claudeKinds, readTail } from "../shared/session.js";
 import { parseConversation } from "../shared/conversation/conversation.js";
 import { conversationEvents } from "../shared/conversation/events.js";
@@ -125,6 +127,8 @@ export async function identify(record, { address, run, read = readText }) {
     const found = await agyConversation(pid, run);
     return found && (await exists(found.path, run)) ? { ...base, ...found } : base;
   }
+  if (app === "opencode")
+    return { ...base, ...(await openCodeConversation(pid, (file, args) => attempt(run, file, args))) };
   return base;
 }
 
@@ -150,6 +154,10 @@ async function matches(record, want, run, read) {
   }
   if (want.app === "antigravity") {
     const found = await agyConversation(want.pid, run);
+    return found?.session === want.session && found.path === want.path;
+  }
+  if (want.how === "opencode") {
+    const found = await openCodeConversation(want.pid, (file, args) => attempt(run, file, args));
     return found?.session === want.session && found.path === want.path;
   }
   if (want.how === "claude") {
@@ -207,7 +215,9 @@ export function agentSource({
   const verify = async () => (await look()).status.state;
 
   const recent = () =>
-    how === "claude"
+    how === "opencode"
+      ? openCodeTail(path, session)
+      : how === "claude"
       ? readTail({ path, bytes: 900000, exec: run, only: claudeKinds })
       : app === "antigravity"
         ? readTail({ path, bytes: 900000, exec: run, only: agyWords })
@@ -215,6 +225,7 @@ export function agentSource({
   const tail = async () => parse((await recent()).text);
   function parse(text) {
     if (how === "claude") return parseConversation(text, { readNotes, readStop, name: nameItems });
+    if (how === "opencode") return parseOpenCode(text, { readNotes, name: nameItems });
     if (app === "antigravity") return parseAgyConversation(text, { readNotes, name: nameItems });
     return parseCodex(text, {
       drawings: homedir() + "/.codex/generated_images/" + session,
@@ -276,13 +287,32 @@ export function agentSource({
     writes: (names) => writesOf({ path, app }, names),
     /** Who said one message and what, however long ago, or null. */
     async message(id) {
-      for (const text of await around(path, app, id)) {
+      for (const text of how === "opencode" ? [(await recent()).text] : await around(path, app, id)) {
         const found = parse(text).items.find((item) => item.id === id && ["you", "agent", "note"].includes(item.role));
         if (!found) continue;
         const by = found.role === "note" ? noteName(found.from, singers(), found.at) : speakers[found.role];
         return { by, text: pathsOf(found).length ? sent(found.text).text : found.text, ...(found.role === "note" ? { note: true } : {}) };
       }
       return null;
+    },
+    /**
+     * Which of these messages, in order, this singer has taken in since each was typed. One still in the program's own
+     * queue isn't in the conversation yet. Several that waited together can come out as one, joined line by line, so a
+     * message counts only if it is all of what was said, or if it and its neighbours are. Part of a longer one never does.
+     */
+    async taken(list) {
+      const said = parseConversation((await recent()).text, { readNotes, name: nameItems, timed: true }).items.filter(({ role }) => role === "you");
+      const done = list.map(() => false);
+      for (const { text, at } of said) {
+        const fits = (from, to) => {
+          const run = list.slice(from, to);
+          return !done.slice(from, to).includes(true) && run.every((one) => at >= one.at - 1000) && run.map((one) => one.text.trim()).join("\n") === text.trim();
+        };
+        for (let size = 1, found = false; size <= list.length && !found; size++)
+          for (let from = 0; from + size <= list.length && !found; from++)
+            if ((found = fits(from, from + size))) done.fill(true, from, from + size);
+      }
+      return done;
     },
     async lastStop() {
       return lastStop((await tail()).items);
@@ -350,20 +380,26 @@ export function agentSource({
       if (!sending) throw Error("Sending is off");
       if (expected !== undefined && expected !== draftKey)
         throw changed(name + "'s session changed");
+      // `untyped` says that no word reached the terminal, and that waiting for the turn to end would help.
+      const busy = () => Object.assign(Error("Wait for " + name + " to be idle"), { untyped: true });
       if (images.length) {
-        if (!possible(await verify())) throw Error("Busy");
+        if (!possible(await verify())) throw busy();
         text = await withPhotos(text, images, run);
       }
       if (!text.trim()) throw Error("Nothing to send");
-      const busy = () => Error("Wait for " + name + " to be idle");
       if (!possible(await verify())) throw busy();
       const { items } = await tail();
       // Checked again, so nothing slow sits between the check and the send.
       const status = await verify();
-      if (!sendable(status, items, anyway)) throw busy();
+      if (!sendable(status, items, anyway))
+        throw ["working", "blocked"].includes(status) ? busy() : Error("Can't send to " + name + " now");
       // Core has no --if done, so only idle and working turns can be guarded.
       const guard = ["done", "error"].includes(status) ? [] : ["--if", status];
-      const result = await run(core, ["send", ...guard, "--", address, text]);
+      const result = await run(core, ["send", ...guard, "--", address, text]).catch((error) => {
+        if (Number.isInteger(error.code)) return error;
+        throw error;
+      });
+      if (["status_mismatch", "blocked"].includes(refusalOf(result))) throw busy();
       if (result.code !== 0) throw Error("Message was not sent");
       try {
         const reply = JSON.parse(result.stdout);

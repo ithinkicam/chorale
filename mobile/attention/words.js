@@ -51,8 +51,7 @@ function wordsSwitch(c, bar, place, refresh) {
   button.onclick = toggle;
   setting.onchange = toggle;
   return () => {
-    // The other key belongs to the server, not to a conversation.
-    const id = c.rehearsal ? "lyra-rehearsal" : c.local ? "lyra" : c.draftKey;
+    const id = c.draftKey;
     if (identity === id) return;
     identity = id;
     button.disabled = setting.disabled = !id;

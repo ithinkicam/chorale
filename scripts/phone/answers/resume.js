@@ -4,7 +4,7 @@
  */
 export async function resumeDetails(singers, { address, app, remote, where }, isPrivate, patience = 4000) {
   // Only that Mac, or that terminal, knows.
-  if (remote || app === "lyra") return { kept: "elsewhere" };
+  if (remote || app === "opencode") return { kept: "elsewhere" };
   const doubt = { kept: "unsure" };
   async function look() {
     const found = await singers.conversation(address);

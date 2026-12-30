@@ -95,7 +95,7 @@ globalThis.fetch = async (url, { body }) => {
   let server, port;
   async function serve() {
     server = spawn(process.execPath, ["--import", standIn, fileURLToPath(new URL("../../phone-server.js", import.meta.url))], {
-      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: join(home, "queue"), CHORALE_LYRA: join(home, "lyra"), CHORALE_PROFILE: join(home, "cami"), CHORALE_PUSH: folder, CHORALE_PUSH_CONTACT: "mailto:test@example.invalid" },
+      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: join(home, "queue"), CHORALE_PROFILE: join(home, "cami"), CHORALE_PUSH: folder, CHORALE_PUSH_CONTACT: "mailto:test@example.invalid" },
       stdio: ["ignore", "ignore", "inherit", "ipc"],
     });
     [port] = await once(server, "message");

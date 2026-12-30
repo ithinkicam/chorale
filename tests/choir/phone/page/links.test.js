@@ -48,7 +48,7 @@ test("A singer's links are kept when they stop, and read again only after anothe
 test("Private conversations, Lyra, and those nobody can place are left alone", async () => {
   const link = "https://birds.example/", world = choir({ wren: link + "a", robin: link + "b", owl: link + "c", lark: null });
   world.private = ["wren-session"];
-  world.singers[1].app = "lyra";
+  world.singers[1].app = "opencode";
   world.nowhere = "owl";
   await world.tick();
   assert.deepEqual([await targets(world.store), world.opened], [[], ["wren", "owl", "lark"]]);

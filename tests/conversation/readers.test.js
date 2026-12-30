@@ -9,13 +9,14 @@ import { codexTail, parseCodex } from "../../shared/choir/codex.js";
 import { readNotes } from "../../shared/choir/notes.js";
 import { readStop } from "../../shared/choir/stops.js";
 import { parseConversation } from "../../shared/conversation/conversation.js";
+import { parseOpenCode } from "../../shared/conversation/programs/opencode.js";
 import { conversationEvents, harnesses } from "../../shared/conversation/events.js";
 import { asReader, plain } from "./as-reader.js";
 import { supper, toLines } from "./fixtures/supper.js";
 
 const zone = "America/New_York";
 const options = { readNotes, readStop: (text, at) => readStop(text, at, zone) };
-const readers = { "claude-code": parseConversation, codex: parseCodex, antigravity: parseAgyConversation };
+const readers = { "claude-code": parseConversation, codex: parseCodex, antigravity: parseAgyConversation, opencode: parseOpenCode };
 const eventsOf = (harness, text) => {
   const stream = conversationEvents({ harness, session: "s1", zone });
   return [...stream.push(text), ...stream.end()];

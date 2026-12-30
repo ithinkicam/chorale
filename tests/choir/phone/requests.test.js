@@ -192,21 +192,92 @@ test("A screen read while the request changed is not shown as either request", a
   assert.equal((await world.source().read()).request, undefined);
 });
 
-test("A request that can't be answered safely is shown without buttons", () => {
+test("A request that can't be answered safely is shown without buttons and carries an explicit reason", () => {
   const rows = screen("claude-bash");
   const unsafe = {
-    "a question": [asking({}, { kind: "question" }), rows],
-    "a login": [asking({}, { kind: "auth" }), rows],
-    "a list whose start is off the screen": [asking(), rows.replace("❯ 1. Yes\n", "").replace("   2.", " ❯ 2.")],
-    "an old list above other output": [asking(), rows + "\none\ntwo\nthree\nfour\n"],
-    "no list at all": [asking(), "Approve this?\n"],
+    "a question": [asking({}, { kind: "question" }), rows, "question"],
+    "a login": [asking({}, { kind: "auth" }), rows, "auth"],
+    "an unknown prompt kind": [asking({}, { kind: "survey" }), rows, "unsupported-kind"],
+    "a list whose start is off the screen": [asking(), rows.replace(" ❯ 1. Yes\n", "").replace("   2.", " ❯ 2."), "partial-list"],
+    "an old list above other output": [asking(), rows + "\none\ntwo\nthree\nfour\n", "text-below"],
+    "a choice wrapped to column 0": [asking(), "─".repeat(30) + "\n Bash command\n\n❯ 1. Yes\n  2. Yes, always\nfor this folder\n", "wrapped-choice"],
+    "ten or more choices": [
+      asking(),
+      "─".repeat(30) + "\n Bash command\n\n" + Array.from({ length: 10 }, (_, i) => (i ? "   " : " ❯ ") + (i + 1) + ". Choice " + (i + 1)).join("\n"),
+      "too-many-choices",
+    ],
+    "no list at all": [asking(), "Approve this?\n", "unreadable"],
   };
-  for (const [name, [record, text]] of Object.entries(unsafe)) {
+  for (const [name, [record, text, expectedReason]] of Object.entries(unsafe)) {
     const request = readRequest(record, text);
     assert.deepEqual(request.choices, [], name);
+    assert.equal(request.reason, expectedReason, name);
     assert.ok(request.text, name);
   }
-  assert.match(readRequest(...unsafe["a question"]).text, /4\. No$/);
+  assert.match(readRequest(...unsafe["a question"].slice(0, 2)).text, /4\. No$/);
+  // Actionable prompts carry no reason field.
+  assert.equal(readRequest(asking(), rows).reason, undefined);
+});
+
+test("A narrow-pane prompt with wrapped terminal footer lines stays actionable", () => {
+  const wrappedFooter = [
+    "─".repeat(30),
+    " Command",
+    " python3 -c \"print(45)\"",
+    " Run this command?",
+    " > 1. Yes, run command",
+    "   2. No, cancel",
+    "",
+    "   ↑/↓ Navigate",
+    "   tab Amend · ctrl+g expand",
+    "   esc to cancel",
+    "   accept-edits · Gemini 4",
+  ].join("\n");
+  const request = readRequest(asking(), wrappedFooter);
+  assert.deepEqual(request.choices.map((c) => c.keys), [["1"], ["2"]]);
+  assert.equal(request.reason, undefined);
+
+  // Even one non-footer line among >3 trailing lines still blocks buttons.
+  const mixed = wrappedFooter + "\nordinary output line";
+  const blocked = readRequest(asking(), mixed);
+  assert.deepEqual(blocked.choices, []);
+  assert.equal(blocked.reason, "text-below");
+
+  // A dialog or ordinary output that merely mentions footer keywords must not expose an older prompt's buttons.
+  const newerDialog = [
+    "❯ 1. Yes",
+    "  2. No",
+    "",
+    "Turn on auto mode for deploys?",
+    "  y  yes, bypass permissions (ctrl+y)",
+    "  n  keep manual mode (ctrl+n)",
+    "  Esc to cancel",
+  ].join("\n");
+  const dialogBlocked = readRequest(asking(), newerDialog);
+  assert.deepEqual(dialogBlocked.choices, []);
+  assert.equal(dialogBlocked.reason, "text-below");
+
+  const outputMentions = [
+    "❯ 1. Yes",
+    "  2. No",
+    "",
+    "Server running, press ctrl+c to stop",
+    "Docs: how auto mode works",
+    "Press esc to cancel later",
+    "Status: manual mode ready",
+  ].join("\n");
+  const outputBlocked = readRequest(asking(), outputMentions);
+  assert.deepEqual(outputBlocked.choices, []);
+  assert.equal(outputBlocked.reason, "text-below");
+});
+
+test("answerable.read forwards explicit reason for unanswerable prompts and omits it once answered", async () => {
+  const world = herdr({ text: "Approve this?\n" });
+  const source = world.source();
+  const { request } = await source.read();
+  assert.deepEqual(request.choices, []);
+  assert.equal(request.reason, "unreadable");
+  assert.equal(request.answered, undefined);
 });
 
 test("A request with no line above it says it may be cut short", () => {

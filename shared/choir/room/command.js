@@ -3,7 +3,7 @@ import { lstat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { validPerson } from "../people.js";
-import { caller, ids, peopleIn } from "./caller.js";
+import { caller, ids, lyraIn, peopleIn } from "./caller.js";
 import { camiKeyPaths, readCamiPub } from "./cami.js";
 import { credential } from "./credential.js";
 import {
@@ -71,7 +71,7 @@ const agentMarks = [
 
 export async function authorOf(env, { app, session }) {
   const people = session ? await peopleIn(env) : [];
-  const person = people.find(
+  const person = (await lyraIn(env, { app, session })) ?? people.find(
     (p) =>
       validPerson(p) &&
       validAuthorName(p.name) &&

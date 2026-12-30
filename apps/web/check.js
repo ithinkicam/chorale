@@ -20,6 +20,8 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 function serve(req, res) {
   const path = new URL(req.url, "http://web").pathname;
   if (path === "/chorale/check-access") return res.writeHead(200).end("ok");
+  // The phone server has the Home Screen file, which WebKit asks for on every page.
+  if (path === "/chorale/manifest.webmanifest") return res.writeHead(200, { "Content-Type": "application/manifest+json" }).end("{}");
   if (!path.startsWith(base)) return res.writeHead(404).end();
   let file = join(root, "dist/client", normalize(path.slice(base.length)));
   if (!extname(file)) file = join(root, "dist/client/index.html");

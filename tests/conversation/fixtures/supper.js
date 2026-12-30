@@ -61,5 +61,19 @@ const antigravity = [
   step(8, 8, "PLANNER_RESPONSE", { content: "Soup and bread, then." }),
 ];
 
-export const supper = { "claude-code": claude, codex, antigravity };
+const when = (second) => Date.parse(at(second));
+const says = (id, second, parts) => ({ id, type: "assistant", at: when(second), parts });
+const opencode = [
+  { id: "o1", type: "user", at: when(0), text: ask },
+  says("o2", 1, [{ type: "reasoning", text: "PRIVATE-thought" }]),
+  says("o3", 2, [{ type: "text", text: "I'll check the pantry." }]),
+  says("o4", 3, [
+    { type: "tool", name: "grep", done: when(5), state: { status: "error", input: { pattern: "PRIVATE-command" } } },
+    { type: "tool", name: "read", done: when(6), state: { status: "completed", input: { path: "/PRIVATE-folder/menu.md" } } },
+  ]),
+  { id: "o5", type: "user", at: when(7), text: note },
+  says("o6", 8, [{ type: "text", text: "Soup and bread, then." }]),
+];
+
+export const supper = { "claude-code": claude, codex, antigravity, opencode };
 export const toLines = (records) => records.map((r) => JSON.stringify(r) + "\n").join("");

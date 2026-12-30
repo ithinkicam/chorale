@@ -62,7 +62,7 @@ before(async () => {
       // Its own home, so the server can find no real Herdr, settings or conversations.
       HOME: temp, CHORALE_PIN: join(temp, "pin.json"), CHORALE_PORT: "0", CHORALE_REQUIRE_GRANT: "1", CHORALE_REACT_SEND: "1", CHORALE_WEB_PRIMARY: "1",
       CHORALE_REACT_ENABLED: "1", CHORALE_REACT_ROOT: fileURLToPath(new URL("dist/client", import.meta.url)),
-      ...Object.fromEntries(["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"]
+      ...Object.fromEntries(["SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"]
         .map((name) => [`CHORALE_${name}`, join(temp, name)])),
     },
     stdio: ["ignore", "ignore", "inherit", "ipc"],
@@ -190,7 +190,7 @@ test("when the grant goes, live shows the refusal and drops the words", async ()
   await context.close();
 });
 
-test("a Home Screen launch stays in scope and the old rehearsal link survives", async () => {
+test("a Home Screen launch stays in scope and a link to the old Lyra chat opens the singers", async () => {
   const { page, context, response } = await visit("/chorale/");
   try {
     assert.equal(response.url(), origin + "/chorale/react/");
@@ -201,7 +201,7 @@ test("a Home Screen launch stays in scope and the old rehearsal link survives", 
     assert.equal(new URL(scope, manifest.url()).href, origin + "/chorale/");
     assert.equal(new URL(start_url, manifest.url()).href, origin + "/chorale/");
     await page.goto(origin + "/chorale/#lyra");
-    await page.waitForURL(origin + "/chorale/?classic=1#lyra", { timeout: 4500 });
+    await page.waitForURL(origin + "/chorale/react/", { timeout: 4500 });
   } finally {
     await context.close();
   }

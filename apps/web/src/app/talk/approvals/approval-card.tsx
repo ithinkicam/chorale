@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { APPROVAL_SETTLE_MS, lastingChoice } from "./model.js";
+import { APPROVAL_SETTLE_MS, lastingChoice, reasonText } from "./model.js";
 import type { ApprovalRequest } from "./types";
 
 export type ApprovalCardProps = {
@@ -48,7 +48,10 @@ export function ApprovalCard({
 
   if (request) {
     return (
-      <div className="max-h-[40cqh] shrink-0 overflow-y-auto px-2 pt-2">
+      <div
+        tabIndex={request.choices.length ? undefined : 0}
+        className="max-h-[40cqh] shrink-0 overflow-y-auto px-2 pt-2"
+      >
         {peek}
         <Card role="region" aria-label={`Request from ${name}`} size="sm" className="border border-(--c-waiting) ring-0">
           <CardHeader>
@@ -60,7 +63,7 @@ export function ApprovalCard({
             {request.text && <p className="text-base break-words whitespace-pre-wrap">{request.text}</p>}
             {!request.choices.length ? (
               <p className="text-sm text-muted-foreground">
-                {request.answered ? "Already answered. If it’s still here, check Terminal." : "Answer this one in Terminal."}
+                {request.answered ? "Already answered. If it’s still here, check Terminal." : reasonText(request.reason)}
               </p>
             ) : (
               <>
@@ -108,7 +111,7 @@ export function ApprovalCard({
         {name} is waiting
       </summary>
       <p className="pb-2 text-sm text-muted-foreground">
-        This page can’t tell what for. Look in Terminal. Your words stay in the box.
+        Couldn’t read a prompt right now, or phone approvals are off for this singer. Look in Terminal. Your words stay in the box.
       </p>
     </details>
   );

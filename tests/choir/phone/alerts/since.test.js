@@ -23,7 +23,8 @@ const lastWords = (harness) => Math.max(...events(harness, supper[harness]).filt
 const claude = (uuid, at, type, text) => ({ type, uuid, timestamp: new Date(at).toISOString(), message: { content: [{ type: "text", text }] } });
 
 test("Each program's transcript says whether Cami spoke in a turn", async () => {
-  for (const app of Object.keys(supper)) {
+  // OpenCode keeps no transcript file. opencode.test.js asks it the same.
+  for (const app of Object.keys(supper).filter((app) => app !== "opencode")) {
     const spoke = lastWords(app), one = source(app, supper[app]);
     assert.ok(Number.isFinite(spoke), app);
     assert.deepEqual(await one.since(spoke), { asked: true, cut: false }, app);

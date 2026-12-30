@@ -6,7 +6,7 @@ const isBlocked = (agent) => agent.status === "blocked" && !agent.stopped;
 /** Old news is no news, as when the phone has been asleep. */
 const asksKnown = () => !agentList.offline && Date.now() - asks.at < 20000;
 const isAsking = (agent) => isBlocked(agent) && asksKnown() && asks.open.has(agent.address);
-const agentLink = (agent) => agent.app === "lyra" && !agent.remote ? "./#rehearsal" : (agent.pinned ? "?view=live" : "?view=live&agent=" + encodeURIComponent(agent.address));
+const agentLink = (agent) => agent.pinned ? "?view=live" : "?view=live&agent=" + encodeURIComponent(agent.address);
 
 /**
  * Notes whether this agent has a request open. The note goes when the agent

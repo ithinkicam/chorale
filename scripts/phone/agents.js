@@ -3,6 +3,7 @@ import { agentSource, identify } from "../phone-source.js";
 import { chosen, faced, singer } from "./seats.js";
 import { stopped } from "../../shared/choir/stops.js";
 import { answerable } from "./requests.js";
+import { interruptible, interruptibleApps } from "./interrupt.js";
 
 const core = homedir() + "/.local/bin/herdr-core";
 const apps = {
@@ -102,6 +103,7 @@ export function agentDirectory({
           address: t.address,
           app: t.agent,
           status: t.status,
+          name: t.name,
         });
         return {
           address: t.address,
@@ -115,7 +117,7 @@ export function agentDirectory({
           where: typeof t.where === "string" ? t.where.slice(0, 60) : "",
           pinned: isJune,
           remote: t.address.includes("/"),
-          ...(words && { chosen: chosen(saved, { address: t.address, app: t.agent, status: t.status }) }),
+          ...(words && { chosen: chosen(saved, { address: t.address, app: t.agent, status: t.status, name: t.name }) }),
         };
       });
   }
@@ -198,7 +200,7 @@ export function agentDirectory({
     const seats = () => unseat(singers(), here?.strangers);
     const terminal = (status, extra) =>
       faced(closed(agent, status, extra), seats);
-    if (agent.remote || agent.app === "lyra") return terminal(agent.status, { terminalOnly: true });
+    if (agent.remote) return terminal(agent.status, { terminalOnly: true });
     const result = await run(core, ["get", address, "--json"]);
     if (result.code !== 0) throw Error("Cannot reach " + agent.name);
     const record = JSON.parse(result.stdout);
@@ -224,7 +226,16 @@ export function agentDirectory({
       read: readText,
       now,
     });
-    return answering(faced(source, seats));
+    const stopping = (one) =>
+      interruptible(one, {
+        address,
+        record,
+        run,
+        readText,
+        identify,
+        enabled: interruptibleApps.has(found.app) && allowed(found),
+      });
+    return stopping(answering(faced(source, seats)));
   }
 
   /** The singers on this Mac, with the turn each is on. */

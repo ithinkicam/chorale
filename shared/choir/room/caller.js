@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { lyraFace } from "../cast.js";
 import { peopleKey } from "../people.js";
 
 export const ids = {
   CLAUDE_CODE_SESSION_ID: "claude-code",
   CODEX_THREAD_ID: "codex",
   ANTIGRAVITY_CONVERSATION_ID: "antigravity",
+  LYRA_SESSION_ID: "opencode",
 };
 
 // With two IDs, one was inherited and nothing says which, so neither is used.
@@ -17,6 +19,13 @@ export function caller(env) {
     session: one ? env[one] : null,
     conversation: set.map((name) => env[name]).join(" ") || null,
   };
+}
+
+/** Lyra's home keeps the ID it signs with in a file. Nobody else in OpenCode has one. */
+export async function lyraIn(env, { app, session }) {
+  if (app !== "opencode" || !session || !env.HOME) return null;
+  const kept = await readFile(join(env.HOME, ".local/share/chorale/lyra-seat"), "utf8").catch(() => "");
+  return kept.trim() === session ? { name: "Lyra", face: lyraFace } : null;
 }
 
 // The roster mod's record of who has been in which conversation.

@@ -174,6 +174,71 @@
       "status": "built"
     },
     {
+      "name": "Claude Code gets a message in its own queue, once, only while Herdr says it is working",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A handed message is delivered only when it turns up in the conversation",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "One never seen in the conversation is set aside once the singer rests, and never goes again",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "What was typed before a restart is still only looked for",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A refused hand-over stays editable, and a doubtful one is set aside for good",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Nothing is handed to a prompt, another conversation, or a singer who may not be sent to",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A handed message whose conversation has gone is set aside, and the next one isn't sent after it",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "Other programs, and a server where this is off, still wait for the turn to end",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A Claude Code conversation shows which handed messages it has taken in, and each counts once",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A message queued during a request goes only after the request is settled and the turn ends",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A Send that finds the singer has just begun waits its turn, only if the page can say so and nothing was typed",
+      "verify": "test",
+      "status": "built"
+    },
+    {
+      "name": "A handed message reads as unread and can't be taken back, until it is in the conversation",
+      "verify": "screen",
+      "status": "built"
+    },
+    {
+      "name": "A handed message is set aside when its singer starts again on the same conversation, whichever look comes first",
+      "verify": "test",
+      "status": "built"
+    },
+    {
       "name": "Messages wait, go once and in order through the real server, killed partway, in a separate core",
       "verify": "screen",
       "status": "built"

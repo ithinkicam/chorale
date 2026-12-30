@@ -9,6 +9,7 @@ import {
 import { faced, singer } from "./seats.js";
 import { answers, permitted } from "./agents.js";
 import { answerable } from "./requests.js";
+import { interruptible, interruptibleApps } from "./interrupt.js";
 import { validPerson, resumeCommand } from "../../shared/choir/people.js";
 import { storyOf, termsOf } from "../../shared/choir/terms.js";
 
@@ -44,16 +45,33 @@ const draftKeyFor = (session) =>
  * there is no people record to follow.
  */
 export function followJune({ pin, singers, run, read, allow, approvals = false }) {
-  const answering = (source, address, record, app) =>
-    answerable(source, {
+  const stopping = (source, address, record, app) =>
+    interruptible(source, {
       address,
       record,
       run,
+      readText: read,
+      identify,
       enabled:
-        answers(approvals, { app, address }) &&
+        interruptibleApps.has(app) &&
         pin.sendEnabled === true &&
         permitted(allow, { app, address }),
     });
+  const answering = (source, address, record, app) =>
+    stopping(
+      answerable(source, {
+        address,
+        record,
+        run,
+        enabled:
+          answers(approvals, { app, address }) &&
+          pin.sendEnabled === true &&
+          permitted(allow, { app, address }),
+      }),
+      address,
+      record,
+      app,
+    );
 
   // A seat can outlast its agent until the roster looks again.
   const without = (addresses) => () => {
@@ -198,7 +216,7 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
         source: answering(
           hers(faced(juneSource({ ...pin, singers, run, read }), singers)),
           pin.address,
-          { created_ms: pin.created, foreground: { pid: pin.pid } },
+          { created_ms: pin.created, foreground: { pid: pin.pid }, status: { app: "codex" } },
           "codex",
         ),
       };
@@ -259,6 +277,7 @@ export function followJune({ pin, singers, run, read, allow, approvals = false }
       image: async (...args) => (await where()).source.image?.(...args),
       send: async (...args) => (await where()).source.send(...args),
       answer: async (...args) => (await where()).source.answer?.(...args),
+      interrupt: async (...args) => (await where()).source.interrupt?.(...args),
     },
     /** The words and link of a notification, once it is known where June is. */
     async alert({ terminal, app, rest, unnamed }) {

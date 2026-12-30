@@ -101,16 +101,19 @@ export function landedOf(reply, status) {
 
 // With these, core says that nothing was typed.
 const refusals = ["blocked", "status_mismatch", "finished", "not_found", "cancelled"];
-function outcome({ code, stdout, stderr }, status) {
-  const read = (text) => {
-    try {
-      return JSON.parse(text) ?? {};
-    } catch {
-      return {};
-    }
-  };
-  if (code !== 0)
-    return { sent: false, unsure: !refusals.includes(read(stderr).error?.kind) };
+const read = (text) => {
+  try {
+    return JSON.parse(text) ?? {};
+  } catch {
+    return {};
+  }
+};
+/** Why core typed nothing, or undefined when it can't be sure of that. */
+export const refusalOf = ({ code, stderr }) =>
+  code !== 0 ? refusals.find((kind) => kind === read(stderr).error?.kind) : undefined;
+function outcome(result, status) {
+  const { code, stdout } = result;
+  if (code !== 0) return { sent: false, unsure: !refusalOf(result) };
   const reply = read(stdout);
   const landed = landedOf(reply, status);
   return {
@@ -152,6 +155,25 @@ export async function deliver(
     const guard = status === "idle" ? ["--if", "idle"] : [];
     typing = true;
     return outcome(await hc(["send", ...guard, "--", target.address, text]), status);
+  } catch {
+    return { sent: false, unsure: typing };
+  }
+}
+
+/**
+ * Types once into a program that is working, for its own queue to hold. Core checks that it is still working as it
+ * types. `unsure` means the words may have arrived, so never try again.
+ */
+export async function handOver(target, text, hc) {
+  const no = { sent: false, unsure: false };
+  let typing = false;
+  try {
+    const info = await hc(["get", target.address, "--json"]);
+    if (info.code !== 0) return no;
+    const record = JSON.parse(info.stdout);
+    if (record.status?.state !== "working" || record.status.app !== target.app || processKey(record) !== target.processKey) return no;
+    typing = true;
+    return outcome(await hc(["send", "--if", "working", "--", target.address, text]), "working");
   } catch {
     return { sent: false, unsure: typing };
   }

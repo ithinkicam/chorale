@@ -44,7 +44,30 @@ test("a draft is let go only when the Mac has the words", async () => {
   mac.answer = async () => ({ landed: "none" });
   assert.equal(await mail.send(at, seen()), true);
   assert.deepEqual([drafts.get("one"), mail.state(at).notice], ["", "Sent. Nothing has started yet."]);
-  assert.deepEqual(calls.at(-1), ["send", at, { key: "k", draftKey: "one", id: "id5", text: "Hello" }]);
+  assert.deepEqual(calls.at(-1), ["send", at, { key: "k", draftKey: "one", id: "id5", text: "Hello", orQueue: true }]);
+});
+
+test("a Send that had to wait says Queued, and one whose answer was lost is never sent twice", async () => {
+  const { mail, drafts, calls, mac } = stage();
+  mail.seen(at, seen());
+  drafts.set("one", "Hello");
+  mac.answer = async () => ({ queued: true });
+  assert.equal(await mail.send(at, seen()), true);
+  assert.deepEqual([drafts.get("one"), mail.state(at).notice, mail.state(at).delivered], ["", "Queued.", 0]);
+  // The Mac queued it, and the page never heard. The next try is a queued one with the same name.
+  drafts.set("one", "Again");
+  mac.answer = fails(undefined);
+  await mail.send(at, seen());
+  await mail.send(at, seen({ canSend: false, canQueue: true }));
+  assert.equal(calls.at(-1)[2].id, calls.at(-2)[2].id);
+  const item = { id: "a.1", text: "Again", photos: 0 };
+  mail.seen(at, seen({ queue: { waiting: [item], aside: [], received: [calls.at(-1)[2].id] } }));
+  assert.deepEqual([drafts.get("one"), mail.state(at).notice], ["", "Queued."]);
+  // One that went straight there is said to be sent.
+  drafts.set("one", "Third");
+  await mail.send(at, seen());
+  mail.seen(at, seen({ queue: { waiting: [], aside: [], received: [calls.at(-1)[2].id] } }));
+  assert.deepEqual([drafts.get("one"), mail.state(at).notice], ["", "Sent."]);
 });
 
 test("one message at a time, even after leaving and coming back", async () => {

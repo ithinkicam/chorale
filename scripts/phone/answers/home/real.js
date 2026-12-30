@@ -102,7 +102,7 @@ async function check() {
     await writeFile(handoff, "The song sheets are tidy.");
     await writeFile(pin, JSON.stringify({ host: "test.example", login: "owner", address: "t999", session: randomUUID(), sendEnabled: false }));
     server = spawn(process.execPath, [here("../../../phone-server.js")], {
-      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: join(home, "queue"), CHORALE_LYRA: join(home, "lyra"), CHORALE_PROFILE: join(home, "cami") },
+      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: join(home, "queue"), CHORALE_PROFILE: join(home, "cami") },
       stdio: ["ignore", "ignore", "inherit", "ipc"],
     });
     const [port] = await once(server, "message");

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { scenery } from "../../../../../mobile/attention/nook-art.js";
-import { brush } from "../../../../../mobile/attention/ledge.js";
+import { brush, inks } from "../../../../../mobile/attention/ledge.js";
 import { Actor } from "./activity";
 import { cn } from "cn";
 import { NOOK_TALL, NOOK_WIDE } from "./metrics";
@@ -14,8 +14,22 @@ export function NookFigure({ nook, id, className, style }: NookFigureProps) {
   const previous = useRef(nook.stage);
   useLayoutEffect(() => {
     const ctx = backdrop.current?.getContext("2d");
-    if (ctx) scenery(brush(ctx));
-  }, [nook.seated]);
+    if (!ctx) return;
+    ctx.clearRect(0, 0, NOOK_WIDE, NOOK_TALL);
+    const box = brush(ctx);
+    scenery(box);
+    if (!nook.foldedNote) return;
+    // A single folded letter under the lights while Chorale holds the queue.
+    box(38, 61, 18, 12, inks.iris);
+    box(39, 62, 16, 10, inks.fabric);
+    for (let i = 0; i < 8; i++) {
+      const y = 62 + Math.floor(i * .75);
+      box(39 + i, y, 1, 2, inks.shoe);
+      box(54 - i, y, 1, 2, inks.shoe);
+    }
+    box(45, 67, 4, 3, inks.pink);
+    box(46, 70, 2, 1, inks.pink);
+  }, [nook.seated, nook.foldedNote]);
   useLayoutEffect(() => {
     const from = previous.current;
     previous.current = nook.stage;
@@ -33,7 +47,7 @@ export function NookFigure({ nook, id, className, style }: NookFigureProps) {
   if (!nook.seated) return null;
   return (
     <>
-    <canvas ref={backdrop} aria-hidden="true" width={NOOK_WIDE} height={NOOK_TALL}
+    <canvas ref={backdrop} data-letter={nook.foldedNote || undefined} aria-hidden="true" width={NOOK_WIDE} height={NOOK_TALL}
       className={cn("chorale-nook-figure", nook.placement === "footer" && "chorale-nook-figure--footer")}
       style={{ ...nook.style, ...style }} />
     {nook.stage === "asleep" && nook.frame && <Actor pose="asleep" frame={nook.frame} />}

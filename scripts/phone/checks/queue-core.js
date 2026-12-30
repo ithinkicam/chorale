@@ -112,7 +112,7 @@ async function check() {
   let server, port;
   async function serve() {
     server = spawn(process.execPath, [fileURLToPath(new URL("../../phone-server.js", import.meta.url))], {
-      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: folder, CHORALE_LYRA: join(home, "lyra"), CHORALE_PROFILE: join(home, "cami") },
+      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: folder, CHORALE_PROFILE: join(home, "cami") },
       stdio: ["ignore", "ignore", "inherit", "ipc"],
     });
     [port] = await once(server, "message");
@@ -169,7 +169,7 @@ async function check() {
 
     // A second server gets no share of the messages.
     const other = spawn(process.execPath, [fileURLToPath(new URL("../../phone-server.js", import.meta.url))], {
-      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: folder, CHORALE_LYRA: join(home, "lyra"), CHORALE_PROFILE: join(home, "cami") },
+      env: { ...env, CHORALE_PIN: pin, CHORALE_PORT: "0", CHORALE_QUEUE: folder, CHORALE_PROFILE: join(home, "cami") },
       stdio: ["ignore", "ignore", "inherit", "ipc"] });
     await once(other, "message");
 

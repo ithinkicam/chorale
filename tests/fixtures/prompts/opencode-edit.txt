@@ -1,0 +1,22 @@
+
+
+
+
+
+
+
+  ┃
+  ┃  △ Permission required
+  ┃    → Edit /tmp/choir/one.txt
+  ┃
+  ┃                                                                             1 + hello
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃   Allow once   Always allow   Reject                                                                       ctrl+f fullscreen  ⇆ select  enter confirm
+  ┃                                                                                                                                                             /…/638…/scratchpad/lyra-try/tools/lyra

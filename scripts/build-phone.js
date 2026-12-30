@@ -20,11 +20,6 @@ const pictureUrl = (rows) =>
 const cami = Object.fromEntries(
   Object.entries(camiPictures).map(([name, words]) => [name, { words, src: pictureUrl(camiPicture(name)) }]),
 );
-const lyra = portrait(
-  { hood: "lyra", style: 2, hair: 0, expression: "sheepish" },
-  { shoe: "#c6adfa", pleat: "#a28ad8", robe: "#8064ba" },
-);
-const lyraUrl = pictureUrl(lyra);
 let css =
   ":root{" +
   Object.entries(themes.Midnight)
@@ -48,7 +43,6 @@ for (const [style, weight] of [
 }
 const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" + (await src("attention/attention.css")) + "\n" + (await src("attention/nook.css")) + "\n" + (await src("profile.css")) + "\n" + (await src("asking/asks.css")) + "\n" + (await src("asking/usage.css")) + "\n" + (await src("reader/reader.css")) + "\n" + (await src("attention/stand/stand.css")) + "\n" + (await src("../return/page/view.css")),
   code =
-    `function lyraPortrait() { return "${lyraUrl}"; }\n` +
     (await src("attention/words.js")) +
     (await src("attention/attention.js")) +
     "\n" +
@@ -140,10 +134,6 @@ const styles = (await src("style.css")) + "\n" + (await src("bar.css")) + "\n" +
     (await src("attention/nook.js")).replace(/^import .*$/gm, "").replace(/^export /gm, "") +
     "\nreturn { glance, resting, conversationBookmark, singerNook };\n})();\n" +
     (await src("attention/acknowledge.js")) +
-    "\n" +
-    (await src("lyra/list.js")) +
-    "\n" +
-    (await src("lyra/lyra.js")) +
     "\n" +
     (await src("update.js")) +
     "\n" +

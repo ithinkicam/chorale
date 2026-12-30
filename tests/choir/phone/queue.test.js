@@ -371,7 +371,8 @@ test("Queue is offered only where a message could wait", async () => {
   await add(1, "one");
   assert.equal((await view()).canQueue, true, "a second message must not overtake the first");
   world.state = "blocked";
-  assert.equal((await view()).canQueue, false);
+  assert.equal((await view()).canQueue, true, "words can wait behind a request, and never answer it");
+  assert.equal((await view({ stop: { until: null } })).canQueue, false);
 });
 
 test("Twenty messages can wait for one singer, and no more", async () => {
@@ -387,7 +388,11 @@ async function doors(options = {}) {
   const source = {
     ...s.source,
     read: async () => ({ name: "Wren", address: "t2", turns: [], status: s.world.state, draftKey: s.world.key, canSend: s.world.state !== "working", transcript: true }),
-    send: async (text) => (direct.push(text), { turn: s.world.turn }),
+    send: async (text) => {
+      if (s.world.turnedDown) throw s.world.turnedDown;
+      direct.push(text);
+      return { turn: s.world.turn };
+    },
   };
   const make = () => liveApis({
     host: "test.example", login: "owner", queue: s.queue,
@@ -645,4 +650,31 @@ test("A queued send records only a proven landing and forgets it after two minut
       assert.equal((await view()).queue.landed, undefined);
     }
   }
+});
+
+test("A message queued during a request goes only after the request is settled and the turn ends", async () => {
+  const { world, look, end, turns, add } = await stage();
+  turns("blocked");
+  await add(1, "one");
+  await look();
+  turns("working");
+  await look();
+  assert.deepEqual(world.sent, []);
+  end();
+  await look();
+  assert.deepEqual(world.sent, ["one"]);
+});
+
+test("A Send that finds the singer has just begun waits its turn, only if the page can say so and nothing was typed", async () => {
+  const { world, ask, message, direct } = await doors();
+  world.state = "idle";
+  const plain = await message(1, "one", { queue: undefined });
+  world.turnedDown = Object.assign(Error("Wait for Wren"), { untyped: true });
+  world.state = "working";
+  assert.equal((await ask("/api/agents/t2", plain)).status, 503, "an older page would call it sent");
+  assert.deepEqual((await ask("/api/agents/t2", { ...plain, id: uuid(2), orQueue: true })).body, { ok: true, queued: true });
+  world.turnedDown = Error("No answer");
+  assert.equal((await ask("/api/agents/t2", { ...plain, id: uuid(3), orQueue: true })).status, 503, "it may have been typed");
+  const { queue } = (await ask("/api/agents/t2")).body;
+  assert.deepEqual([words(queue.waiting), queue.received, direct], [["one"], [uuid(2)], []]);
 });

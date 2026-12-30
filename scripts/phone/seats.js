@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { roster } from "../../shared/choir/roster.js";
+import { personAt, roster } from "../../shared/choir/roster.js";
 import {
   peopleKey,
   seatsKey,
@@ -34,8 +34,8 @@ export function savedSingers(
   }
 }
 
-export function singer(saved, { address, app, status }) {
-  const [row] = roster([{ address, app, status }], saved).rows;
+export function singer(saved, { address, app, status, name }) {
+  const [row] = roster([{ address, app, status, name }], saved).rows;
   if (!row.face) return null;
   return {
     name: row.name,
@@ -46,8 +46,8 @@ export function singer(saved, { address, app, status }) {
 }
 
 // Words belong with the name, so they go out only when the name does.
-function profileOf(saved, { address, app }, live, named) {
-  const held = seatOf(saved, address);
+function profileOf(saved, { address, app, name }, live, named) {
+  const held = personAt(saved, { address, app, name });
   const session = live?.session ?? held?.session ?? null;
   const story = named ? storyOf(held) : null;
   return {
@@ -64,7 +64,7 @@ function profileOf(saved, { address, app }, live, named) {
 /** The words a singer chose for themself, or null for an agent whose name isn't a singer's. */
 export function chosen(saved, agent) {
   if (!singer(saved, agent)) return null;
-  const held = seatOf(saved, agent.address);
+  const held = personAt(saved, agent);
   return { terms: termsOf(held), story: storyOf(held) };
 }
 

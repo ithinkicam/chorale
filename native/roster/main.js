@@ -2,6 +2,7 @@ import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import {
   agents,
+  terminals,
   appHome,
   checking,
   exec,
@@ -15,7 +16,7 @@ import {
   watchFolder,
 } from "herdr";
 import * as fs from "fs/promises";
-import { roster } from "./roster.js";
+import { named, personAt, roster } from "./roster.js";
 import {
   peopleKey,
   seatsKey,
@@ -221,7 +222,7 @@ export default class Roster extends View {
       layout()?.children?.find((node) => node.id === "sidebar")?.size?.px ??
       268;
     const narrow = width < 160;
-    const live = agents();
+    const live = named(agents(), terminals());
     const saved = shared(peopleKey);
     let state = saved;
     if (!checking()) {
@@ -243,13 +244,15 @@ export default class Roster extends View {
       const stop = this.stops.at(row.address);
       const hidden = this.watch.hidden(row.address);
       const held = hidden ? null : seatOf(state, row.address);
+      const own = hidden ? null : personAt(state, { address: row.address, app: live[i].app, name: live[i].name ?? live[i].pane_name });
+      const known = own && (own !== held || held.person);
       const app =
         live[i].program?.key === "codex" ? "codex" : live[i].app;
       const person = {
         ...row,
         ...(hidden ? { name: row.program, face: null } : {}),
-        terms: row.face && held?.person ? termsOf(held) : null,
-        story: row.face && held?.person ? storyOf(held) : null,
+        terms: row.face && known ? termsOf(own) : null,
+        story: row.face && known ? storyOf(own) : null,
         meaningful: meaningful(row),
         ...(stop && stopped([stop], now)
           ? { pose: "idle", status: "Out of usage" }

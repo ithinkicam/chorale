@@ -24,7 +24,7 @@ test("Each harness's record of the same conversation gives the same events", () 
       else if (event.at === null) event.at = 0;
       return event;
     });
-    assert.deepEqual(events, [
+    const expected = [
       { kind: "message", at: 0, by: "you", text: "Plan the choir supper" },
       { kind: "thinking", at: 1, readable: true },
       { kind: "message", at: 2, by: "agent", text: "I'll check the pantry." },
@@ -35,7 +35,9 @@ test("Each harness's record of the same conversation gives the same events", () 
       { ...picture, at: 6, call: 2 },
       { kind: "note", at: 7, from: "t7 review", text: "The pantry list is ready." },
       { kind: "message", at: 8, by: "agent", text: "Soup and bread, then." },
-    ], harness);
+    ];
+    // OpenCode's lines leave out what tools gave back, pictures included.
+    assert.deepEqual(events, expected.filter(({ kind }) => harness !== "opencode" || kind !== "attachment"), harness);
   }
 });
 
@@ -118,7 +120,8 @@ test("A cut start and an unreadable line are shown as gaps, and reading goes on"
 
 test("A result whose call was cut away is kept and marked", () => {
   const from = { "claude-code": 5, codex: 7, antigravity: 5 };
-  for (const harness of harnesses) {
+  // OpenCode keeps a call and its result together.
+  for (const harness of Object.keys(from)) {
     const events = readAll(harness, supper[harness].slice(from[harness]), { truncated: true });
     const result = events.find((e) => e.kind === "tool-result");
     assert.ok(result.unsure.includes("call"), harness);
@@ -127,9 +130,11 @@ test("A result whose call was cut away is kept and marked", () => {
 });
 
 test("A call with no result yet has no result event", () => {
-  const upTo = { "claude-code": 5, codex: 6, antigravity: 5 };
+  const upTo = { "claude-code": 5, codex: 6, antigravity: 5, opencode: 4 };
   for (const harness of harnesses) {
-    const events = readAll(harness, supper[harness].slice(0, upTo[harness]));
+    const records = structuredClone(supper[harness].slice(0, upTo[harness]));
+    if (harness === "opencode") for (const part of records.at(-1).parts) part.state.status = "running";
+    const events = readAll(harness, records);
     assert.equal(events.filter((e) => e.kind === "tool-call").length, 2);
     assert.equal(events.filter((e) => e.kind === "tool-result").length, 0, harness);
   }
@@ -155,10 +160,11 @@ test("Records with fields of the wrong type never stop the stream", () => {
     for (const swap of odd) {
       const stream = start(harness);
       stream.push(toLines(supper[harness].flatMap((record) => twist(record, swap))));
-      const last = { "claude-code": "fresh", codex: "fresh" }[harness];
+      const last = { "claude-code": "fresh", codex: "fresh", opencode: "fresh" }[harness];
       const fine = structuredClone(supper[harness].at(-1));
       if (last === undefined) fine.step_index = 99;
       else if (harness === "codex") fine.payload.item.id = last;
+      else if (harness === "opencode") fine.id = last;
       else fine.uuid = last;
       assert.equal(stream.push(toLines([fine])).at(-1).text, "Soup and bread, then.", harness);
     }

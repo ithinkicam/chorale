@@ -75,6 +75,7 @@ export async function open(pages, { height = 800, options = {} } = {}) {
   const folder = await folderWith(`
 const world = globalThis.choraleWindow;
 export const agents = () => world.list;
+export const terminals = () => [];
 export const focused = () => world.focus;
 export const shared = (key) => key === "chorale-dev.conversations" ? world.views : world.shared[key] ?? null;
 export const setShared = (key, value) => { world.shared[key] = value; };

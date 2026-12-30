@@ -80,9 +80,9 @@ export function Reading({ onLeave }: { onLeave: () => void }) {
   );
 }
 
-/** Lyra's words are never read for links, nor anyone's on another computer. */
+/** Lyra's words are never read for links, nor anyone else's in OpenCode or on another computer. */
 const linksFrom = ({ name, app, remote }: { name: string; app: string; remote?: true }) =>
-  !remote && app !== "lyra" && <Link to="/" search={{ links: name }} className="flex min-h-[44px] items-center text-accent underline">Links from {name}</Link>;
+  !remote && app !== "opencode" && <Link to="/" search={{ links: name }} className="flex min-h-[44px] items-center text-accent underline">Links from {name}</Link>;
 
 // Kept while another page is open, so the list is as it was on the way back.
 const place: Place = { top: 0, from: null };

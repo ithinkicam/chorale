@@ -169,7 +169,7 @@ before(async () => {
     CHORALE_REACT_SEND: "1",
     CHORALE_REACT_ROOT: fileURLToPath(new URL("../../../../dist/client", import.meta.url)),
     ...Object.fromEntries(
-      ["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((name) => [`CHORALE_${name}`, join(temp, name)]),
+      ["SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((name) => [`CHORALE_${name}`, join(temp, name)]),
     ),
   };
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../../../../../scripts/phone-server.js", import.meta.url))], {

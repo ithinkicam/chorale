@@ -5,6 +5,7 @@ const records = {
   codex: new RegExp(`^(?:(?:msg|call)_[\\da-z]{24,}|${unique.source})$`, "i"),
   // A step number can come round again after a rewind, but not at the same time.
   antigravity: /^step-\d+$/,
+  opencode: /^msg_[\da-zA-Z]{20,}$/,
 };
 
 /**

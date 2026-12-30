@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
-import { cardHeading, readPrompt } from "../../shared/permission.js";
+import { cardHeading, readOpenCodePrompt, readPrompt } from "../../shared/permission.js";
 import { changed } from "../phone-source.js";
 
 const core = homedir() + "/.local/bin/herdr-core";
@@ -24,27 +24,43 @@ function between(rows, top) {
   return { text: text.slice(-4000), cut: start === 0 || text.length > 4000 };
 }
 
+// Each part between dots or wide gaps must be a whole hint. A line that only mentions one may be another prompt.
+const HINT = /^(?:↑\/↓\s*(?:to\s+)?navigate|(?:tab|esc|enter|ctrl\+[a-z])\s+(?:to\s+)?(?:amend|cancel|confirm|expand|explain)|accept-edits|(?:manual|auto|plan)\s+mode|bypass\s+permissions|(?:Gemini|Claude|GPT)[ -][\w .-]{1,24})$/i;
+const isFooter = (row) => row.trim().split(/\s*·\s*|\s{2,}/).filter(Boolean).every((part) => HINT.test(part));
+
 // The numbers must run from 1, or part of the list is off the screen. Anything
-// much below the list means it isn't the prompt that is waiting for a key.
-function pressable({ choices, bottom }, rows) {
-  const numbered = choices.some(({ keys }) => /^\d+$/.test(keys[0]));
+// much below the list means it isn't the prompt that is waiting for a key, unless
+// every extra line is known terminal footer chrome wrapped in a narrow pane.
+function unanswerableReason(kind, prompt, rows) {
+  if (kind === "question") return "question";
+  if (kind === "auth") return "auth";
+  if (kind !== null && kind !== "permission") return "unsupported-kind";
+  if (!prompt) return "unreadable";
+  const numbered = prompt.choices.some(({ keys }) => /^\d+$/.test(keys[0]));
   const whole =
-    !numbered || choices.every(({ keys }, i) => keys[0] === String(i + 1));
-  const below = rows.slice(bottom + 1).filter((row) => row.trim()).length;
+    !numbered || prompt.choices.every(({ keys }, i) => keys[0] === String(i + 1));
+  if (!whole) return "partial-list";
   // Words straight under the list are the rest of a choice that wrapped.
-  const ends = !rows[bottom + 1]?.trim();
-  return whole && ends && choices.length < 10 && below <= 3;
+  if (rows[prompt.bottom + 1]?.trim()) return "wrapped-choice";
+  if (prompt.choices.length >= 10) return "too-many-choices";
+  const below = rows.slice(prompt.bottom + 1).filter((row) => row.trim());
+  const footerOnly = below.length <= 8 && below.every(isFooter);
+  if (below.length > 3 && !footerOnly) return "text-below";
+  return null;
 }
 
 /** What a blocked agent's screen asks, and the keys that would answer it. */
 export function readRequest(record, screen) {
   const { kind = null, msg } = record.status;
   const rows = screen.split("\n").map((row) => row.trimEnd());
+  // Its chat can hold a list that looks like choices, so nothing else reads its screen.
+  if (record.status.app === "opencode") {
+    const known = kind === "permission" ? readOpenCodePrompt(rows) : null;
+    return { heading: cardHeading(msg), ...(known ?? { text: rows.filter(Boolean).slice(-12).join("\n"), cut: true, choices: [] }) };
+  }
   const prompt = readPrompt(rows);
-  const usable =
-    (kind === null || kind === "permission") &&
-    prompt &&
-    pressable(prompt, rows);
+  const reason = unanswerableReason(kind, prompt, rows);
+  const usable = !reason;
   // Without buttons, the choices are still worth reading.
   const { text, cut } = prompt
     ? between(rows, usable ? prompt.top : prompt.bottom + 1)
@@ -54,6 +70,7 @@ export function readRequest(record, screen) {
     text,
     cut,
     choices: usable ? prompt.choices : [],
+    ...(reason ? { reason } : {}),
   };
 }
 
@@ -125,13 +142,13 @@ export function answerable(source, { address, record, run, enabled, wait = pause
       if (snapshot.status !== "blocked") return snapshot;
       const found = await look().catch(() => null);
       if (!found) return snapshot;
-      const { id, heading, text, cut, choices } = found;
+      const { id, heading, text, cut, choices, reason } = found;
       const request = { id, heading, text, cut };
       return {
         ...snapshot,
         request: spent.has(id)
           ? { ...request, choices: [], answered: true }
-          : { ...request, choices: choices.map((c) => c.label) },
+          : { ...request, choices: choices.map((c) => c.label), ...(reason ? { reason } : {}) },
       };
     },
     /** Presses the choice once, if this is still the request Cami saw. */

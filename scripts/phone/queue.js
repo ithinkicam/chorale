@@ -3,7 +3,7 @@ import { readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { deliver, look, processKey } from "../../native/composer/delivery.js";
+import { deliver, handOver, look, processKey } from "../../native/composer/delivery.js";
 import {
   advance,
   carry,
@@ -27,6 +27,8 @@ const longest = 12 * 3600000;
 const week = 7 * 24 * 3600000;
 // A held queue is looked at less often, because each look reads the transcript.
 const pause = 5000;
+// As does each look at a program that may hold messages itself.
+const glance = 2000;
 // macOS holds this lock for as long as the process lives, however it ends.
 const O_EXLOCK = 0x20;
 
@@ -54,6 +56,10 @@ const waited = (q, item, now) =>
   now - item.at - (item.still ?? 0) -
   (Number.isFinite(q.stopped) ? Math.max(0, now - Math.max(q.stopped, item.at)) : 0);
 
+// Programs that hold a message typed while they work, and show in their conversation when it was taken in. Codex would
+// put it into the turn that is running, and the phone can't send to Antigravity.
+const canHold = ["claude-code"];
+
 const processOf = ({ created, pid }) =>
   processKey({ created_ms: created, foreground: { pid } });
 
@@ -79,7 +85,7 @@ export const coreWith = (run) => async (args) => {
  * Mac's, in shared/conversation/queue.js. This keeps them in one private file,
  * and saves before anything is typed, so a restart can't send a message twice.
  */
-export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent = () => {} }) {
+export function phoneQueue({ folder, hc, resolve, photos, native = [], now = Date.now, sent = () => {} }) {
   const file = join(folder, "queue.json");
   const photoFile = (name) => join(folder, name);
   const held = new Set();
@@ -87,6 +93,18 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
   const later = new WeakMap();
   const went = new Map();
   const landings = new Map();
+  const rested = new WeakMap();
+  const tending = new WeakSet();
+  const glanced = new WeakMap();
+  const handedIn = (q) => q.handed ?? [];
+  const elsewhere = "Handed to an earlier conversation · check Terminal";
+  /** Sets aside what a program was handed, when nobody can say what became of it. */
+  function doubtHanded(q, why) {
+    q.queue.aside.push(...handedIn(q).map(({ handed, words, ...item }) => ({ ...item, why })));
+    q.handed = [];
+    return true;
+  }
+  const holdsIt = (app) => Array.isArray(native) && native.includes(app) && canHold.includes(app);
   const pruneLandings = () => {
     for (const [id, entry] of landings)
       if (now() - entry.at > landingTTL) landings.delete(id);
@@ -110,6 +128,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     return saved.queues.map((q) => {
       if (typeof q.key !== "string" || !Array.isArray(q.queue?.waiting) || !Array.isArray(q.queue.aside))
         throw Error("Unknown queue file");
+      if (q.handed !== undefined && !Array.isArray(q.handed)) throw Error("Unknown queue file");
       recover(q.queue);
       return q;
     });
@@ -142,7 +161,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     const text = JSON.stringify({ version: 1, queues }, null, 1) + "\n";
     await writeFile(file + ".next", text, { mode: 0o600, flush: true });
     await rename(file + ".next", file);
-    const used = new Set(queues.flatMap(({ queue }) => [...queue.waiting, ...queue.aside]).flatMap((i) => i.images));
+    const used = new Set(queues.flatMap((q) => [...handedIn(q), ...q.queue.waiting, ...q.queue.aside]).flatMap((i) => i.images));
     for (const name of await readdir(folder))
       if (/^photo-/.test(name) && !used.has(name) && !fresh.has(name))
         await unlink(photoFile(name)).catch(() => {});
@@ -154,6 +173,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
       (q) =>
         q.queue.waiting.length ||
         q.queue.aside.length ||
+        handedIn(q).length ||
         (q.received.length && now() - q.at < week),
     );
     const next = saving.then(write);
@@ -182,15 +202,15 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
 
   /** This conversation's queue, taking in what earlier ones at the terminal left. */
   function queueFor(about) {
-    let mine = queues.find((q) => q.key === about.draftKey);
+    let mine = queues.find((q) => q.key === about.draftKey), moved = false;
     if (!mine) mine = { key: about.draftKey, target: targetOf(about), queue: newQueue(), received: [] };
     else if (!same(mine.target, about) && !mine.queue.busy) {
       if (mine.queue.waiting.length) setAside(mine.queue, "Terminal changed");
+      moved = handedIn(mine).length > 0 && doubtHanded(mine, elsewhere);
       mine.target = targetOf(about);
       mine.stopped = null;
     }
     mine.target.name = about.name;
-    let moved = false;
     for (const other of queues)
       if (other !== mine && belongs(other, about) && carry(other.queue, mine.queue, "From an earlier conversation"))
         moved = true;
@@ -205,14 +225,15 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     id: itemId(q, item),
     text: item.text,
     photos: item.images.length,
-    ...(item.sending ? { sending: true } : {}),
+    ...(item.sending || item.handed ? { sending: true } : {}),
+    ...(item.handed ? { handed: true } : {}),
     ...(item.why ? { why: item.why } : {}),
   });
   function find(id) {
     const [key, n] = String(id).split(".");
     for (const q of queues)
       if (q.key.slice(0, 16) === key) {
-        const item = [...q.queue.waiting, ...q.queue.aside].find((i) => String(i.id) === n);
+        const item = [...handedIn(q), ...q.queue.waiting, ...q.queue.aside].find((i) => String(i.id) === n);
         if (item) return { q, item };
       }
     return null;
@@ -230,7 +251,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
       shown = [mine];
     } else shown = queues.filter((q) => belongs(q, about));
     const all = (list) => shown.flatMap((q) => q.queue[list].map(itemView(q)));
-    const waiting = all("waiting");
+    const waiting = shown.flatMap((q) => [...handedIn(q), ...q.queue.waiting].map(itemView(q)));
     const resting = snapshot.status === "idle" || snapshot.status === "done";
     pruneLandings();
     const landed = {};
@@ -244,8 +265,10 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
         usable &&
         known?.allowed === true &&
         snapshot.transcript === true &&
-        ((snapshot.status === "working" &&
-          (snapshot.canSend !== true || waiting.length > 0)) ||
+        // Nothing is typed at a request. These wait until it is settled and the turn has ended.
+        ((snapshot.status === "blocked" && !snapshot.stop) ||
+          (snapshot.status === "working" &&
+            (snapshot.canSend !== true || waiting.length > 0)) ||
           (resting && waiting.length > 0 && !snapshot.stop)),
       queue: {
         waiting,
@@ -266,7 +289,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
       if (!open()) throw refuse(503, "The queue isn't available");
       const { mine } = queueFor(about);
       if (mine.received.includes(id)) return;
-      if (mine.queue.waiting.length + mine.queue.aside.length >= most) throw refuse(429, "Too many are waiting");
+      if (handedIn(mine).length + mine.queue.waiting.length + mine.queue.aside.length >= most) throw refuse(429, "Too many are waiting");
       const names = [];
       try {
         for (const image of images) {
@@ -326,8 +349,28 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
       return true;
     });
 
-  /** Runs Cami's own Send with the follow-ups for that singer held still. */
-  async function direct(source, send) {
+  /** Holds waiting messages without sending them, e.g. after Cami stops a singer. */
+  const hold = (source, why = "Held after stop") =>
+    inTurn(async () => {
+      const about = source.identity?.();
+      if (!about) return false;
+      if (!open()) {
+        if (problem) return false;
+        throw refuse(503, "The queue isn't available");
+      }
+      const { mine, moved } = queueFor(about);
+      const paused =
+        mine.queue.waiting.some((item) => !item.sending) &&
+        setAside(mine.queue, why);
+      if (!paused && !moved) return false;
+      await save().catch((error) => {
+        throw unsaved(error);
+      });
+      return paused;
+    });
+
+  /** Runs Cami's own Send with the follow-ups for that singer held still. Its name is kept, in case the page never hears. */
+  async function direct(source, send, id) {
     const about = source.identity?.();
     if (!about || !open()) {
       const result = await send();
@@ -336,12 +379,18 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     }
     const { mine } = queueFor(about);
     if (held.has(mine.key) || mine.queue.waiting.some((i) => i.sending))
-      throw refuse(409, "A follow-up is on its way");
+      throw Object.assign(refuse(409, "A follow-up is on its way"), { untyped: true });
     held.add(mine.key);
     try {
       const result = await send();
       sent(about.address);
       if (Number.isInteger(result?.turn)) mine.queue.after = result.turn;
+      if (id) {
+        mine.at = now();
+        mine.received = [...mine.received, id].slice(-remembered);
+        if (!queues.includes(mine)) queues.push(mine);
+        await save().catch(unsaved);
+      }
       return result;
     } finally {
       mine.queue.quiet = null;
@@ -360,8 +409,86 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     return text;
   }
 
+  /**
+   * Looks for what a program was handed. It counts as delivered once it is in the conversation, and is never typed
+   * again, whatever is found. True when something changed.
+   */
+  async function settleHanded(q, core) {
+    if (!core) return false;
+    const items = handedIn(q);
+    if (core.gone) return doubtHanded(q, elsewhere);
+    const source = await resolve(q.target), about = source?.identity?.();
+    if (!about?.path) return false;
+    if (!same(q.target, about) || items.some((item) => item.path !== about.path)) return doubtHanded(q, elsewhere);
+    const taken = await source.taken(items.map(({ words, handed }) => ({ text: words, at: handed })));
+    q.handed = handedIn(q).filter((item) => !taken[items.indexOf(item)]);
+    if (!["idle", "done"].includes(core.state) || !q.handed.length) rested.delete(q);
+    else if (!rested.has(q)) rested.set(q, now());
+    else if (now() - rested.get(q) >= patience) return doubtHanded(q, "Handed over, but not seen in the conversation · check Terminal");
+    return q.handed.length < items.length;
+  }
+
+  /** Gives the next message to a working program that keeps a queue of its own. True when something changed. */
+  async function handNext(q) {
+    const { queue, target, key } = q, item = queue.waiting[0];
+    if (!item || queue.busy || held.has(key)) return false;
+    queue.busy = true;
+    try {
+      const source = await resolve(target), about = source?.identity?.();
+      // Anything else is for the ordinary look to settle once the turn ends.
+      if (!about?.path || about.allowed !== true || !same(target, about) || about.path !== item.path) return false;
+      const text = await composed(item).catch(() => null);
+      if (text === null) return setAside(queue, "Held", item, "Image unavailable");
+      // Cami may have taken it back during those checks.
+      if (queue.waiting[0] !== item || held.has(key)) return false;
+      item.sending = true;
+      try {
+        // Saved as on its way before a word is typed.
+        await save();
+      } catch {
+        item.sending = false;
+        return false;
+      }
+      const at = now();
+      const seat = { address: target.address, app: target.app, processKey: processOf(target) };
+      const result = await handOver(seat, text, hc);
+      item.sending = false;
+      if (result.unsure) return setAside(queue, "Held", item, "May have been sent · check Terminal");
+      if (!result.sent) return true;
+      queue.waiting = queue.waiting.filter((other) => other !== item);
+      q.handed = [...handedIn(q), { ...item, handed: at, words: text }];
+      queue.after = queue.quiet = null;
+      ready.delete(item);
+      sent(target.address);
+      return true;
+    } finally {
+      queue.busy = false;
+    }
+  }
+
   async function pump(q) {
+    if (tending.has(q)) return false;
+    tending.add(q);
+    try {
+      if (!handedIn(q).length && !holdsIt(q.target.app)) return await follow(q);
+      if (now() - (glanced.get(q) ?? -Infinity) < glance) return false;
+      glanced.set(q, now());
+      const seat = { address: q.target.address, app: q.target.app, processKey: processOf(q.target) };
+      const core = await look(seat, hc);
+      const settled = handedIn(q).length > 0 && (await settleHanded(q, core));
+      if (core?.state === "working" && holdsIt(q.target.app)) return (await handNext(q)) || settled;
+      // The next one waits until it is known what became of those before it.
+      return handedIn(q).length ? settled : (await follow(q)) || settled;
+    } catch {
+      return false;
+    } finally {
+      tending.delete(q);
+    }
+  }
+
+  async function follow(q) {
     const { queue, target, key } = q;
+    if (!queue.waiting.length) return false;
     if (queue.note && now() < later.get(q)) return false;
     const seat = { address: target.address, tab: "", app: target.app, program: { key: target.app }, processKey: processOf(target) };
     let noted = false;
@@ -429,7 +556,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
   async function tick() {
     if (!open()) return;
     const changed = await Promise.all(
-      queues.filter((q) => q.queue.waiting.length).map(pump),
+      queues.filter((q) => q.queue.waiting.length || handedIn(q).length).map(pump),
     );
     if (changed.some(Boolean)) await save().catch(unsaved);
   }
@@ -437,7 +564,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
   /** Whether a singer's next turn is still to come from here. */
   const holds = (address) =>
     now() - (went.get(address) ?? -Infinity) < newsy ||
-    queues.some((q) => q.target.address === address && q.queue.waiting.length > 0);
+    queues.some((q) => q.target.address === address && (q.queue.waiting.length > 0 || handedIn(q).length > 0));
 
   /** Whether this list has nothing for a singer. False when it can't be read. */
   const clear = (address) =>
@@ -451,7 +578,7 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     const counts = {},
       unsent = [];
     for (const q of queues) {
-      const { waiting, aside } = q.queue;
+      const { aside } = q.queue, waiting = [...handedIn(q), ...q.queue.waiting];
       if (!waiting.length && !aside.length) continue;
       const agent = agents.find((a) => (q.target.june ? a.pinned : !a.pinned && a.address === q.target.address));
       if (agent) {
@@ -468,5 +595,5 @@ export function phoneQueue({ folder, hc, resolve, photos, now = Date.now, sent =
     lock = null;
     queues = [];
   }
-  return { view, add, edit, remove, direct, tick, list, holds, clear, close };
+  return { view, add, edit, remove, direct, hold, tick, list, holds, clear, close };
 }

@@ -1,4 +1,4 @@
-import { followConversation } from "./changes.js";
+import { followConversation } from "./events/changes.js";
 // The React app's own route, /chorale/react/. The built files are read once, as the server starts, so a
 // request can only ever name one of them and never reaches the disk. Off unless CHORALE_REACT_ENABLED is "1".
 import { webEntry } from "./entry.js";
@@ -87,8 +87,19 @@ const stopOf = (value) => {
   return until === null || (typeof until === "number" && Number.isFinite(until)) ? { until } : null;
 };
 
+const requestReasons = new Set([
+  "question",
+  "auth",
+  "unsupported-kind",
+  "unreadable",
+  "partial-list",
+  "wrapped-choice",
+  "too-many-choices",
+  "text-below",
+]);
+
 const requestOf = (value) => {
-  const { id, heading, text, cut, choices, answered } = value ?? {};
+  const { id, heading, text, cut, choices, answered, reason } = value ?? {};
   if (
     typeof id !== "string" ||
     !/^[a-f0-9]{32}$/.test(id) ||
@@ -98,7 +109,16 @@ const requestOf = (value) => {
     !choices.every((label) => typeof label === "string" && label)
   )
     return null;
-  return { id, heading, text, cut: cut !== false, choices, ...(answered === true && { answered: true }) };
+  const knownReason = typeof reason === "string" && requestReasons.has(reason) ? reason : null;
+  return {
+    id,
+    heading,
+    text,
+    cut: cut !== false,
+    choices,
+    ...(answered === true && { answered: true }),
+    ...(knownReason && { reason: knownReason }),
+  };
 };
 
 // What a page that can send also needs: which session it is, the server's key, what is waiting, any active
@@ -111,7 +131,17 @@ const talking = ({ snapshot, waiting, key }, left) => {
   });
   const open = snapshot.transcript === true && snapshot.readOnly !== true && snapshot.terminalOnly !== true;
   const stop = stopOf(snapshot.stop);
-  const request = open && !stop && snapshot.status === "blocked" ? requestOf(snapshot.request) : null;
+  // Read-only (Antigravity) and no-transcript (folder trust) local agents can still answer permission prompts.
+  const canAnswer = snapshot.terminalOnly !== true && !stop && snapshot.status === "blocked";
+  const request = canAnswer ? requestOf(snapshot.request) : null;
+  const interrupt =
+    open &&
+    !stop &&
+    snapshot.status === "working" &&
+    Number.isSafeInteger(snapshot.interrupt?.turn) &&
+    snapshot.interrupt.turn >= 0
+      ? { turn: snapshot.interrupt.turn }
+      : null;
   return {
     ...base,
     ...(open && snapshot.status === "working" && Number.isSafeInteger(snapshot.toolCount) && snapshot.toolCount > 0
@@ -138,6 +168,7 @@ const talking = ({ snapshot, waiting, key }, left) => {
     stopped: !!snapshot.stop,
     ...(stop && { stop }),
     ...(request && { request }),
+    ...(interrupt && { interrupt }),
     photos: true,
     queue: waiting?.queue ?? null,
     left: left ?? null,
@@ -282,6 +313,18 @@ export function reactRoute({ env, host, granted, singers, talk, usage, warn = co
         if (!agents && !usage) return answer(404);
         const found = !agents ? await plans(usage) : address === undefined ? await roster(singers, talk.waiting) : await profile(singers, decodeURIComponent(address), talk.isPrivate);
         return found ? answer(200, { "Content-Type": "application/json" }, JSON.stringify(found)) : answer(404);
+      })().catch(() => answer(503));
+      return true;
+    }
+    // Guarded interrupt for verified working singers, behind the same switch and grant.
+    const stopLine = sending && talk.interrupt && /^api\/talk\/agents\/([^/]+)\/interrupt$/.exec(path);
+    if (stopLine) {
+      if (req.method !== "POST") return answer(405, { Allow: "POST" });
+      res.setHeader("Cache-Control", "no-store");
+      (async () => {
+        const singer = await singers.open(decodeURIComponent(stopLine[1]));
+        if (!singer) return answer(404);
+        return talk.interrupt(req, res, singer);
       })().catch(() => answer(503));
       return true;
     }

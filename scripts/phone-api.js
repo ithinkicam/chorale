@@ -74,7 +74,7 @@ const validAnswer = ({ id, answer }) =>
   Number.isInteger(answer.choice) &&
   answer.choice >= 0;
 
-const plainSend = ["key", "draftKey", "id", "text", "queue", "images"];
+const plainSend = ["key", "draftKey", "id", "text", "queue", "orQueue", "images"];
 const plainAnyway = ["key", "draftKey", "id", "text", "images", "anyway"];
 const plainAnswer = ["key", "id", "answer"];
 
@@ -90,6 +90,7 @@ function chat({ host, login, queue, screens }) {
   const key = randomUUID();
   const used = new Set();
   let busy = false;
+  let stopping = false;
   // What a page needs to show a conversation and send to it. The key belongs to this run of the server.
   async function look(asked) {
     const source = (await asked.current?.()) ?? asked;
@@ -123,7 +124,7 @@ function chat({ host, login, queue, screens }) {
       if (plain && !plainAllowed(input)) return fail(400);
       // The queue knows its own repeats, and confirms them.
       const later = input?.queue === true;
-      if (input?.key !== key || (!later && (busy || used.has(input.id))))
+      if (input?.key !== key || (later ? stopping : busy || used.has(input.id)))
         return fail(409);
       if (input.answer !== undefined) {
         if (later || !validAnswer(input)) return fail(400);
@@ -164,7 +165,12 @@ function chat({ host, login, queue, screens }) {
         source.send(text, images, saw, { anyway: input.anyway === true });
       let reply;
       try {
-        reply = await (queue ? queue.direct(source, send) : send());
+        reply = await (queue ? queue.direct(source, send, id) : send());
+      } catch (error) {
+        // The singer began another turn first. Only a page that will say "Queued" asks for this.
+        if (!error?.untyped || !queue || input.orQueue !== true || input.anyway === true || typeof draftKey !== "string") throw error;
+        await queue.add(source, { id, text, images, draftKey });
+        return res.end('{"ok":true,"queued":true}');
       } finally {
         busy = false;
       }
@@ -180,7 +186,71 @@ function chat({ host, login, queue, screens }) {
       );
     }
   };
-  return Object.assign(handle, { look });
+  const interrupt = async (req, res, asked) => {
+    const fail = (code, held = false) =>
+      held
+        ? res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify({ held: true }))
+        : res.writeHead(code).end();
+    const h = req.headers;
+    if (!trusted(h, host, login) || req.method !== "POST" || !trustedWrite(h, host))
+      return fail(403);
+    res.setHeader("Content-Type", "application/json");
+    try {
+      const source = (await asked.current?.()) ?? asked;
+      let input;
+      try {
+        input = await readJson(req, 1024);
+      } catch (code) {
+        return fail(code);
+      }
+      if (
+        !input ||
+        typeof input !== "object" ||
+        Array.isArray(input) ||
+        Object.keys(input).sort().join() !== "draftKey,id,key,turn"
+      )
+        return fail(400);
+      const { id, draftKey, turn } = input;
+      if (input.key !== key || busy || used.has(id)) return fail(409);
+      if (
+        !validId(id) ||
+        typeof draftKey !== "string" ||
+        !draftKey ||
+        !Number.isSafeInteger(turn) ||
+        turn < 0
+      )
+        return fail(400);
+      if (typeof source.interrupt !== "function") return fail(409);
+      busy = true;
+      stopping = true;
+      used.add(id);
+      try {
+        const result = await source.interrupt(
+          draftKey,
+          turn,
+          queue ? () => queue.hold(source, "Held after stop") : undefined,
+        );
+        if (!result) return fail(409);
+        return res.end(
+          JSON.stringify({
+            ok: true,
+            key: result.key,
+            outcome: result.outcome,
+            ...(typeof result.held === "boolean" ? { held: result.held } : {}),
+          }),
+        );
+      } finally {
+        stopping = false;
+        busy = false;
+      }
+    } catch (error) {
+      fail(
+        [403, 409, 429].includes(error?.status) ? error.status : 503,
+        error?.held === true,
+      );
+    }
+  };
+  return Object.assign(handle, { look, interrupt });
 }
 
 const imagePath = /\/images\/([a-f0-9]{32})(\/small)?$/;
@@ -419,6 +489,7 @@ export function liveApis({
       look: handle.look,
       waiting: (agents) => queue?.list(agents),
       send: (req, res, singer) => handle(req, res, singer, true, undefined, true),
+      interrupt: (req, res, singer) => handle.interrupt(req, res, singer),
       sendBack: sendBackApi({ host, queue }),
       image: (req, res, singer, id, small) => sendImage(req, res, singer, [null, id, small ? "/small" : undefined]),
     },

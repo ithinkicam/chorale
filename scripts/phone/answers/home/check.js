@@ -235,7 +235,7 @@ test("The real server asks for the grant, and has nothing to show without its re
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../../phone-server.js", import.meta.url))], {
     env: {
       HOME: home, HERDR_APP_HOME: home, CHORALE_ROOM: join(home, "room"), CHORALE_PIN: pin, CHORALE_PORT: "0",
-      CHORALE_LYRA: join(home, "lyra"), CHORALE_PROFILE: join(home, "cami"), CHORALE_QUEUE: join(home, "queue"),
+      CHORALE_PROFILE: join(home, "cami"), CHORALE_QUEUE: join(home, "queue"),
     },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });

@@ -7,13 +7,8 @@ import { liveApis, pushApi } from "./phone-api.js";
 import { camiApi, camiStore } from "./phone/cami.js";
 import { diagramApi } from "./phone/diagram.js";
 import { grantGate } from "./phone/grant.js";
-import { hearTerminal } from "./phone/answers/changes.js";
+import { hearTerminal } from "./phone/answers/events/changes.js";
 import { reactRoute } from "./phone/answers/react.js";
-import { connectSeat } from "./phone/lyra/terminal/bridge.js";
-import { lyraApi, lyraTransport } from "./phone/lyra/api.js";
-import { lyraHistory } from "./phone/lyra/history.js";
-import { lyraMemory } from "./phone/lyra/memory.js";
-import { rememberApi } from "./phone/lyra/remember.js";
 import { bookmarkStore } from "../shared/choir/room/bookmarks/store.js";
 import { hashMarkedPrivate, inPrivateFolder, markedPrivate } from "../shared/choir/room/left.js";
 import { linkStore } from "../shared/choir/room/records/links/store.js";
@@ -79,6 +74,7 @@ async function live(config) {
     resolve: (target) =>
       target.june ? june.source.current() : directory.open(target.address),
     photos: (text, images) => withPhotos(text, images, run),
+    native: agents.nativeQueue,
     sent: (address) => fromPhone.set(address, Date.now()),
   });
   holds = queue.holds;
@@ -186,17 +182,6 @@ const identity = process.env.CHORALE_PIN
 const allowed = grantGate(process.env.CHORALE_REQUIRE_GRANT, identity);
 const checkGrant = grantGate("1", identity);
 const cami = camiApi({ ...identity, granted: checkGrant, store: camiStore() });
-const rehearsal = lyraTransport({ ...identity, granted: checkGrant }, connectSeat());
-const lyraList = lyraMemory();
-const remember = rememberApi({ ...identity, granted: checkGrant, store: lyraList });
-const lyra = lyraApi({
-  ...identity,
-  granted: checkGrant,
-  store: lyraHistory(),
-  memory: lyraList,
-  // Loaded when she is first spoken to, so the phone works without her.
-  reply: async (messages, remembered) => (await import("./phone/lyra/run.js")).lyraReply(messages, remembered),
-});
 const shelf = ownApi({ granted: checkGrant });
 const projects = projectsApi({ granted: checkGrant });
 const margins = marginsApi({ ...identity, granted: checkGrant, store: marginStore() });
@@ -266,12 +251,6 @@ const server = createServer(async (req, res) => {
     return api.home(req, res);
   if (api && ["/api/cami", "/chorale/api/cami"].includes(req.url))
     return cami(req, res);
-  if (api && ["/api/lyra/rehearsal", "/chorale/api/lyra/rehearsal"].includes(req.url))
-    return rehearsal(req, res);
-  if (api && ["/api/lyra", "/chorale/api/lyra"].includes(req.url))
-    return lyra(req, res);
-  if (api && ["/api/lyra/memory", "/chorale/api/lyra/memory"].includes(req.url))
-    return remember(req, res);
   if (api && ["/api/shelf", "/chorale/api/shelf"].includes(req.url))
     return shelf(req, res);
   if (api && /^(?:\/chorale)?\/api\/margins(?:\?|$)/.test(req.url))

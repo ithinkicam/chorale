@@ -97,7 +97,7 @@ async function serve() {
     CHORALE_REACT_SEND: "1",
     CHORALE_USAGE: usageDir,
     CHORALE_REACT_ROOT: fileURLToPath(new URL("../../../../dist/client", import.meta.url)),
-    ...Object.fromEntries(["LYRA", "LYRA_REHEARSAL", "SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((n) => [`CHORALE_${n}`, join(temp, n)])),
+    ...Object.fromEntries(["SHELF", "MARGINS", "PROFILE", "QUEUE", "ROOM"].map((n) => [`CHORALE_${n}`, join(temp, n)])),
   };
   const child = spawn(process.execPath, [fileURLToPath(new URL("../../../../../../scripts/phone-server.js", import.meta.url))], {
     env,
@@ -253,11 +253,169 @@ test("stale 409 and lost answer keep draft and never retry automatically", async
 });
 
 test("unreadable, already-answered, generic blocked, remote, and offline states show safe non-clickable UI", async () => {
-  // Unreadable screen -> Terminal guidance, no buttons.
+  // Unreadable screen -> explicit reason guidance, no buttons.
   set({ screen: UNREADABLE_SCREEN });
   let run = await open();
-  await run.page.getByText("Answer this one in Terminal.").waitFor();
+  await run.page.getByText(/Couldn’t read a selectable list of choices/).waitFor();
   assert.equal(await run.page.getByRole("region", { name: "Request from Invented Wren" }).getByRole("button").count(), 0);
+  await run.close();
+
+  // Question kind -> explicit question reason at 320px/30px, axe clean.
+  run = await open({
+    width: 320,
+    height: 640,
+    size: 30,
+    routeOverride: async (route) =>
+      route.fulfill({
+        json: {
+          name: "Invented Wren",
+          status: "blocked",
+          transcript: true,
+          face: null,
+          turns: [{ id: "1", by: "Invented Wren", text: "Quick question" }],
+          key: "k",
+          draftKey: session,
+          canSend: false,
+          canQueue: false,
+          readOnly: false,
+          terminalOnly: false,
+          stopped: false,
+          queue: null,
+          request: { id: "c".repeat(32), heading: "Choose option", text: "Which one?", cut: false, choices: [], reason: "question" },
+        },
+      }),
+  });
+  await run.page.getByText(/This is a question prompt, not a permission request\./).waitFor();
+  assert.equal(await run.page.getByRole("region", { name: "Request from Invented Wren" }).getByRole("button").count(), 0);
+  assert.deepEqual((await new AxeBuilder({ page: run.page }).analyze()).violations.map((v) => v.id), []);
+  await run.close();
+
+  // Read-only (Antigravity-style) local agent has no message box yet can still answer a request.
+  let readOnlyAnswered = false;
+  run = await open({
+    routeOverride: async (route) => {
+      if (route.request().method() === "POST") {
+        readOnlyAnswered = true;
+        return route.fulfill({ json: { ok: true, outcome: "moved" } });
+      }
+      return route.fulfill({
+        json: {
+          name: "Invented Jay",
+          status: readOnlyAnswered ? "idle" : "blocked",
+          transcript: true,
+          face: null,
+          turns: [{ id: "1", by: "Invented Jay", text: "Need approval" }],
+          key: "k",
+          draftKey: session,
+          canSend: false,
+          canQueue: false,
+          readOnly: true,
+          terminalOnly: false,
+          stopped: false,
+          queue: null,
+          request: readOnlyAnswered
+            ? undefined
+            : { id: "d".repeat(32), heading: "Run check", text: "Allow check?", cut: false, choices: ["Yes", "Allow for this project", "No"] },
+        },
+      });
+    },
+  });
+  const roCard = run.page.getByRole("region", { name: "Request from Invented Jay" });
+  await roCard.waitFor();
+  assert.equal(await run.page.getByRole("textbox").count(), 0, "read-only agent has no message box");
+  assert.match(await run.page.locator("form [role='status']").textContent(), /still answer the request above/i);
+  assert.match(await roCard.getByRole("button", { name: /Allow for this project/ }).textContent(), /Lasts beyond this request/);
+  await run.page.waitForTimeout(1050);
+  await roCard.getByRole("button", { name: /^Yes$/ }).click();
+  await run.page.locator("form [role='status']").filter({ hasText: /Answered “Yes”\. Invented Jay has moved on\./ }).waitFor();
+  assert.equal(readOnlyAnswered, true);
+  await run.close();
+
+  // No-transcript local agent (e.g. first-run folder trust) can still answer its prompt.
+  let trustAnswered = false;
+  run = await open({
+    routeOverride: async (route) => {
+      if (route.request().method() === "POST") {
+        trustAnswered = true;
+        return route.fulfill({ json: { ok: true, outcome: "moved" } });
+      }
+      return route.fulfill({
+        json: {
+          name: "Invented Lark",
+          status: trustAnswered ? "idle" : "blocked",
+          transcript: false,
+          face: null,
+          turns: [],
+          key: "k",
+          draftKey: null,
+          canSend: false,
+          canQueue: false,
+          readOnly: false,
+          terminalOnly: false,
+          stopped: false,
+          queue: null,
+          request: trustAnswered
+            ? undefined
+            : { id: "e".repeat(32), heading: "Trust this folder", text: "Trust /made-up?", cut: false, choices: ["No, exit", "Yes, I trust this folder"] },
+        },
+      });
+    },
+  });
+  const trustCard = run.page.getByRole("region", { name: "Request from Invented Lark" });
+  await trustCard.waitFor();
+  assert.equal(await run.page.getByRole("textbox").count(), 0, "no-transcript agent has no message box");
+  assert.match(await run.page.locator("form [role='status']").textContent(), /still answer the request above/i);
+  await run.page.waitForTimeout(1050);
+  await trustCard.getByRole("button", { name: "No, exit" }).click();
+  await run.page.locator("form [role='status']").filter({ hasText: /Answered “No, exit”\. Invented Lark has moved on\./ }).waitFor();
+  assert.equal(trustAnswered, true);
+  await run.close();
+
+  // A lost answer notice on a read-only singer clears when the singer moves on and pauses for a new request.
+  let roPhase = "first";
+  run = await open({
+    routeOverride: async (route) => {
+      if (route.request().method() === "POST") {
+        roPhase = "working";
+        return route.abort("failed");
+      }
+      const next = roPhase === "second";
+      return route.fulfill({
+        json: {
+          name: "Invented Jay",
+          status: roPhase === "working" ? "working" : "blocked",
+          transcript: true,
+          face: null,
+          turns: [{ id: "1", by: "Invented Jay", text: "Checking" }],
+          key: "k",
+          draftKey: session,
+          canSend: false,
+          canQueue: false,
+          readOnly: true,
+          terminalOnly: false,
+          stopped: false,
+          queue: null,
+          request:
+            roPhase === "working"
+              ? undefined
+              : {
+                  id: (next ? "f" : "d").repeat(32),
+                  heading: next ? "Second check" : "First check",
+                  text: next ? "Allow second?" : "Allow first?",
+                  cut: false,
+                  choices: ["Yes", "No"],
+                },
+        },
+      });
+    },
+  });
+  await run.page.getByRole("region", { name: "Request from Invented Jay" }).waitFor();
+  await run.page.waitForTimeout(1050);
+  await run.page.getByRole("button", { name: /^Yes$/ }).click();
+  await run.page.locator("form [role='status']").filter({ hasText: /Can’t confirm the answer/ }).waitFor();
+  roPhase = "second";
+  await run.page.getByText("Second check").waitFor();
+  await run.page.locator("form [role='status']").filter({ hasText: /still answer the request above/i }).waitFor();
   await run.close();
 
   // Remote / terminalOnly -> no card, no Send anyway.
@@ -417,12 +575,12 @@ test("lost ordinary send warning survives a permission pause and stays visible w
   await box.blur();
 
   const statusLine = page.locator("form [role='status']");
-  lose = true;
+  // It never reaches the Mac. One that did is found out and said to be sent.
+  await page.route((url) => url.pathname.endsWith("/agents/t9"), (route) => route.request().method() === "POST" ? route.abort() : route.continue());
   await page.getByRole("button", { name: "Send to Invented Wren" }).click();
   await statusLine.filter({ hasText: /Send not confirmed/ }).waitFor();
-  assert.equal(readLines(sentFile).length, 1);
+  assert.equal(readLines(sentFile).length, 0);
 
-  lose = false;
   set({ status: "blocked", statusMsg: "needs permission to run check", screen: PROMPT_SCREEN });
   await page.getByRole("region", { name: "Request from Invented Wren" }).waitFor();
   assert.match(await statusLine.textContent(), /Send not confirmed/);

@@ -5,7 +5,7 @@ import { Resume } from "./resume";
 import { statusWord } from "./status";
 import { useProfile, type SingerProfile } from "./use-profile";
 
-const programs: Record<string, string> = { codex: "Codex", "claude-code": "Claude Code", antigravity: "Antigravity", opencode: "OpenCode", lyra: "Lyra" };
+const programs: Record<string, string> = { codex: "Codex", "claude-code": "Claude Code", antigravity: "Antigravity", opencode: "OpenCode" };
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (

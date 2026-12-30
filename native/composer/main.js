@@ -9,6 +9,7 @@ import {
 } from "gpui-base";
 import {
   agents,
+  terminals,
   focused,
   hc,
   shared,
@@ -26,7 +27,7 @@ import {
   window,
 } from "herdr";
 import * as fs from "fs/promises";
-import { roster } from "./roster.js";
+import { named, roster } from "./roster.js";
 import { conversationOf, peopleKey, seatsKey } from "./people.js";
 import { faceId, facePath, complete, poses } from "./faces.js";
 import { robeColour } from "./liturgical.js";
@@ -70,7 +71,7 @@ const selected = () => {
 };
 const people = () => shared(peopleKey) ?? shared(seatsKey);
 const singerAt = (address) =>
-  roster(agents(), people()).rows.find((s) => s.address === address);
+  roster(named(agents(), terminals()), people()).rows.find((s) => s.address === address);
 const faceIds = ({ face, hood }) => {
   if (!face || !hood) return [];
   const robe = robeColour();

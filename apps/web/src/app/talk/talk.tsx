@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpIcon, CheckIcon, ListChecksIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMessageScroller } from "@/components/ui/message-scroller";
-import { countWords } from "../../../../../mobile/queue.js";
+import { countWords, placeWords, waitingWords } from "../../../../../mobile/queue.js";
 import { createPortal } from "react-dom";
 import { StandButton, StandLedge, standLink, StandProvider } from "../../stand";
 import { faceUrl } from "../face";
@@ -15,6 +15,7 @@ import { NookFigure, useNook, type DeliveryEvent, type NookPlacement } from "../
 import { useWordsOnly } from "../preferences";
 import { ALOUD_SAMPLE_ID, ReadAloudButton, type ReadAloudState } from "./aloud";
 import { ApprovalCard } from "./approvals";
+import { StopButton } from "./delivery/interrupt";
 import { deliveries, unattended, unsendable, type Line, type Talk as Conversation, type Waiting } from "./delivery";
 import { draftsIn } from "./delivery/drafts";
 import { followConversation, mac, readTalkImage } from "./mac";
@@ -101,12 +102,13 @@ function useTalk(address: string) {
   const { mutateAsync: act } = useMutation({
     ...unattended,
     mutationKey: queryKey,
-    mutationFn: ({ item, edit = false, anyway = false, answer }: { item?: Waiting; edit?: boolean; anyway?: boolean; answer?: { requestId: string; choice: number } }) =>
+    mutationFn: ({ item, edit = false, anyway = false, answer, stop = false }: { item?: Waiting; edit?: boolean; anyway?: boolean; answer?: { requestId: string; choice: number }; stop?: boolean }) =>
       item ? mail.takeBack(address, item, edit)
         : answer ? mail.answer(address, data!, answer.requestId, answer.choice)
-          : mail.send(address, data!, anyway),
-    async onSuccess(done, { item, answer }) {
-      if (done && !item && !answer) catchUp.current = { address, until: Date.now() + 4000 };
+          : stop ? mail.interrupt(address, data!)
+            : mail.send(address, data!, anyway),
+    async onSuccess(done, { item, answer, stop }) {
+      if (done && !item && !answer && !stop) catchUp.current = { address, until: Date.now() + 4000 };
       // A look asked for before Cami acted would put the old list or request back, so it is dropped.
       await client.cancelQueries({ queryKey });
       const without = (list: Waiting[]) => list.filter(({ id }) => id !== item?.id);
@@ -123,6 +125,7 @@ function useTalk(address: string) {
     kept: !session || drafts.kept(session),
     send: (anyway = false) => act({ anyway }),
     answer: (requestId: string, choice: number) => act({ answer: { requestId, choice } }),
+    stop: () => act({ stop: true }),
     takeBack: (item: Waiting, edit: boolean) => act({ item, edit }),
     onDenied: () => void client.invalidateQueries({ queryKey }),
   };
@@ -186,17 +189,23 @@ function WaitingList({
       <summary className="flex min-h-[44px] cursor-pointer items-center" onPointerDown={onSummaryPress}>{countWords(waiting.length, aside.length)}</summary>
       {!!aside.length && <p>Not sent. These won’t go by themselves.</p>}
       <ul>{aside.map((item) => row(item, item.why))}</ul>
-      {!!waiting.length && <p>{note ? `Waiting: ${note}.` : `The next one goes when ${talk.name} finishes.`}</p>}
-      <ul>{waiting.map((item, i) => row(item, item.sending ? "Sending…" : `${i + 1}.`))}</ul>
+      {!!waiting.length && <p>{waitingWords(waiting, note, talk.name)}</p>}
+      <ul>{waiting.map((item, i) => row(item, placeWords(item, i, talk.name)))}</ul>
     </details>
   );
 }
 
 /** Why the box is hard-closed and cannot accept words at all. */
-function hardClosed(talk: Conversation) {
-  if (!talk.terminalOnly && !talk.transcript) return `Can’t find ${talk.name}’s conversation. Use the terminal instead.`;
+function hardClosed(talk: Conversation, canAnswerRequest = false) {
+  if (!talk.terminalOnly && !talk.transcript)
+    return canAnswerRequest
+      ? "No conversation yet. You can still answer the request above."
+      : `Can’t find ${talk.name}’s conversation. Use the terminal instead.`;
   if (talk.terminalOnly) return `${talk.name} can only be answered in the terminal.`;
-  if (talk.readOnly) return `You can read ${talk.name} here, but not send.`;
+  if (talk.readOnly)
+    return canAnswerRequest
+      ? "You can read here, not send messages. You can still answer the request above."
+      : `You can read ${talk.name} here, but not send.`;
   return "";
 }
 
@@ -320,7 +329,8 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
     !!pausedBecause(talk, now.settling) ||
     !!now.photos.images.length ||
     now.photos.loading ||
-    !!now.photos.error;
+    !!now.photos.error ||
+    (talk.status === "working" && !!talk.interrupt);
   const placement: NookPlacement = crowded ? "footer" : "compose";
   const delivery = useMemo<DeliveryEvent | null>(() => (now.delivered ? { id: now.delivered, kind: "confirmed" } : null), [now.delivered]);
   // What had arrived before this was opened is no longer news.
@@ -333,7 +343,8 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
     : talk.stopped ? "asleep"
     : talk.status === "blocked" && talk.request?.choices.length && !talk.request.answered && !now.settling && !now.keyboard ? "asking"
     : talk.status === "working" ? "working" : "home";
-  const nook = { ...seat, stage };
+  const foldedNote = stage === "working" && talk.queue.waiting.some(item => !item.handed && !item.sending);
+  const nook = { ...seat, stage, foldedNote };
   const link = useMemo(() => standLink(address), [address]);
   const loadImage = useCallback(
     (id: string, size: "small" | "large", signal: AbortSignal) => readTalkImage(address, id, size, signal),
@@ -465,7 +476,10 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
   const ready = open && canSubmitDraft;
   const showAnyway = !closed && !offline && talk.draftKey === session && talk.canSendAnyway === true;
   const anywayReady = showAnyway && canSubmitDraft;
-  const request = offline || closed || talk.stopped || talk.status !== "blocked" || (talk.request && talk.request.id === settling) ? null : (talk.request ?? null);
+  const request = offline || talk.terminalOnly || talk.stopped || talk.status !== "blocked" || (talk.request && talk.request.id === settling) ? null : (talk.request ?? null);
+  const canAnswerRequest = !!request && request.choices.length > 0 && !request.answered;
+  const showStop = !closed && !offline && !talk.stopped && talk.status === "working" && talk.draftKey === session && !!talk.interrupt;
+  const handedCount = talk.queue.waiting.filter((item) => item.handed === true).length;
   const mark = deliveryMark(notice);
   const previousMark = useRef(mark);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -481,8 +495,11 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     return () => clearTimeout(timer);
   }, [mark, session]);
   const feedback = mark === "pending" || (session && receipt === session && !ready) ? mark : null;
+  // Keep action notices (such as an answer outcome or failure) visible on read-only and no-transcript conversations.
+  const closedNotice = !talk.terminalOnly && (talk.readOnly || !talk.transcript) && !mark && notice;
   const said =
-    hardClosed(talk) ||
+    closedNotice ||
+    hardClosed(talk, canAnswerRequest) ||
     unsendable(draft) ||
     (photos.loading && "Preparing photo…") ||
     aloud.trouble ||
@@ -492,7 +509,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     talk.queue.problem ||
     (now.kept ? "" : "This device can’t save drafts, so this one goes when the page closes.");
   const resting = !said && (nook.stage === "working" || !settling && (talk.canSend || talk.canQueue) && ["idle", "done"].includes(talk.status));
-  const hideStatus = (keyboard && photos.images.length > 0 && !said) || (resting && (keyboard || boxFocused || !latestReply));
+  const hideStatus = !showStop && ((keyboard && photos.images.length > 0 && !said) || (resting && (keyboard || boxFocused || !latestReply)));
   const readingLatest = !!latestReply && aloud.readingId === latestReply.id;
   // Matches mobile/phone.js: Read latest reply yields only to the focused box, keyboard, or open waiting list.
   const hideLatest = boxFocused || keyboard || waitingOpen;
@@ -517,6 +534,11 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
     aloud.stop();
     focusStatus.current = true;
     await now.answer(requestId, choice);
+  }
+  async function stopTurn() {
+    aloud.stop();
+    focusStatus.current = true;
+    await now.stop();
   }
   useEffect(() => {
     if (!focusStatus.current || busy) return;
@@ -543,7 +565,7 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
         request={request}
         blocked={talk.status === "blocked" && !settling}
         stopped={talk.stopped}
-        closed={closed}
+        closed={talk.terminalOnly}
         offline={offline}
         name={talk.name}
         busy={busy}
@@ -560,6 +582,16 @@ function Composer({ talk, offline, closed, nook, portrait, under, form, box, alo
           <p ref={statusLine} role="status" tabIndex={-1} className={hideStatus || resting ? "sr-only" : "min-h-6 min-w-0 flex-1 basis-[140px] px-1 text-sm text-muted-foreground"}>
             {said || doing(talk, settling)}
           </p>
+          {showStop && (
+            <StopButton
+              name={talk.name}
+              busy={busy}
+              handedCount={handedCount}
+              onBeforeStop={aloud.stop}
+              onStop={() => void stopTurn()}
+              className="min-w-0 max-w-full"
+            />
+          )}
           {latestReply && (
             <ReadAloudButton
               aloud={aloud}

@@ -211,7 +211,6 @@ const showing = (c) =>
     ? { "X-Chorale-Showing": thisPhone }
     : {};
 async function poll(c) {
-  if (c.local) return c.look();
   clearTimeout(c.timer);
   if (c.polling) return;
   c.polling = true;
@@ -345,7 +344,6 @@ async function poll(c) {
   }
 }
 async function sendLive(c, anyway = false) {
-  if (c.local) return c.say();
   const { key, draft: text, draftKey, photos } = c;
   const sentFrom = slot(c);
   const images = photos.images;
@@ -488,8 +486,6 @@ const chatWord = (c) =>
       : c.request?.choices.length && !c.request.answered
         ? "Asking"
         : "Waiting";
-const lyra = lyraChat(chat("#lyra"));
-const rehearsal = lyraChat(chat("#rehearsal"), true);
 /** Each agent keeps the place it was first seen in, so a row is where she left it. */
 function inPlace(agents) {
   const here = new Map(agents.map((agent) => [agent.address, agent]));
@@ -570,7 +566,6 @@ function agentsView() {
   shelf.className = "toProjects";
   shelf.href = projectLink();
   shelf.textContent = "Projects";
-  const toLyra = lyraRow();
   let painted;
   asks.at = 0;
   asks.seen = new Map();
@@ -664,12 +659,12 @@ function agentsView() {
         const title = document.createElement("div");
         title.className = "who";
         const name = document.createElement("b");
-        name.textContent = agent.app === "lyra" && !agent.remote ? "Lyra · Mac" : agent.name;
+        name.textContent = agent.name;
         title.append(name);
         title.insertAdjacentHTML("beforeend", status(word));
         const where = document.createElement("small");
         where.textContent = [
-          agent.remote ? "Terminal only" : agent.app === "lyra" ? "Shared with Herdr" : "",
+          agent.remote ? "Terminal only" : "",
           agent.where,
           agent.address,
         ]
@@ -699,7 +694,6 @@ function agentsView() {
       alarm,
       ...queue.unsent.map((one) => keep(JSON.stringify(one), () => unsentTo(one))),
       shelf,
-      toLyra,
       ...rows,
       ...(loaded && !offline && !rows.length
         ? [note(agents.length ? "Everyone has gone home." : "No agents are running.", "note")]
@@ -855,7 +849,7 @@ function liveConversation(c) {
       }
       by.className = mine(turn) ? "by Cami" : "by";
       by.dataset.key = key;
-      by.replaceChildren(avatar(src, turn.by), c.local ? text("strong", turn.by) : stand.speaker(turn.by));
+      by.replaceChildren(avatar(src, turn.by), stand.speaker(turn.by));
     });
   }
   const wordsOf = (text) => {
@@ -904,7 +898,7 @@ function liveConversation(c) {
     const el = document.createElement("article");
     const p = document.createElement("p");
     p.append(role(turn) === "agent" ? replyOr(turn.text) : linked(turn.text));
-    if (!c.local) openable(p, { agent: c.address });
+    openable(p, { agent: c.address });
     if (turn.images?.length) p.append(picturesOf(turn, endpoint(c)));
     if (turn.note) {
       const exchange = document.createElement("details");
@@ -951,7 +945,7 @@ function liveConversation(c) {
     // stays above what came after it.
     const left = shown.slice(0, drop);
     const held = reading ? left : gap || !ongoing ? [] : left.filter((turn) => turn.gap).slice(-1);
-    const missed = gap ? [{ gap: true, text: "This page may have missed messages here." + (c.local ? "" : " Look in Terminal for them.") }] : [];
+    const missed = gap ? [{ gap: true, text: "This page may have missed messages here. Look in Terminal for them." }] : [];
     next = [...held, ...missed, ...next];
     place.hold(() => {
       [...main.children].slice(0, drop).forEach((el, i) => held.includes(left[i]) || el.remove());
@@ -1007,12 +1001,12 @@ function liveConversation(c) {
     // A transcript that can't be understood looks the same as an empty one.
     const empty =
       c.key !== null && !c.turns.length
-        ? c.rehearsal ? "Also visible in Herdr. Send /keep to save a pair or /pages to read your notebook." : c.local ? "Nothing said yet. Lyra is here if you’d like to talk." : "No messages to show from " + who(c) + " here. Use Terminal to check. "
+        ? "No messages to show from " + who(c) + " here. Use Terminal to check. "
         : "";
-    box.setAttribute("aria-label", (c.local ? "Message " : "Message live ") + who(c));
+    box.setAttribute("aria-label", "Message live " + who(c));
     send.setAttribute(
       "aria-label",
-      c.canQueue ? "Queue for " + who(c) + "’s next turn" : (c.local ? "Send to " : "Send to live ") + who(c),
+      c.canQueue ? "Queue for " + who(c) + "’s next turn" : "Send to live " + who(c),
     );
     if (send.classList.toggle("later", c.canQueue) !== later) {
       later = c.canQueue;
@@ -1039,7 +1033,6 @@ function liveConversation(c) {
         (c.tooLong?.(c.draft) ? "That’s too long for one message to " + who(c) + ". Shorten it, or send it in two." : "") ||
         c.notice ||
         c.queue.problem ||
-        (c.rehearsal && !c.offline ? "Also shows on the Mac." : "") ||
         empty.trim(),
     );
     notice.classList.toggle("failed", !!c.failed && notice.textContent === c.notice);
@@ -1060,34 +1053,15 @@ function liveConversation(c) {
     $("#anyway").hidden = closed || !c.canSendAnyway;
     $("#anyway").disabled = unready;
     fitBox();
-    const showStart = c.rehearsal && !c.turns.length && !!c.offline;
-    if (showStart) {
-      if (!main.querySelector("#rehearsal-start")) {
-        const start = document.createElement("div");
-        start.className = "profile";
-        start.id = "rehearsal-start";
-        start.append(
-          text("p", "Start Lyra’s rehearsal in Herdr on the Mac:"),
-          text("p", "cd ~/chorale-agents && node scripts/phone/lyra/terminal/terminal.js", "command"),
-        );
-        main.replaceChildren(start);
-        main.scrollTop = 0;
-      }
-      c.shown = shown = [];
-    } else {
-      main.querySelector("#rehearsal-start")?.remove();
-      turns();
-      place.hold(() => {
-        readButtons();
-        // Feet over the edge need a taller box.
-        if (nook.sit(closed || c.wordsOnly ? null : resting(c.face))) fitBox();
-      });
-    }
+    turns();
+    place.hold(() => {
+      readButtons();
+      // Feet over the edge need a taller box.
+      if (nook.sit(closed || c.wordsOnly ? null : resting(c.face))) fitBox();
+    });
     stand.paint();
   }
-  profileLink.href = c.local
-    ? c.rehearsal ? "./#rehearsal-profile" : lyraProfileLink
-    : "?view=profile" + (c.address ? "&agent=" + encodeURIComponent(c.address) : "");
+  profileLink.href = "?view=profile" + (c.address ? "&agent=" + encodeURIComponent(c.address) : "");
   latest.onclick = () => {
     place.jump();
     paint();
@@ -1155,9 +1129,7 @@ function profileView(c) {
     '</header><main class="profile" tabindex="0" aria-label="Profile"></main>';
   const main = $("main"),
     heading = $("h1");
-  $(".back").href = c.local
-    ? c.rehearsal ? "./#rehearsal" : lyraLink
-    : "?view=live" + (c.address ? "&agent=" + encodeURIComponent(c.address) : "");
+  $(".back").href = "?view=live" + (c.address ? "&agent=" + encodeURIComponent(c.address) : "");
   let where = "",
     painted,
     copied;
@@ -1201,7 +1173,6 @@ function profileView(c) {
     painted = next;
     heading.textContent = c.title ?? who(c);
     document.title = who(c) + " · Chorale";
-    if (c.local) return lyraProfile(c, main);
     const terms = c.profile?.terms;
     const earlier = c.profile?.earlier ?? [];
     const list = document.createElement("ul");
@@ -1228,7 +1199,6 @@ function profileView(c) {
   c.paint = onLayout = paint;
   paint();
   poll(c);
-  if (c.local) return;
   // Only the list knows where an agent runs.
   fetch("api/agents", { cache: "no-store", signal: AbortSignal.timeout(10000) })
     .then((res) => res.json())
@@ -1252,17 +1222,15 @@ function render(returning = false) {
     current.y = $("main").scrollTop;
   current?.leave?.();
   const params = new URLSearchParams(location.search);
-  const toLyra = { "#lyra": "live", "#lyra-profile": "profile", "#rehearsal": "live", "#rehearsal-profile": "profile" }[location.hash];
-  const view = toLyra ?? params.get("view");
+  // Links to the chat Lyra had before she joined the list.
+  const view = /^#(lyra|rehearsal)(-profile)?$/.test(location.hash) ? "agents" : params.get("view");
   if (view === "cami" && current && current !== cami)
     cami.from = current === room ? "room" : "agents";
   const live = view === "live" || view === "profile";
   for (const c of chats.values()) clearTimeout(c.timer);
   clearTimeout(agentList.timer);
   clearTimeout(room.timer);
-  current = toLyra
-    ? location.hash.startsWith("#rehearsal") ? rehearsal : lyra
-    : live
+  current = live
     ? chat(params.get("agent") || "")
     : view === "room"
       ? room

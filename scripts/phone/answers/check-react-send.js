@@ -256,9 +256,19 @@ test("requests and usage stops pass through safely only when talk mode allows th
   assert.deepEqual(world.typed, ["answer"]);
   assert.equal((await post(answerBody)).status, 409, "same answer UUID refused");
 
-  // Read-only or terminalOnly never exposes clickable request or canSendAnyway.
-  world.more = { readOnly: true, request: { id: reqId, heading: "Hidden", text: "No", cut: false, choices: ["Yes"] } };
+  // Read-only (Antigravity) and no-transcript (folder trust) local agents still expose requests; remote terminalOnly never does.
+  world.more = { readOnly: true, request: { id: reqId, heading: "Run check", text: "Ok?", cut: false, choices: ["Yes"] } };
+  assert.deepEqual((await look()).request, { id: reqId, heading: "Run check", text: "Ok?", cut: false, choices: ["Yes"] });
+  world.more = { transcript: false, draftKey: null, request: { id: reqId, heading: "Trust folder", text: "Trust?", cut: false, choices: ["Yes", "No"] } };
+  assert.deepEqual((await look()).request, { id: reqId, heading: "Trust folder", text: "Trust?", cut: false, choices: ["Yes", "No"] });
+  world.more = { terminalOnly: true, request: { id: reqId, heading: "Hidden", text: "No", cut: false, choices: ["Yes"] } };
   assert.equal((await look()).request, undefined);
+
+  // Known Mac-only reasons pass through; unknown reason strings are stripped.
+  world.more = { request: { id: reqId, heading: "Question", text: "Pick?", cut: false, choices: [], reason: "question" } };
+  assert.equal((await look()).request.reason, "question");
+  world.more = { request: { id: reqId, heading: "Question", text: "Pick?", cut: false, choices: [], reason: "arbitrary-text" } };
+  assert.equal((await look()).request.reason, undefined);
 
   // Usage stop forwards stop.until and canSendAnyway only when open and stopped.
   world.status = "error";

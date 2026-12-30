@@ -1,4 +1,4 @@
-import { cast } from "./cast.js";
+import { cast, isLyra } from "./cast.js";
 import { names } from "./names.js";
 import { drawTerms, kinds, retell, storyOf, termsOf, wording } from "./terms.js";
 
@@ -323,7 +323,7 @@ export function seat(
   }
 
   for (const agent of agents) {
-    if (agent.app === "lyra") {
+    if (isLyra({ app: agent.app, name: agent.name ?? agent.pane_name })) {
       changed = seats.delete(agent.address) || changed;
       continue;
     }

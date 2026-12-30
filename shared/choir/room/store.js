@@ -36,6 +36,7 @@ export const apps = {
   "claude-code": "Claude Code",
   codex: "Codex",
   antigravity: "Antigravity",
+  opencode: "OpenCode",
 };
 export const window = 5 * 60000;
 // A note can be linked into place a moment after one stamped later.

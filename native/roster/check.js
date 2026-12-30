@@ -19,11 +19,12 @@ const people = (words) => ({
 });
 const agent = { address: "t1", app: "codex", status: "idle", focused: true, program: { key: "codex", name: "Codex" } };
 
-const herdr = (saved, folder, width) => `
+const herdr = (saved, folder, width, agent) => `
 const state = { "chorale-dev.people": ${JSON.stringify(saved)} };
 export const shared = (key) => state[key];
 export const setShared = (key, value) => { state[key] = value; };
-export const agents = () => [${JSON.stringify(agent)}];
+export const agents = () => [${JSON.stringify({ ...agent, name: undefined })}];
+export const terminals = () => [${JSON.stringify({ address: agent.address, name: agent.name ?? null })}];
 export const layout = () => ({ children: [{ id: "sidebar", size: { px: ${width} } }] });
 export const checking = () => false;
 export const home = () => ${JSON.stringify(folder)};
@@ -35,7 +36,7 @@ export const hc = async () => ({ code: 1, stdout: "" });
 export { hc as exec };
 export const readTextFile = async () => { throw Error("none"); };
 `;
-const main = `
+const main = (open) => `
 import Roster from "./main-roster.js";
 export default class Check extends Roster {
   init(props, cx) {
@@ -43,11 +44,11 @@ export default class Check extends Roster {
     const quiet = () => undefined;
     this.watch = { see: quiet, found: quiet, folder: quiet, recheck: quiet, hidden: () => false };
     this.draw = quiet;
-    this.profile = { address: "t1", name: "Rowan" };
+    this.profile = { address: "t1", name: "${open}" };
   }
 }`;
 
-async function draw(words, width = 268) {
+async function draw(words, width = 268, who = agent) {
   const folder = await mkdtemp(join(tmpdir(), "chorale-profile-"));
   try {
     for (const file of files) {
@@ -56,8 +57,8 @@ async function draw(words, width = 268) {
       const text = await readFile(join(folder, name), "utf8");
       await writeFile(join(folder, name), text.replaceAll('from "herdr"', 'from "./herdr.js"'));
     }
-    await writeFile(join(folder, "herdr.js"), herdr(people(words), folder, width));
-    await writeFile(join(folder, "main.js"), main);
+    await writeFile(join(folder, "herdr.js"), herdr(people(words), folder, width, who));
+    await writeFile(join(folder, "main.js"), main(who.name === "lyra" ? "Lyra" : "Rowan"));
     const { stdout } = await promisify(execFile)("herdr-app", ["check", folder, "--print-spec"], { timeout: 45000 });
     return stdout;
   } finally {
@@ -109,4 +110,11 @@ for (const spec of [plain, rail]) assert.match(spec, /"singer-t1".*role\[Str\("b
 for (const spec of [plain, rail]) assert.equal(label(spec), "Rowan · <b>ze/zir</b> · Codex · Idle\\nCodex", spec);
 for (const spec of [unset, railUnset]) assert.equal(label(spec), "Rowan · Codex · Idle\\nCodex", spec);
 assert.ok(!rowOf(unset).includes("Not specified"));
+// Herdr gives a terminal's name apart from its agent, and Lyra is known by it.
+const opencode = { ...agent, app: "opencode", program: { key: "opencode", name: "OpenCode" } };
+const [lyra, other] = await Promise.all([draw({}, 268, { ...opencode, name: "lyra" }), draw({}, 268, opencode)]);
+holds(lyra, "Lyra", "she/her");
+assert.match(lyra, /lavender hood/);
+assert.ok(!lyra.includes('text "Rowan"'), lyra);
+lacks(other, "Lyra", "she/her");
 console.log("The Mac roster and profile show a singer's words and story as written, and leave blank parts out");
