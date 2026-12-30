@@ -64,6 +64,7 @@
   pointer-events: none;
   flex: none;
 }
+[data-actor="working"] { width: 75px; flex: none; }
 [data-actor="asking"] { position: relative; margin: 0 0 -4px 18px; z-index: 1; }
 [data-actor="asleep"] { position: absolute; right: calc(.75rem + 19px); bottom: 100%; z-index: 11; }
 .chorale-nook-figure:is([data-stage="working"],[data-stage="asking"],[data-stage="asleep"]) {

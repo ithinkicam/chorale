@@ -351,7 +351,7 @@ function OpenTalk({ talk, trouble: offline, address, bar, aloud, ...now }: Open)
       onOpenFile={closed ? undefined : openFile}
       keep
       activity={stage === "working" && <div className="stream-work flex items-center gap-2 text-sm text-muted-foreground">
-        {nook.frame && <Actor pose="working" frame={nook.frame} />}
+        {nook.frame && <Actor pose="working" tools={talk.toolCount} frame={nook.frame} />}
         <span>{talk.toolCount ? `${talk.toolCount} tool ${talk.toolCount === 1 ? "call" : "calls"}` : "Working…"}</span>
       </div>}
       talk={talk}

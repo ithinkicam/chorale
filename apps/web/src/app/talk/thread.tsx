@@ -94,7 +94,7 @@ export function Thread<Turn extends Read["turns"][number] = Read["turns"][number
               {activity && <MessageScrollerItem messageId="activity" className="[content-visibility:visible]">
                 <Message align="start" className="terminal-turn">
                   <MessageContent className="gap-0">
-                    <MessageHeader className="singer-label px-0 text-sm">{talk.name}</MessageHeader>
+                    <span className="sr-only">{talk.name}</span>
                     {activity}
                   </MessageContent>
                 </Message>

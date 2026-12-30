@@ -1326,13 +1326,17 @@ test("one singer moves into the live turn and leaves the tools behind when done"
   const { page, close } = await open();
   const seat = page.locator('[data-slot=nook][data-stage=home]');
   await seat.waitFor();
+  set({ status: "working" });
+  await page.locator('.stream-work [data-action="reading"]').waitFor();
   const record = JSON.parse(line("assistant", "ignored"));
   record.message.content = [{ type: "tool_use", name: "Read", id: "sample", input: { file_path: "/hidden-example" } }];
   writeFileSync(words(session), JSON.stringify(record) + "\n", { flag: "a" });
   set({ status: "working" });
   const work = page.locator(".stream-work");
   await work.getByText("1 tool call").waitFor();
-  assert.equal(await work.locator('[data-actor="working"]').count(), 1);
+  assert.equal(await work.locator('[data-actor="working"][data-action="writing"]').count(), 1);
+  assert.equal(await work.locator(".singer-label").count(), 0);
+  assert.ok(await work.locator("canvas").evaluate(canvas => canvas.getBoundingClientRect().width >= 70));
   assert.equal(await page.getByText(/hidden-example/).count(), 0);
   await page.locator('[data-slot=nook][data-stage=working]').waitFor();
   set({ status: "done" });
