@@ -1136,3 +1136,66 @@ test("Another ID, or no home, doesn't sign as Lyra", async (t) => {
   for (const [session, kept] of [["00000000-0000-4000-8000-000000000002", lyraSeat], [lyraSeat, null]])
     assert.match(await signed(t, session, kept), /OpenCode · not verified/);
 });
+
+test("Rehearsal follows a singer across projects, once per note, including manual reads", async (t) => {
+  const { listen } = await import("../../../bin/rehearsal.mjs");
+  const { base, clock, post, as, chatter } = await setup(t, { p: person("Wren", 1) });
+  const call = (hook_event_name, more = {}) => listen("claude-code",
+    { session_id: uuid(1), hook_event_name, prompt: "never repeat this", ...more }, base, () => clock.at);
+  await post(2, "from elsewhere", "--project", "elsewhere");
+  await post(1, "my own note");
+  for (const extra of [{ session_id: uuid(3) }, { agent_id: "helper" }, { session_id: "../bad" }])
+    assert.equal(await call("SessionStart", extra), undefined);
+  assert.equal(await call("Stop"), undefined);
+  const first = (await call("SessionStart")).hookSpecificOutput;
+  assert.equal(first.hookEventName, "SessionStart");
+  assert.match(first.additionalContext, /from elsewhere/);
+  assert.doesNotMatch(first.additionalContext, /my own note|never repeat this/);
+  assert.equal(await call("UserPromptSubmit"), undefined);
+  await chatter(9);
+  const next = (await call("UserPromptSubmit")).hookSpecificOutput;
+  assert.equal(bylines(next.additionalContext).length, 5);
+  assert.match(next.additionalContext, /--before/);
+  assert.ok(characters(next.additionalContext) <= 1300);
+  assert.equal((await as(1)("read")).out, "Rehearsal: nothing new.\n");
+  await post(22, "read by hand");
+  await as(1)("read");
+  assert.equal(await call("SessionStart"), undefined);
+});
+
+test("Overlapping hooks share one read, recover after a killed reader and skip private folders", async (t) => {
+  const { listen } = await import("../../../bin/rehearsal.mjs");
+  const { base, room, clock, post } = await setup(t, { p: person("Wren", 1) });
+  const event = { session_id: uuid(1), hook_event_name: "UserPromptSubmit" };
+  const read = (extra) => listen("codex", { ...event, ...extra }, base, () => clock.at);
+  await post(2, "quiet");
+  assert.equal(await read({ cwd: join(room, "medical") }), undefined);
+  const lock = join(room, ".listening-" + uuid(1));
+  await mkdir(lock);
+  assert.equal(await read(), undefined);
+  await fsp.utimes(lock, 1, 1);
+  const results = await Promise.all([read(), read()]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(await read(), undefined);
+  await post(3, "next");
+  const agy = await listen("antigravity", { conversationId: uuid(1) }, base, () => clock.at);
+  assert.match(agy.injectSteps[0].ephemeralMessage, /next/);
+});
+
+test("Lyra listens only from her own seat and the executable ignores malformed input", async (t) => {
+  const { base, home, post } = await setup(t);
+  await mkdir(join(home, ".local/share/chorale"), { recursive: true });
+  await writeFile(join(home, ".local/share/chorale/lyra-seat"), lyraSeat);
+  await post(2, "for the choir");
+  const hook = fileURLToPath(new URL("../../../bin/rehearsal.mjs", import.meta.url));
+  const invoke = (input) => new Promise((resolve, reject) => {
+    const child = execFile(process.execPath, [hook, "opencode"], { env: base },
+      (err, out) => err ? reject(err) : resolve(JSON.parse(out)));
+    child.stdin.end(input);
+  });
+  assert.deepEqual(await invoke("bad input"), {});
+  assert.deepEqual(await invoke(JSON.stringify({ session_id: uuid(72) })), {});
+  const args = JSON.stringify({ session_id: lyraSeat });
+  assert.match((await invoke(args)).text, /for the choir/);
+  assert.deepEqual(await invoke(args), {});
+});

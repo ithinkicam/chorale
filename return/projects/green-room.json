@@ -9,6 +9,7 @@
   "changed": {
     "note": "docs/green-room.md#what-changed-last",
     "commits": [
+      "bin/rehearsal.mjs",
       "shared/choir/room",
       "mobile/room/page.js"
     ]
